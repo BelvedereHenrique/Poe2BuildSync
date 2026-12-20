@@ -1,0 +1,56 @@
+using System.Text.Json;
+using Poe2BuildSync.Models;
+
+namespace Poe2BuildSync.Services;
+
+public sealed class ConfigurationService
+{
+    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+    private readonly string _directory = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Poe2BuildSync");
+
+    private string SettingsPath => Path.Combine(_directory, "settings.json");
+    private string BuildsPath => Path.Combine(_directory, "builds.json");
+
+    public async Task<AppSettings> LoadSettingsAsync()
+    {
+        Directory.CreateDirectory(_directory);
+        if (File.Exists(SettingsPath))
+        {
+            try
+            {
+                return JsonSerializer.Deserialize<AppSettings>(await File.ReadAllTextAsync(SettingsPath)) ?? new();
+            }
+            catch { }
+        }
+
+        var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        return new AppSettings
+        {
+            BuildPlannerDirectory = Path.Combine(documents, "My Games", "Path of Exile 2", "BuildPlanner")
+        };
+    }
+
+    public async Task SaveSettingsAsync(AppSettings settings)
+    {
+        Directory.CreateDirectory(_directory);
+        await File.WriteAllTextAsync(SettingsPath, JsonSerializer.Serialize(settings, JsonOptions));
+    }
+
+    public async Task<List<BuildRegistration>> LoadBuildsAsync()
+    {
+        Directory.CreateDirectory(_directory);
+        if (!File.Exists(BuildsPath)) return [];
+        try
+        {
+            return JsonSerializer.Deserialize<List<BuildRegistration>>(await File.ReadAllTextAsync(BuildsPath)) ?? [];
+        }
+        catch { return []; }
+    }
+
+    public async Task SaveBuildsAsync(IEnumerable<BuildRegistration> builds)
+    {
+        Directory.CreateDirectory(_directory);
+        await File.WriteAllTextAsync(BuildsPath, JsonSerializer.Serialize(builds, JsonOptions));
+    }
+}

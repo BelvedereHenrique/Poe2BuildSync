@@ -1,0 +1,170 @@
+<Window x:Class="Poe2BuildSync.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="PoE2 Build Sync" Height="680" Width="900" MinHeight="520" MinWidth="720"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource ContentBrush}" Foreground="{StaticResource TextBrush}"
+        FontFamily="{StaticResource SerifFont}" FontSize="14">
+  <Grid>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="88"/>
+      <ColumnDefinition Width="*"/>
+    </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+
+    <!-- Sidebar -->
+    <Border Grid.Column="0" Grid.RowSpan="2" Background="{StaticResource SidebarBrush}">
+      <StackPanel Margin="0,4,0,0">
+        <RadioButton x:Name="NavBuilds" Style="{StaticResource NavButton}" Content="BUILDS" Tag="&#xE72C;"
+                     IsChecked="True" GroupName="Nav" Checked="Nav_Checked"/>
+        <RadioButton x:Name="NavSettings" Style="{StaticResource NavButton}" Content="SETTINGS" Tag="&#xE713;"
+                     GroupName="Nav" Checked="Nav_Checked"/>
+      </StackPanel>
+    </Border>
+
+    <!-- Builds page -->
+    <Grid x:Name="BuildsPage" Grid.Column="1" Margin="28,22,28,12">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="*"/>
+      </Grid.RowDefinitions>
+
+      <StackPanel Grid.Row="0" HorizontalAlignment="Center" Margin="0,0,0,14">
+        <TextBlock Text="PoE2 Build Sync" FontSize="30" HorizontalAlignment="Center"/>
+        <TextBlock Text="Keep your Mobalytics builds up to date in the in-game Build Planner."
+                   Foreground="{StaticResource MutedBrush}" Margin="0,6,0,0" HorizontalAlignment="Center"/>
+        <TextBlock Text="Builds are saved straight into your BuildPlanner folder. Restart the planner to see changes."
+                   Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,4,0,0" HorizontalAlignment="Center"/>
+      </StackPanel>
+
+      <Rectangle Grid.Row="1" Height="1" Fill="{StaticResource LineBrush}" Margin="0,0,0,16"/>
+
+      <!-- Fieldset-style box: title sits on the border -->
+      <Grid Grid.Row="2" Margin="0,0,0,18">
+        <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="3"
+                Margin="0,12,0,0" Padding="14,22,14,14">
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="1.1*"/>
+              <ColumnDefinition Width="2.4*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <TextBox x:Name="BuildNameTextBox" Grid.Column="0" Tag="Name (used as in-game prefix)"/>
+            <TextBox x:Name="BuildUrlTextBox" Grid.Column="1" Tag="https://mobalytics.gg/poe-2/builds/…"/>
+            <Button Grid.Row="1" Grid.ColumnSpan="2" Content="Add Build" Click="AddBuild_Click"
+                    Style="{StaticResource PrimaryButton}" Padding="0,10" Margin="3,6,3,0"
+                    HorizontalContentAlignment="Center"/>
+          </Grid>
+        </Border>
+        <TextBlock Text="Add a Build" FontSize="20" Background="{StaticResource ContentBrush}"
+                   Padding="4,0" Margin="12,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"/>
+      </Grid>
+
+      <!-- Build list -->
+      <Grid Grid.Row="3">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,10">
+          <Button Content="Resync All" Click="ResyncAll_Click" DockPanel.Dock="Right" Margin="0"/>
+          <TextBlock x:Name="CountTextBlock" Text="Your Builds" FontSize="20" VerticalAlignment="Center"/>
+        </DockPanel>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
+          <ItemsControl x:Name="BuildsList">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource LineBrush}"
+                        BorderThickness="1" CornerRadius="6" Margin="0,0,0,10" Padding="16,12">
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*"/>
+                      <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel VerticalAlignment="Center">
+                      <StackPanel Orientation="Horizontal">
+                        <Ellipse Width="9" Height="9" Margin="0,2,10,0">
+                          <Ellipse.Style>
+                            <Style TargetType="Ellipse">
+                              <Setter Property="Fill" Value="{StaticResource MutedBrush}"/>
+                              <Style.Triggers>
+                                <DataTrigger Binding="{Binding Status}" Value="Success">
+                                  <Setter Property="Fill" Value="{StaticResource SuccessBrush}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Status}" Value="Failed">
+                                  <Setter Property="Fill" Value="{StaticResource DangerBrush}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Status}" Value="Syncing">
+                                  <Setter Property="Fill" Value="{StaticResource PendingBrush}"/>
+                                </DataTrigger>
+                              </Style.Triggers>
+                            </Style>
+                          </Ellipse.Style>
+                        </Ellipse>
+                        <TextBlock Text="{Binding Name}" FontSize="18"/>
+                      </StackPanel>
+                      <TextBlock Text="{Binding Url}" Foreground="{StaticResource LinkBrush}"
+                                 TextTrimming="CharacterEllipsis" Margin="19,4,0,0" FontSize="13"/>
+                      <TextBlock Text="{Binding DetailText}" Foreground="{StaticResource MutedBrush}"
+                                 TextTrimming="CharacterEllipsis" Margin="19,2,0,0" FontSize="13"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
+                      <Button Content="Sync" Tag="{Binding Id}" Click="SyncOne_Click" Style="{StaticResource PrimaryButton}"/>
+                      <Button Content="Delete" Tag="{Binding Id}" Click="DeleteOne_Click"
+                              Style="{StaticResource DangerButton}"/>
+                    </StackPanel>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+
+        <TextBlock x:Name="EmptyTextBlock" Grid.Row="1" Text="No builds yet. Add a Mobalytics build URL above."
+                   Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   Visibility="Collapsed"/>
+      </Grid>
+    </Grid>
+
+    <!-- Settings page -->
+    <StackPanel x:Name="SettingsPage" Grid.Column="1" Margin="28,22,28,12" Visibility="Collapsed">
+      <TextBlock Text="Settings" FontSize="30" HorizontalAlignment="Center" Margin="0,0,0,14"/>
+      <Rectangle Height="1" Fill="{StaticResource LineBrush}" Margin="0,0,0,16"/>
+      <Grid>
+        <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="3"
+                Margin="0,12,0,0" Padding="14,22,14,14">
+          <StackPanel>
+            <TextBlock TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="3,0,0,10"
+                       Text="Where Path of Exile 2 looks for .build files. Files must sit directly in this folder."/>
+            <DockPanel>
+              <Button Content="Browse…" Click="BrowseDirectory_Click" DockPanel.Dock="Right"/>
+              <TextBox x:Name="DirectoryTextBox" Tag="Documents\My Games\Path of Exile 2\BuildPlanner"/>
+            </DockPanel>
+          </StackPanel>
+        </Border>
+        <TextBlock Text="BuildPlanner Folder" FontSize="20" Background="{StaticResource ContentBrush}"
+                   Padding="4,0" Margin="12,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"/>
+      </Grid>
+    </StackPanel>
+
+    <!-- Status strip -->
+    <Border Grid.Row="1" Grid.Column="1" Background="#101011" Padding="14,5">
+      <StackPanel Orientation="Horizontal">
+        <Ellipse Width="8" Height="8" Fill="{StaticResource MutedBrush}" Margin="0,1,8,0"/>
+        <TextBlock x:Name="StatusTextBlock" Text="Ready." Foreground="{StaticResource MutedBrush}" FontSize="13"
+                   TextTrimming="CharacterEllipsis"/>
+      </StackPanel>
+    </Border>
+  </Grid>
+</Window>
