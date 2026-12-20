@@ -20,7 +20,8 @@ public sealed class BuildSyncService(MobalyticsDownloader downloader)
         try
         {
             var downloadFolder = Path.Combine(tempFolder, "download");
-            var buildFiles = await downloader.DownloadAsync(build.Url, downloadFolder, cancellationToken);
+            var download = await downloader.DownloadAsync(build.Url, downloadFolder, cancellationToken);
+            var buildFiles = download.Files;
             if (buildFiles.Count == 0)
                 throw new InvalidDataException("The download completed, but no .build files were found.");
 
@@ -42,6 +43,9 @@ public sealed class BuildSyncService(MobalyticsDownloader downloader)
                 build.RootFiles.Add(Path.GetFileName(rootDestination));
             }
 
+            build.DocumentId = download.DocumentId;
+            build.RemoteStamp = download.VersionStamp;
+            build.UpdateAvailable = false;
             build.Status = "Success";
             build.LastSyncedUtc = DateTimeOffset.UtcNow.ToString("O");
             build.LastError = null;

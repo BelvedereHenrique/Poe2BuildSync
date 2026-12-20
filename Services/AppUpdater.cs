@@ -10,6 +10,28 @@ public static class AppUpdater
 {
     private const string RepoUrl = "https://github.com/BelvedereHenrique/Poe2BuildSync";
 
+    /// <summary>False when running from the IDE or <c>dotnet run</c>, where self-update is impossible.</summary>
+    public static bool IsInstalled
+    {
+        get { try { return new UpdateManager(new GithubSource(RepoUrl, null, false)).IsInstalled; } catch { return false; } }
+    }
+
+    /// <summary>The installed version, or the build's own version when running from the IDE.</summary>
+    public static string CurrentVersion
+    {
+        get
+        {
+            try
+            {
+                var installed = new UpdateManager(new GithubSource(RepoUrl, null, false)).CurrentVersion;
+                if (installed is not null) return installed.ToString();
+            }
+            catch { }
+            var v = typeof(AppUpdater).Assembly.GetName().Version;
+            return v is null ? "dev" : $"{v.Major}.{v.Minor}.{v.Build} (dev)";
+        }
+    }
+
     /// <summary>Returns the version that was downloaded and is ready to apply, or null.</summary>
     public static async Task<(UpdateManager Manager, UpdateInfo Update)?> CheckAndDownloadAsync()
     {

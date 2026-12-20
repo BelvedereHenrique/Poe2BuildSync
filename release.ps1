@@ -11,6 +11,6 @@ $token = (gh auth token)
 dotnet publish "$PSScriptRoot\Poe2BuildSync.csproj" -c Release -r win-x64 --self-contained -p:Version=$Version -o $publish
 # Fetch earlier releases so Velopack can build small delta updates (fails harmlessly on the first release).
 try { vpk download github --repoUrl $repo --token $token --outputDir $releases } catch { Write-Host 'No previous release to download.' }
-vpk pack --packId Poe2BuildSync --packVersion $Version --packDir $publish --mainExe Poe2BuildSync.exe --outputDir $releases --packTitle 'PoE2 Build Sync'
+vpk pack --packId Poe2BuildSync --packVersion $Version --packDir $publish --mainExe Poe2BuildSync.exe --outputDir $releases --packTitle 'PoE2 Build Sync' --icon "$PSScriptRoot\app.ico"
 vpk upload github --repoUrl $repo --token $token --outputDir $releases --publish --releaseName "v$Version" --tag "v$Version"
 Write-Host "Released v$Version. Installer: $repo/releases/latest"

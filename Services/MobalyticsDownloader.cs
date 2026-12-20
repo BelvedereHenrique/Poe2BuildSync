@@ -14,13 +14,16 @@ public sealed partial class MobalyticsDownloader : IDisposable
 {
     private const string Endpoint = "https://mobalytics.gg/api/poe-2/v1/graphql/query";
 
-    private const string DocumentFields = "error data { id data { name buildVariants { values { id } } } }";
+    private const string DocumentFields = "error data { id version updatedAt data { name buildVariants { values { id } } } }";
 
     private const string ByIdQuery =
         "query($input: Poe2UserGeneratedDocumentInputById!) { poe2 { documents { userGeneratedDocumentById(input: $input) { " + DocumentFields + " } } } }";
 
     private const string BySlugQuery =
         "query($input: Poe2UserGeneratedDocumentInputBySlug!) { poe2 { documents { userGeneratedDocumentBySlug(input: $input) { " + DocumentFields + " } } } }";
+
+    private const string VersionQuery =
+        "query($input: Poe2UserGeneratedDocumentInputById!) { poe2 { documents { userGeneratedDocumentById(input: $input) { error data { id version updatedAt } } } } }";
 
     private const string ExportQuery =
         "query($input: Poe2UserGeneratedDocumentInputById!, $variantId: String!) { poe2 { documents { userGeneratedDocumentById(input: $input) { error errorMessage data { exportToGame(variantId: $variantId) } } } } }";
@@ -36,17 +39,40 @@ public sealed partial class MobalyticsDownloader : IDisposable
         _http.DefaultRequestHeaders.Referrer = new Uri("https://mobalytics.gg/");
     }
 
-    /// <summary>Downloads every build variant as a .build file into <paramref name="outputDirectory"/>.</summary>
-    public async Task<IReadOnlyList<string>> DownloadAsync(string url, string outputDirectory,
+    /// <summary>The result of downloading a build guide.</summary>
+    public sealed record DownloadResult(IReadOnlyList<string> Files, string DocumentId, string VersionStamp);
+
+    /// <summary>
+    /// Returns the guide's document id and a stamp that changes every time its author edits it.
+    /// With a known <paramref name="documentId"/> this is a single small request.
+    /// </summary>
+    public async Task<(string DocumentId, string VersionStamp)> GetVersionAsync(string url, string? documentId,
         CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrEmpty(documentId))
+        {
+            var (_, data) = await LoadDocumentAsync(url, cancellationToken);
+            return (data["id"]!.GetValue<string>(), StampOf(data));
+        }
+
+        var node = (await PostAsync(VersionQuery, new JsonObject { ["input"] = new JsonObject { ["id"] = documentId } },
+                cancellationToken))
+            ?["data"]?["poe2"]?["documents"]?["userGeneratedDocumentById"]?["data"];
+        if (node is null) throw new InvalidOperationException("Mobalytics could not find that build.");
+        return (documentId, StampOf(node));
+    }
+
+    private static string StampOf(JsonNode documentData) =>
+        $"{documentData["version"]}|{documentData["updatedAt"]}";
+
+    /// <summary>Finds the document behind a Mobalytics build URL.</summary>
+    private async Task<(Uri Uri, JsonNode Data)> LoadDocumentAsync(string url, CancellationToken cancellationToken)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
             (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp) ||
             !(uri.Host.Equals("mobalytics.gg", StringComparison.OrdinalIgnoreCase) ||
               uri.Host.EndsWith(".mobalytics.gg", StringComparison.OrdinalIgnoreCase)))
             throw new InvalidOperationException("Please provide a valid Mobalytics URL.");
-
-        Directory.CreateDirectory(outputDirectory);
 
         var segments = uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
         if (segments.Length < 2)
@@ -76,6 +102,15 @@ public sealed partial class MobalyticsDownloader : IDisposable
         if (documentData is null)
             throw new InvalidOperationException(
                 $"Mobalytics could not find that build ({document?["error"]?.GetValue<string>() ?? "not found"}).");
+        return (uri, documentData);
+    }
+
+    /// <summary>Downloads every build variant as a .build file into <paramref name="outputDirectory"/>.</summary>
+    public async Task<DownloadResult> DownloadAsync(string url, string outputDirectory,
+        CancellationToken cancellationToken = default)
+    {
+        var (uri, documentData) = await LoadDocumentAsync(url, cancellationToken);
+        Directory.CreateDirectory(outputDirectory);
 
         var documentId = documentData["id"]!.GetValue<string>();
         var variantIds = documentData["data"]?["buildVariants"]?["values"]?.AsArray()
@@ -127,7 +162,7 @@ public sealed partial class MobalyticsDownloader : IDisposable
             files.Add(path);
         }
 
-        return files;
+        return new DownloadResult(files, documentId, StampOf(documentData));
     }
 
     private const string ProfileAuthorQuery =

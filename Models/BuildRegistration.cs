@@ -35,6 +35,26 @@ public sealed class BuildRegistration : INotifyPropertyChanged
         set { if (Set(ref _lastError, value)) Notify(nameof(DetailText)); }
     }
 
+    /// <summary>Mobalytics document id, cached so update checks are a single small request.</summary>
+    public string? DocumentId { get; set; }
+
+    /// <summary>Version stamp of the guide as of the last sync (changes whenever the author edits it).</summary>
+    public string? RemoteStamp { get; set; }
+
+    /// <summary>Newest version stamp seen by the update check (not persisted).</summary>
+    [JsonIgnore]
+    public string? LatestStamp { get; set; }
+
+    private bool _updateAvailable;
+
+    /// <summary>True when Mobalytics has a newer version than the one last synced.</summary>
+    [JsonIgnore]
+    public bool UpdateAvailable
+    {
+        get => _updateAvailable;
+        set { if (Set(ref _updateAvailable, value)) Notify(nameof(DetailText)); }
+    }
+
     // Only root-level files created by this registration are removed on deletion.
     public List<string> RootFiles { get; set; } = [];
 
@@ -56,7 +76,7 @@ public sealed class BuildRegistration : INotifyPropertyChanged
             if (Status == "Failed" && !string.IsNullOrWhiteSpace(LastError)) return LastError!;
             if (DateTimeOffset.TryParse(LastSyncedUtc, CultureInfo.InvariantCulture,
                     DateTimeStyles.RoundtripKind, out var when))
-                return $"Last synced {when.ToLocalTime():g}";
+                return $"Last synced {when.ToLocalTime():g}" + (UpdateAvailable ? "  ·  update available" : "");
             return "Never synced";
         }
     }

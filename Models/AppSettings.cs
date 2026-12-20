@@ -3,4 +3,10 @@ namespace Poe2BuildSync.Models;
 public sealed class AppSettings
 {
     public string BuildPlannerDirectory { get; set; } = "";
+
+    /// <summary>Check Mobalytics every 5 minutes for new versions of the registered builds.</summary>
+    public bool CheckForUpdates { get; set; } = true;
+
+    /// <summary>Resync builds as soon as an update is detected, without asking.</summary>
+    public bool AutoResync { get; set; }
 }

@@ -9,8 +9,12 @@
     <RootNamespace>Poe2BuildSync</RootNamespace>
     <StartupObject>Poe2BuildSync.Program</StartupObject>
     <Version>1.0.0</Version>
+    <ApplicationIcon>app.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Velopack" Version="1.2.161" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="app.ico" />
   </ItemGroup>
 </Project>
