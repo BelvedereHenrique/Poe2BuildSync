@@ -88,7 +88,7 @@
                       <ColumnDefinition Width="3*"/>
                     </Grid.ColumnDefinitions>
                     <Border Background="{StaticResource NavActiveBrush}" Padding="10,6">
-                      <TextBlock Text="Guide priorities" Foreground="{StaticResource GoldBrush}"/>
+                      <TextBlock Text="{Binding Comparison.GuideColumn}" Foreground="{StaticResource GoldBrush}"/>
                     </Border>
                     <Border Grid.Column="1" Background="{StaticResource NavActiveBrush}" Padding="10,6">
                       <TextBlock Text="On this item" Foreground="{StaticResource GoldBrush}"/>
@@ -155,12 +155,28 @@
       </ScrollViewer>
 
       <Border Grid.Row="2" Margin="0,12,0,0" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0">
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+        <DockPanel Margin="0,8,0,0">
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
           <Border BorderBrush="{StaticResource GoldDimBrush}" BorderThickness="1" CornerRadius="3" Padding="6,1">
             <TextBlock Text="Space" FontSize="13"/>
           </Border>
           <TextBlock Text="to close" Foreground="{StaticResource MutedBrush}" Margin="6,0,0,0" VerticalAlignment="Center"/>
         </StackPanel>
+        <StackPanel x:Name="SavePanel">
+          <StackPanel Orientation="Horizontal">
+            <ComboBox x:Name="SaveSlot" Style="{StaticResource VariantPicker}" Width="165" Margin="0,0,8,0"
+                      AutomationProperties.Name="Equipment slot" SelectedValuePath="Slot">
+              <ComboBox.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis"/>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <Button Content="Save as equipped" Click="Save_Click"/>
+          </StackPanel>
+          <TextBlock x:Name="SaveStatus" Foreground="{StaticResource GoldBrush}" TextWrapping="Wrap"/>
+        </StackPanel>
+        </DockPanel>
       </Border>
     </Grid>
   </local:ChamferBorder>

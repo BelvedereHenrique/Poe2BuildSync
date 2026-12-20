@@ -22,7 +22,17 @@ You can resync individual guides or all guides at once. The app can check for gu
 
 For manual analysis, copy the item with **Ctrl+C** in PoE2, paste it into **Analyze**, and choose **Analyze active variant** or **Analyze all variants**. The parser supports English item descriptions.
 
-The comparison shows recognized stat matches and named uniques from the guide's exported slot recommendations. Expand **Guide notes** for the full text, including conditions or trade-offs. Match counts describe recognized priorities only.
+The comparison prefers the equipment shown in the selected Mobalytics variant. It lists the example item's published properties, implicit and explicit modifiers, and requirements, including rows with no equivalent on your item. Numeric differences are shown where the values can be compared directly. Slots without an example item use the exported Build Planner notes. Resync an older registration to load the full Mobalytics item data.
+
+## Gear dashboard
+
+Select **Analyze → Open gear dashboard** to open the comparison in your default browser. In the overlay, choose the equipment slot and select **Save as equipped**. Inspecting an item alone leaves your saved gear unchanged. Save each replacement when you change equipment.
+
+**Inspector** shows one slot at a time. **All attributes** shows every recommended item for the selected weapon set. Both views use the synced Mobalytics equipment and refresh after a save. Switch builds and variants in the browser without changing the active overlay variant.
+
+Green indicates a match, yellow a lower comparable roll, red a missing attribute and grey an unsaved slot. Hover over a row to read the original comparison. Requirements are shown for reference.
+
+One shared equipment set is stored in `%LOCALAPPDATA%\Poe2BuildSync\equipped.json`. Use **Clear saved gear** in Analyze to remove it. The read-only dashboard runs on the loopback interface until the app exits. Item artwork loads from the game's CDN when available.
 
 ## Build from source
 

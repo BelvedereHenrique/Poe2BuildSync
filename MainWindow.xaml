@@ -171,6 +171,10 @@
                 HorizontalAlignment="Left" Visibility="Collapsed" Margin="3,0,3,8"/>
         <TextBlock x:Name="AnalysisShortcutHint" Foreground="{StaticResource MutedBrush}"
                    TextWrapping="Wrap" Margin="3,0,3,14"/>
+        <WrapPanel Margin="0,0,0,8">
+          <Button x:Name="DashboardButton" Content="Open gear dashboard" Click="Dashboard_Click" Style="{StaticResource PrimaryButton}"/>
+          <Button Content="Clear saved gear" Click="ClearGear_Click"/>
+        </WrapPanel>
         <TextBlock Text="Copy an item in PoE2 with Ctrl+C, then paste it here."
                    TextWrapping="Wrap" Margin="3,0,3,4"/>
         <TextBox x:Name="AnalysisItemText" Height="128" AcceptsReturn="True" TextWrapping="Wrap"

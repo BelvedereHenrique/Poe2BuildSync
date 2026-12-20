@@ -41,6 +41,19 @@ internal sealed class ItemIconService
 
     public async Task<ImageSource?> GetAsync(string? baseType, string? uniqueName, CancellationToken cancellationToken)
     {
+        var url = await GetUrlAsync(baseType, uniqueName, cancellationToken);
+        if (url is null) return null;
+        if (!_images.TryGetValue(url, out var image))
+        {
+            if (_images.Count >= 128) _images.Clear();
+            image = LoadImageAsync(url);
+            _images.Add(url, image);
+        }
+        return await image.WaitAsync(cancellationToken);
+    }
+
+    internal async Task<Uri?> GetUrlAsync(string? baseType, string? uniqueName, CancellationToken cancellationToken)
+    {
         if (baseType is null && uniqueName is null) return null;
         if (_catalog is null || (_catalog.IsCompletedSuccessfully && _catalog.Result is null &&
                                  DateTimeOffset.UtcNow >= _retryCatalogAfter))
@@ -50,15 +63,7 @@ internal sealed class ItemIconService
         }
 
         var catalog = await _catalog.WaitAsync(cancellationToken);
-        var url = catalog?.Find(baseType, uniqueName);
-        if (url is null) return null;
-        if (!_images.TryGetValue(url, out var image))
-        {
-            if (_images.Count >= 128) _images.Clear();
-            image = LoadImageAsync(url);
-            _images.Add(url, image);
-        }
-        return await image.WaitAsync(cancellationToken);
+        return catalog?.Find(baseType, uniqueName);
     }
 
     private static async Task<Catalog?> LoadCatalogAsync()

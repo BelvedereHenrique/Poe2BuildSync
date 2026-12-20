@@ -12,6 +12,8 @@ namespace Poe2BuildSync;
 public partial class MainWindow : Window
 {
     private readonly ConfigurationService _configuration = new();
+    private readonly EquippedGear _equipment = new();
+    private GearDashboard? _dashboard;
     private readonly MobalyticsDownloader _downloader = new();
     private readonly BuildSyncService _sync;
     private readonly ObservableCollection<BuildRegistration> _builds = [];
@@ -388,6 +390,7 @@ public partial class MainWindow : Window
         if (_exiting)
         {
             _analysisHotkey?.Dispose();
+            if (_dashboard is not null) _dashboard.DisposeAsync().AsTask().GetAwaiter().GetResult();
             _overlayLifetime.Cancel();
             _analysisOverlay?.Close();
             return;
@@ -447,6 +450,7 @@ public partial class MainWindow : Window
 
     private async Task RefreshAnalysisVariantsAsync()
     {
+        RefreshDashboard();
         var choices = _builds.SelectMany(build => build.Variants.Select((variant, index) =>
         {
             var name = build.Variants.Count(other => other.Name == variant.Name) > 1
@@ -512,6 +516,39 @@ public partial class MainWindow : Window
         ShowAnalysis();
     }
 
+    private void RefreshDashboard()
+    {
+        try { _dashboard?.Refresh(_builds, _settings, _equipment); }
+        catch (Exception ex) { SetStatus($"Could not refresh gear dashboard: {ex.Message}"); }
+    }
+
+    private async void Dashboard_Click(object sender, RoutedEventArgs e)
+    {
+        DashboardButton.IsEnabled = false;
+        try
+        {
+            _dashboard ??= new GearDashboard();
+            _dashboard.Refresh(_builds, _settings, _equipment);
+            var url = await _dashboard.StartAsync();
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch (Exception ex) { SetStatus($"Could not open gear dashboard: {ex.Message}"); }
+        finally { DashboardButton.IsEnabled = true; }
+    }
+
+    private void ClearGear_Click(object sender, RoutedEventArgs e)
+    {
+        if (System.Windows.MessageBox.Show(this, "Clear all saved equipment across all builds on this PC?",
+            "Clear saved gear", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        try
+        {
+            _equipment.Clear();
+            RefreshDashboard();
+            SetStatus("Saved equipment cleared.");
+        }
+        catch (Exception ex) { SetStatus($"Could not clear gear: {ex.Message}"); }
+    }
+
     private void RegisterAnalysisHotkey()
     {
         _analysisHotkey ??= new ItemAnalysisHotkey(Dispatcher, IsAnalysisShortcutTarget, AnalyzeHoveredItem);
@@ -550,6 +587,11 @@ public partial class MainWindow : Window
         if (overlay is null)
         {
             overlay = new ItemAnalysisOverlay();
+            overlay.SaveRequested += (slot, item) =>
+            {
+                _equipment.Save(slot, item);
+                RefreshDashboard();
+            };
             _analysisOverlay = overlay;
             overlay.Closed += (_, _) => _analysisOverlay = null;
         }

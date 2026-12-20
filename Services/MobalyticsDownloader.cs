@@ -29,6 +29,11 @@ public sealed partial class MobalyticsDownloader : IDisposable
     private const string ExportQuery =
         "query($input: Poe2UserGeneratedDocumentInputById!, $variantId: String!) { poe2 { documents { userGeneratedDocumentById(input: $input) { error errorMessage data { exportToGame(variantId: $variantId) } } } } }";
 
+    private static readonly string EquipmentQuery =
+        "query($input: Poe2UserGeneratedDocumentInputById!) { poe2 { documents { userGeneratedDocumentById(input: $input) { " +
+        "data { version updatedAt data { buildVariants { values { id equipment { " + MobalyticsEquipment.Selection +
+        " } } } } } } } } }";
+
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(60) };
 
     public MobalyticsDownloader()
@@ -165,7 +170,40 @@ public sealed partial class MobalyticsDownloader : IDisposable
             files.Add(new DownloadedVariant(path, ItemAnalysis.ReadVariant(variantId, unique, payload)));
         }
 
-        return new DownloadResult(files, documentId, StampOf(documentData));
+        var stamp = StampOf(documentData);
+        var equipment = await TryLoadEquipmentAsync(documentId, stamp, cancellationToken);
+        for (var index = 0; index < files.Count; index++)
+        {
+            var file = files[index];
+            if (equipment.TryGetValue(file.Variant.Id, out var gear))
+                files[index] = file with { Variant = file.Variant with { ReferenceGear = gear } };
+        }
+
+        return new DownloadResult(files, documentId, stamp);
+    }
+
+    private async Task<Dictionary<string, IReadOnlyList<GuideEquipment>>> TryLoadEquipmentAsync(
+        string documentId, string stamp, CancellationToken cancellationToken)
+    {
+        using var requestTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        requestTimeout.CancelAfter(TimeSpan.FromSeconds(8));
+        try
+        {
+            var response = await PostAsync(EquipmentQuery,
+                new JsonObject { ["input"] = new JsonObject { ["id"] = documentId } }, requestTimeout.Token);
+            var document = response?["data"]?["poe2"]?["documents"]?["userGeneratedDocumentById"]?["data"];
+            if (document is null || StampOf(document) != stamp) return [];
+            return MobalyticsEquipment.ReadVariants(document["data"]?["buildVariants"]?["values"]);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return [];
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or InvalidOperationException)
+        {
+            // Equipment is optional. The exported guide notes are still available.
+            return [];
+        }
     }
 
     private const string ProfileAuthorQuery =

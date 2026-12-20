@@ -13,6 +13,19 @@ public partial class ItemAnalysisOverlay : Window
 {
     private static readonly ItemIconService Icons = new();
     private IntPtr _gameWindow;
+    private ItemAnalysis.Item? _item;
+    internal event Action<string, ItemAnalysis.Item>? SaveRequested;
+
+    private void Save_Click(object sender, RoutedEventArgs e)
+    {
+        if (_item is null || SaveSlot.SelectedValue is not string slot) return;
+        try
+        {
+            SaveRequested?.Invoke(slot, _item);
+            SaveStatus.Text = $"Saved · {EquippedGear.Label(slot)}";
+        }
+        catch (Exception ex) { SaveStatus.Text = $"Could not save equipment: {ex.Message}"; }
+    }
     private CancellationTokenSource? _artworkRequest;
 
     private sealed class Artwork(string title, string? subtitle, string? baseType, string? uniqueName)
@@ -52,6 +65,12 @@ public partial class ItemAnalysisOverlay : Window
         IReadOnlyList<ItemAnalysis.SlotComparison>? comparisons = null, ItemAnalysis.Item? item = null)
     {
         _gameWindow = gameWindow;
+        _item = item;
+        var slots = item is null ? [] : ItemAnalysis.SaveSlots(item);
+        SavePanel.Visibility = slots.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        SaveSlot.ItemsSource = slots.Select(slot => new { Slot = slot, Label = EquippedGear.Label(slot) }).ToArray();
+        SaveSlot.SelectedIndex = 0;
+        SaveStatus.Text = "";
         ItemText.Text = title;
         VariantText.Text = variant;
         VariantText.Visibility = string.IsNullOrEmpty(variant) ? Visibility.Collapsed : Visibility.Visible;
@@ -126,7 +145,10 @@ public partial class ItemAnalysisOverlay : Window
 
         var detected = new Artwork(item.Name, item.BaseType, item.BaseType, item.UniqueName);
         var rows = comparisons?.Select(comparison => new ArtworkComparison(comparison,
-            comparison.UniqueName is { } unique
+            comparison.Reference is { } reference
+                ? new Artwork(reference.Name, "Guide example", reference.IsUnique ? null : reference.Name,
+                    reference.IsUnique ? reference.Name : null)
+                : comparison.UniqueName is { } unique
                 ? new Artwork(unique, "Guide recommendation", null, unique)
                 : new Artwork("No specific item", "Guide priorities below", null, null),
             detected)).ToArray() ?? [];
