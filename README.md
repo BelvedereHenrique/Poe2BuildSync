@@ -1,48 +1,37 @@
-# PoE2 Build Sync (.NET 10)
+# PoE2 Build Sync
 
-Windows WPF application that registers Mobalytics PoE 2 build-guide URLs and downloads the actual **Build Planner Export → Download Build File** files through the Mobalytics API (no browser required).
+PoE2 Build Sync is a Windows companion app for Path of Exile 2. It syncs Mobalytics guides to the in-game Build Planner and compares copied equipment with the recommendations for a selected build variant.
 
-## Features
+## Install
 
-- Register a build name and Mobalytics URL.
-- Download every build variant of the guide as a `.build` file.
-- Copy files directly into the BuildPlanner folder (PoE2 ignores subfolders) using the registered name as prefix:
-  `My Build - Original Variant Name.build`
-- Persist registrations and the manually selected BuildPlanner directory.
-- Per-build status, last successful sync, individual sync and Resync all.
-- Confirmed deletion of the synced `.build` files.
+Download the Windows installer from [GitHub Releases](https://github.com/BelvedereHenrique/Poe2BuildSync/releases). The installed app checks for application updates.
 
-## Requirements
+## Sync a guide
 
-- Windows 10/11
-- .NET 10 SDK
-- Internet access
-- Mobalytics guide pages accessible without an interactive login challenge
+1. In **Settings**, confirm the BuildPlanner folder.
+2. In **Builds**, enter a name and a Mobalytics guide URL, then select **Add Build**.
+3. Open or reopen the in-game Build Planner to see the synced variants.
 
-## Run
+You can resync individual guides or all guides at once. The app can check for guide updates and resync them automatically if enabled. Closing the main window keeps the app running in the system tray. To quit, choose **Exit** from the tray menu.
 
-From this directory:
+## Compare equipment
+
+1. In **Analyze**, select a synced build variant.
+2. Use **Windowed** or **Windowed Fullscreen** in PoE2.
+3. Hover over an item and press **Ctrl+Shift+D**. Press the shortcut on another item to refresh the overlay. Press **Space** while the overlay has focus or click **×** to close it.
+
+For manual analysis, copy the item with **Ctrl+C** in PoE2, paste it into **Analyze**, and choose **Analyze active variant** or **Analyze all variants**. The parser supports English item descriptions.
+
+The comparison shows recognized stat matches and named uniques from the guide's exported slot recommendations. Expand **Guide notes** for the full text, including conditions or trade-offs. Match counts describe recognized priorities only.
+
+## Build from source
+
+Requires Windows 10 or 11 and the .NET 10 SDK.
 
 ```powershell
-dotnet restore
-dotnet build
-dotnet run
+dotnet run --project Poe2BuildSync.csproj
 ```
 
-## Data locations
+Settings and build registrations are stored in `%APPDATA%\Poe2BuildSync`. The item icon catalog is cached in `%LOCALAPPDATA%\Poe2BuildSync\IconCache`.
 
-Settings and registrations are stored in:
-
-`%APPDATA%\\Poe2BuildSync\\settings.json`  
-`%APPDATA%\\Poe2BuildSync\\builds.json`
-
-Downloaded files are stored under the BuildPlanner directory selected in the UI.
-
-## Important implementation notes
-
-- The downloader uses accessible button text and dialog text rather than brittle CSS class names. Mobalytics can change its page structure; if that happens, update the selectors in `Services/MobalyticsDownloader.cs`.
-- It currently downloads the file returned by the dialog. If a guide exposes multiple variants as separate tabs rather than one ZIP, the site may require selecting each variant and exporting it separately. The app does not guess variant tabs.
-- The app only accepts `mobalytics.gg` URLs.
-- The program does not overwrite unrelated root-level files. If a generated destination name already exists, it adds `(2)`, `(3)`, etc.
-- For safety, ZIP extraction is performed by .NET's `ZipFile.ExtractToDirectory`, which validates extraction paths.
-- The application is a source-code starter and has not been integration-tested against every Mobalytics page layout or account state.
+PoE2 Build Sync is an independent project. It is not affiliated with or endorsed by Grinding Gear Games or Mobalytics. See [Third-party notices](THIRD-PARTY-NOTICES.md) for attribution.

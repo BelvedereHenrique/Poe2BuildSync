@@ -9,4 +9,7 @@ public sealed class AppSettings
 
     /// <summary>Resync builds as soon as an update is detected, without asking.</summary>
     public bool AutoResync { get; set; }
+
+    public Guid? ActiveBuildId { get; set; }
+    public string? ActiveVariantId { get; set; }
 }

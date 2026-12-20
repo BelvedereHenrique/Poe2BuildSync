@@ -206,6 +206,94 @@
       </Setter>
     </Style>
 
+    <Style x:Key="VariantPicker" TargetType="ComboBox">
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+      <Setter Property="FontFamily" Value="{StaticResource SerifFont}"/>
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="MaxDropDownHeight" Value="260"/>
+      <Setter Property="ItemContainerStyle">
+        <Setter.Value>
+          <Style TargetType="ComboBoxItem">
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Padding" Value="10,8"/>
+            <Setter Property="Template">
+              <Setter.Value>
+                <ControlTemplate TargetType="ComboBoxItem">
+                  <Border x:Name="Row" Background="Transparent" Padding="{TemplateBinding Padding}">
+                    <ContentPresenter/>
+                  </Border>
+                  <ControlTemplate.Triggers>
+                    <Trigger Property="IsSelected" Value="True">
+                      <Setter TargetName="Row" Property="Background" Value="{StaticResource NavActiveBrush}"/>
+                    </Trigger>
+                    <Trigger Property="IsHighlighted" Value="True">
+                      <Setter TargetName="Row" Property="Background" Value="{StaticResource AccentBrush}"/>
+                    </Trigger>
+                  </ControlTemplate.Triggers>
+                </ControlTemplate>
+              </Setter.Value>
+            </Setter>
+          </Style>
+        </Setter.Value>
+      </Setter>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ComboBox">
+            <Grid>
+              <ToggleButton Focusable="False" ClickMode="Press"
+                            IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                <ToggleButton.Template>
+                  <ControlTemplate TargetType="ToggleButton">
+                    <Grid Background="Transparent">
+                      <local:ChamferBorder x:Name="Plate" Fill="{StaticResource InputBrush}"
+                                           Stroke="{StaticResource GoldDimBrush}" Chamfer="5"/>
+                      <Path Data="M 0,0 L 4,4 L 8,0" Stroke="{StaticResource GoldBrush}" StrokeThickness="1.5"
+                            HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,13,0"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsMouseOver" Value="True">
+                        <Setter TargetName="Plate" Property="Stroke" Value="{StaticResource GoldBrush}"/>
+                      </Trigger>
+                      <Trigger Property="IsChecked" Value="True">
+                        <Setter TargetName="Plate" Property="Stroke" Value="{StaticResource GoldBrush}"/>
+                      </Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </ToggleButton.Template>
+              </ToggleButton>
+              <ContentPresenter IsHitTestVisible="False" Margin="11,7,32,7" VerticalAlignment="Center"
+                                Content="{TemplateBinding SelectionBoxItem}"
+                                ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"/>
+              <TextBlock x:Name="Prompt" Text="Choose a variant" Visibility="Collapsed"
+                         IsHitTestVisible="False" Margin="11,7,32,7" VerticalAlignment="Center"
+                         Foreground="{StaticResource MutedBrush}"/>
+              <Popup x:Name="PART_Popup" Placement="Bottom" AllowsTransparency="True"
+                     IsOpen="{TemplateBinding IsDropDownOpen}">
+                <local:ChamferBorder Fill="{StaticResource PanelBrush}" Stroke="{StaticResource GoldDimBrush}"
+                                     Chamfer="5" Margin="0,3,0,0" Padding="4"
+                                     Width="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}"
+                                     MaxHeight="{TemplateBinding MaxDropDownHeight}">
+                  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <ItemsPresenter/>
+                  </ScrollViewer>
+                </local:ChamferBorder>
+              </Popup>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="SelectedIndex" Value="-1">
+                <Setter TargetName="Prompt" Property="Visibility" Value="Visible"/>
+              </Trigger>
+              <Trigger Property="HasItems" Value="False">
+                <Setter TargetName="Prompt" Property="Text" Value="No synced variants"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
     <!-- Slim scrollbar -->
     <Style TargetType="ScrollBar">
       <Setter Property="Width" Value="8"/>

@@ -36,13 +36,14 @@ public sealed class BuildSyncService(MobalyticsDownloader downloader)
 
             foreach (var source in buildFiles)
             {
-                var originalName = Path.GetFileName(source);
+                var originalName = Path.GetFileName(source.Path);
                 var rootName = $"{safeBuildName} - {Path.GetFileNameWithoutExtension(originalName)}.build";
                 var rootDestination = GetUniquePath(buildPlannerDirectory, rootName);
-                await WriteWithDisplayPrefixAsync(source, rootDestination, build.Name.Trim(), cancellationToken);
+                await WriteWithDisplayPrefixAsync(source.Path, rootDestination, build.Name.Trim(), cancellationToken);
                 build.RootFiles.Add(Path.GetFileName(rootDestination));
             }
 
+            build.Variants = buildFiles.Select(file => file.Variant).ToArray();
             build.DocumentId = download.DocumentId;
             build.RemoteStamp = download.VersionStamp;
             build.UpdateAvailable = false;

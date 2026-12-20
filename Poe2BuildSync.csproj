@@ -16,5 +16,6 @@
   </ItemGroup>
   <ItemGroup>
     <Resource Include="app.ico" />
+    <None Update="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

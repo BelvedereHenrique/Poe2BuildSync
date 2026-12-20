@@ -24,6 +24,8 @@
       <StackPanel Margin="0,4,0,0">
         <RadioButton x:Name="NavBuilds" Style="{StaticResource NavButton}" Content="BUILDS" Tag="&#xE72C;"
                      IsChecked="True" GroupName="Nav" Checked="Nav_Checked"/>
+        <RadioButton x:Name="NavAnalysis" Style="{StaticResource NavButton}" Content="ANALYZE" Tag="&#xE9D9;"
+                     GroupName="Nav" Checked="Nav_Checked"/>
         <RadioButton x:Name="NavSettings" Style="{StaticResource NavButton}" Content="SETTINGS" Tag="&#xE713;"
                      GroupName="Nav" Checked="Nav_Checked"/>
       </StackPanel>
@@ -147,6 +149,40 @@
                    Visibility="Collapsed"/>
       </Grid>
     </Grid>
+
+    <ScrollViewer x:Name="AnalysisPage" Grid.Column="1" Margin="28,22,28,12"
+                  VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+      <StackPanel>
+        <TextBlock Text="Item Analysis" FontSize="30" HorizontalAlignment="Center" Margin="0,0,0,14"/>
+        <Rectangle Height="1" Fill="{StaticResource GoldDimBrush}" Margin="0,0,0,16"/>
+        <TextBlock Text="Active build variant" Margin="3,0,0,4"/>
+        <ComboBox x:Name="AnalysisVariantBox" Style="{StaticResource VariantPicker}" MinHeight="36" Margin="3,0,3,6"
+                  IsEnabled="{Binding HasItems, RelativeSource={RelativeSource Self}}"
+                  AutomationProperties.Name="Active build variant" SelectionChanged="AnalysisVariant_Changed">
+          <ComboBox.ItemTemplate>
+            <DataTemplate>
+              <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis"/>
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <TextBlock x:Name="AnalysisVariantHint" Foreground="{StaticResource MutedBrush}"
+                   TextWrapping="Wrap" Margin="3,0,3,8"/>
+        <Button x:Name="AnalysisResyncButton" Content="Resync builds" Click="ResyncAll_Click"
+                HorizontalAlignment="Left" Visibility="Collapsed" Margin="3,0,3,8"/>
+        <TextBlock x:Name="AnalysisShortcutHint" Foreground="{StaticResource MutedBrush}"
+                   TextWrapping="Wrap" Margin="3,0,3,14"/>
+        <TextBlock Text="Copy an item in PoE2 with Ctrl+C, then paste it here."
+                   TextWrapping="Wrap" Margin="3,0,3,4"/>
+        <TextBox x:Name="AnalysisItemText" Height="128" AcceptsReturn="True" TextWrapping="Wrap"
+                 VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"
+                 AutomationProperties.Name="Copied item text"/>
+        <WrapPanel Margin="0,5,0,10">
+          <Button Content="Analyze active variant" Click="AnalyzeActive_Click" Style="{StaticResource PrimaryButton}"/>
+          <Button Content="Analyze all variants" Click="AnalyzeAll_Click"/>
+        </WrapPanel>
+        <TextBlock x:Name="AnalysisResult" TextWrapping="Wrap" Margin="3,0,3,8"/>
+      </StackPanel>
+    </ScrollViewer>
 
     <!-- Settings page -->
     <StackPanel x:Name="SettingsPage" Grid.Column="1" Margin="28,22,28,12" Visibility="Collapsed">

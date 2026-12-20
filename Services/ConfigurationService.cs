@@ -6,6 +6,7 @@ namespace Poe2BuildSync.Services;
 public sealed class ConfigurationService
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+    private readonly SemaphoreSlim _settingsWriteLock = new(1, 1);
     private readonly string _directory = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Poe2BuildSync");
 
@@ -33,8 +34,16 @@ public sealed class ConfigurationService
 
     public async Task SaveSettingsAsync(AppSettings settings)
     {
-        Directory.CreateDirectory(_directory);
-        await File.WriteAllTextAsync(SettingsPath, JsonSerializer.Serialize(settings, JsonOptions));
+        await _settingsWriteLock.WaitAsync();
+        try
+        {
+            Directory.CreateDirectory(_directory);
+            await File.WriteAllTextAsync(SettingsPath, JsonSerializer.Serialize(settings, JsonOptions));
+        }
+        finally
+        {
+            _settingsWriteLock.Release();
+        }
     }
 
     public async Task<List<BuildRegistration>> LoadBuildsAsync()

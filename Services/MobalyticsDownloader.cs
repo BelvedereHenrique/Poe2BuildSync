@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Poe2BuildSync.Models;
 
 namespace Poe2BuildSync.Services;
 
@@ -40,7 +41,8 @@ public sealed partial class MobalyticsDownloader : IDisposable
     }
 
     /// <summary>The result of downloading a build guide.</summary>
-    public sealed record DownloadResult(IReadOnlyList<string> Files, string DocumentId, string VersionStamp);
+    public sealed record DownloadedVariant(string Path, BuildVariant Variant);
+    public sealed record DownloadResult(IReadOnlyList<DownloadedVariant> Files, string DocumentId, string VersionStamp);
 
     /// <summary>
     /// Returns the guide's document id and a stamp that changes every time its author edits it.
@@ -117,12 +119,13 @@ public sealed partial class MobalyticsDownloader : IDisposable
             .Select(v => v?["id"]?.GetValue<string>())
             .Where(id => !string.IsNullOrEmpty(id))
             .Select(id => id!)
+            .Distinct(StringComparer.Ordinal)
             .ToList() ?? [];
 
         if (variantIds.Count == 0)
             throw new InvalidOperationException("This build guide has no build variants to export.");
 
-        var files = new List<string>();
+        var files = new List<DownloadedVariant>();
         var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var variantId in variantIds)
@@ -159,7 +162,7 @@ public sealed partial class MobalyticsDownloader : IDisposable
 
             var path = Path.Combine(outputDirectory, unique + ".build");
             await File.WriteAllTextAsync(path, payload, cancellationToken);
-            files.Add(path);
+            files.Add(new DownloadedVariant(path, ItemAnalysis.ReadVariant(variantId, unique, payload)));
         }
 
         return new DownloadResult(files, documentId, StampOf(documentData));

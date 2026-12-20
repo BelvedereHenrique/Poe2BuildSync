@@ -58,6 +58,8 @@ public sealed class BuildRegistration : INotifyPropertyChanged
     // Only root-level files created by this registration are removed on deletion.
     public List<string> RootFiles { get; set; } = [];
 
+    public IReadOnlyList<BuildVariant> Variants { get; set; } = [];
+
     [JsonIgnore]
     public string StatusDisplay => Status switch
     {

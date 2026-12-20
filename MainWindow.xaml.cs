@@ -29,6 +29,15 @@ public partial class MainWindow : Window
     private Forms.ToolStripMenuItem? _restartMenuItem;
     private readonly System.Windows.Threading.DispatcherTimer _appUpdateTimer = new() { Interval = TimeSpan.FromHours(4) };
     private bool _trayHintShown;
+    private bool _refreshingAnalysisVariants;
+    private bool _analysisRequested;
+    private bool _analyzeAll;
+    private ItemAnalysisHotkey? _analysisHotkey;
+    private ItemAnalysisOverlay? _analysisOverlay;
+    private readonly CancellationTokenSource _overlayLifetime = new();
+    private bool _capturingItem;
+
+    private sealed record AnalysisVariant(Guid BuildId, BuildVariant Variant, string Label);
 
     public MainWindow()
     {
@@ -50,10 +59,10 @@ public partial class MainWindow : Window
 
     private void Nav_Checked(object sender, RoutedEventArgs e)
     {
-        if (BuildsPage is null || SettingsPage is null) return; // fires during InitializeComponent
-        var settings = ReferenceEquals(sender, NavSettings);
-        BuildsPage.Visibility = settings ? Visibility.Collapsed : Visibility.Visible;
-        SettingsPage.Visibility = settings ? Visibility.Visible : Visibility.Collapsed;
+        if (BuildsPage is null || SettingsPage is null || AnalysisPage is null) return;
+        BuildsPage.Visibility = ReferenceEquals(sender, NavBuilds) ? Visibility.Visible : Visibility.Collapsed;
+        SettingsPage.Visibility = ReferenceEquals(sender, NavSettings) ? Visibility.Visible : Visibility.Collapsed;
+        AnalysisPage.Visibility = ReferenceEquals(sender, NavAnalysis) ? Visibility.Visible : Visibility.Collapsed;
     }
 
     [DllImport("dwmapi.dll")]
@@ -81,10 +90,12 @@ public partial class MainWindow : Window
         DirectoryTextBox.Text = _settings.BuildPlannerDirectory;
         foreach (var build in await _configuration.LoadBuildsAsync()) _builds.Add(build);
         RefreshGrid();
+        await RefreshAnalysisVariantsAsync();
 
         CheckUpdatesCheck.IsChecked = _settings.CheckForUpdates;
         AutoResyncCheck.IsChecked = _settings.AutoResync;
         _loadingSettings = false;
+        RegisterAnalysisHotkey();
 
         VersionTextBlock.Text = $"PoE2 Build Sync {AppUpdater.CurrentVersion}";
         _appUpdateTimer.Start();
@@ -194,6 +205,7 @@ public partial class MainWindow : Window
             _busy = false;
             await PersistBuildsAsync();
             RefreshGrid();
+            await RefreshAnalysisVariantsAsync();
             if (!_builds.Any(b => b.UpdateAvailable)) UpdateBanner.Visibility = Visibility.Collapsed;
         }
     }
@@ -215,6 +227,7 @@ public partial class MainWindow : Window
             BuildSyncService.DeleteBuildFiles(build, DirectoryTextBox.Text.Trim());
             _builds.Remove(build);
             await PersistBuildsAsync();
+            await RefreshAnalysisVariantsAsync();
             SetStatus($"Removed {build.Name}.");
         }
         catch (Exception ex)
@@ -372,7 +385,13 @@ public partial class MainWindow : Window
 
     private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
-        if (_exiting) return;
+        if (_exiting)
+        {
+            _analysisHotkey?.Dispose();
+            _overlayLifetime.Cancel();
+            _analysisOverlay?.Close();
+            return;
+        }
         // The close button only hides the window; the app keeps running (and checking for updates) in the tray.
         e.Cancel = true;
         Hide();
@@ -425,6 +444,196 @@ public partial class MainWindow : Window
 
     private async Task PersistBuildsAsync() =>
         await _configuration.SaveBuildsAsync(_builds);
+
+    private async Task RefreshAnalysisVariantsAsync()
+    {
+        var choices = _builds.SelectMany(build => build.Variants.Select((variant, index) =>
+        {
+            var name = build.Variants.Count(other => other.Name == variant.Name) > 1
+                ? $"{variant.Name} ({index + 1})"
+                : variant.Name;
+            return new AnalysisVariant(build.Id, variant, $"{build.Name} — {name}");
+        })).ToList();
+        var selected = choices.FirstOrDefault(choice =>
+            choice.BuildId == _settings.ActiveBuildId && choice.Variant.Id == _settings.ActiveVariantId);
+
+        _refreshingAnalysisVariants = true;
+        try
+        {
+            AnalysisVariantBox.ItemsSource = choices;
+            AnalysisVariantBox.SelectedItem = selected;
+        }
+        finally
+        {
+            _refreshingAnalysisVariants = false;
+        }
+
+        var selectionRemoved = selected is null && _settings.ActiveVariantId is not null;
+        AnalysisResyncButton.Visibility = choices.Count == 0 && _builds.Count > 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        AnalysisVariantHint.Text = choices.Count == 0
+            ? _builds.Count == 0
+                ? "Add a Mobalytics guide on the Builds page to load its variants."
+                : "Resync your registered builds to load their variants."
+            : selectionRemoved
+                ? "The previously selected variant is unavailable. Choose a variant to continue."
+                : "Choose the guide and variant you are playing. Your selection is saved.";
+        if (_analysisRequested) ShowAnalysis();
+        if (selectionRemoved) await SaveActiveVariantAsync(null);
+    }
+
+    private async void AnalysisVariant_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_refreshingAnalysisVariants || AnalysisVariantBox.SelectedItem is not AnalysisVariant selected) return;
+        _analyzeAll = false;
+        if (_analysisRequested) ShowAnalysis();
+        await SaveActiveVariantAsync(selected);
+    }
+
+    private async Task SaveActiveVariantAsync(AnalysisVariant? selected)
+    {
+        _settings.ActiveBuildId = selected?.BuildId;
+        _settings.ActiveVariantId = selected?.Variant.Id;
+        try
+        {
+            await _configuration.SaveSettingsAsync(_settings);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            SetStatus($"Could not save the active variant: {ex.Message}");
+        }
+    }
+
+    private void AnalyzeActive_Click(object sender, RoutedEventArgs e)
+    {
+        _analysisRequested = true;
+        _analyzeAll = false;
+        ShowAnalysis();
+    }
+
+    private void RegisterAnalysisHotkey()
+    {
+        _analysisHotkey ??= new ItemAnalysisHotkey(Dispatcher, IsAnalysisShortcutTarget, AnalyzeHoveredItem);
+        var shortcut = ItemAnalysisHotkey.Shortcut;
+        AnalysisShortcutHint.Text = _analysisHotkey.Register()
+            ? $"In PoE2, hover over an item and press {shortcut} to copy and analyze it. Use Windowed or Windowed Fullscreen."
+            : $"Windows could not start the overlay shortcut ({shortcut}, error {_analysisHotkey.RegistrationError}).";
+    }
+
+    private bool IsAnalysisShortcutTarget(IntPtr foreground)
+    {
+        if (_exiting) return false;
+        var overlayGameWindow = _analysisOverlay?.GameWindowFor(foreground) ?? IntPtr.Zero;
+        return ItemAnalysisHotkey.IsGameWindow(overlayGameWindow == IntPtr.Zero ? foreground : overlayGameWindow);
+    }
+
+    private void PresentAnalysisOverlay(IntPtr gameWindow, string title, string? variant, string? message, string status,
+        IReadOnlyList<ItemAnalysis.SlotComparison>? comparisons = null, ItemAnalysis.Item? item = null)
+    {
+        var positioned = _analysisOverlay!.Present(gameWindow, title, variant, message, comparisons, item);
+        SetStatus(positioned ? status : "Windows could not place the item analysis overlay above the game.");
+    }
+
+    private async void AnalyzeHoveredItem(IntPtr foreground)
+    {
+        if (_exiting || _capturingItem || !ItemAnalysisHotkey.IsForeground(foreground)) return;
+        var overlay = _analysisOverlay;
+        var previousGameWindow = overlay?.GameWindowFor(foreground) ?? IntPtr.Zero;
+        var gameWindow = previousGameWindow == IntPtr.Zero ? foreground : previousGameWindow;
+        if (!ItemAnalysisHotkey.IsGameWindow(gameWindow))
+        {
+            SetStatus("Overlay shortcut received, but the foreground window was not recognized as PoE2.");
+            return;
+        }
+
+        if (overlay is null)
+        {
+            overlay = new ItemAnalysisOverlay();
+            _analysisOverlay = overlay;
+            overlay.Closed += (_, _) => _analysisOverlay = null;
+        }
+
+        _capturingItem = true;
+        try
+        {
+            if (previousGameWindow != IntPtr.Zero &&
+                !await overlay.ReturnFocusForRefreshAsync(foreground, gameWindow, _overlayLifetime.Token))
+            {
+                SetStatus("Could not return focus to PoE2 to refresh the overlay.");
+                return;
+            }
+
+            if (_exiting || _analysisOverlay != overlay || !ItemAnalysisHotkey.IsForeground(gameWindow)) return;
+            overlay.Dismiss();
+
+            if (AnalysisVariantBox.SelectedItem is not AnalysisVariant)
+            {
+                PresentAnalysisOverlay(gameWindow, "Choose an active variant", null,
+                    "Open Poe2BuildSync from the tray and select a synced variant on the Analyze page.",
+                    "Overlay shortcut received. Select a synced variant on the Analyze page.");
+                return;
+            }
+
+            var item = await ItemAnalysisHotkey.CopyItemAsync(gameWindow, _overlayLifetime.Token);
+            if (_exiting || _analysisOverlay != overlay || !ItemAnalysisHotkey.IsForeground(gameWindow)) return;
+
+            if (AnalysisVariantBox.SelectedItem is not AnalysisVariant target)
+            {
+                PresentAnalysisOverlay(gameWindow, "Active variant unavailable", null, "Choose another variant on the Analyze page.",
+                    "The active variant changed while the item was being copied.");
+                return;
+            }
+
+            if (item is null)
+            {
+                PresentAnalysisOverlay(gameWindow, "Item analysis", target.Label,
+                    "No English item text was copied. Hover over an item and try again.",
+                    "Overlay shortcut received, but no English item text was copied.");
+                return;
+            }
+
+            var comparisons = ItemAnalysis.Compare(item, target.Variant);
+            var message = comparisons.Count == 0 ? ItemAnalysis.NoRecommendations(item, target.Variant) : null;
+            PresentAnalysisOverlay(gameWindow, item.Name, target.Label, message,
+                $"Item analyzed against {target.Label}.", comparisons, item);
+        }
+        catch (OperationCanceledException) when (_overlayLifetime.IsCancellationRequested)
+        {
+            // The app is closing.
+        }
+        finally
+        {
+            _capturingItem = false;
+        }
+    }
+
+    private void AnalyzeAll_Click(object sender, RoutedEventArgs e)
+    {
+        _analysisRequested = true;
+        _analyzeAll = true;
+        ShowAnalysis();
+    }
+
+    private void ShowAnalysis()
+    {
+        var targets = _analyzeAll
+            ? AnalysisVariantBox.Items.OfType<AnalysisVariant>().ToArray()
+            : AnalysisVariantBox.SelectedItem is AnalysisVariant selected ? [selected] : [];
+        if (targets.Length == 0)
+        {
+            AnalysisResult.Text = AnalysisVariantBox.Items.Count == 0
+                ? "Sync a build before analyzing an item."
+                : "Choose the build variant you want to compare against.";
+            return;
+        }
+
+        var item = ItemAnalysis.ParseItem(AnalysisItemText.Text);
+        AnalysisResult.Text = item is null
+            ? "Paste the complete English item text copied from PoE2."
+            : string.Join("\n\n", targets.Select(target =>
+                $"{target.Label}\n{ItemAnalysis.Describe(item, target.Variant)}"));
+    }
 
     private void RefreshGrid()
     {
