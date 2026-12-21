@@ -29,6 +29,26 @@
       <Setter Property="FontFamily" Value="{StaticResource SerifFont}"/>
     </Style>
 
+    <Style TargetType="ToolTip">
+      <Setter Property="Background" Value="{StaticResource PanelBrush}"/>
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+      <Setter Property="BorderBrush" Value="{StaticResource GoldDimBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="9,5"/>
+      <Setter Property="FontFamily" Value="{StaticResource SerifFont}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ToolTip">
+            <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}"
+                    CornerRadius="3">
+              <ContentPresenter/>
+            </Border>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
     <!-- Buttons: chamfered plate with a gold edge -->
     <ControlTemplate x:Key="ButtonTemplate" TargetType="Button">
       <Grid x:Name="Root">

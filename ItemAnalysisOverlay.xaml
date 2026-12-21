@@ -37,7 +37,20 @@
   </Window.Resources>
   <local:ChamferBorder Fill="{StaticResource PanelBrush}" Stroke="{StaticResource GoldDimBrush}"
                        BracketBrush="{StaticResource GoldBrush}" BracketLength="14" Chamfer="12" Padding="18">
-    <Grid>
+    <DockPanel>
+      <StackPanel DockPanel.Dock="Right" VerticalAlignment="Top" Margin="12,0,0,0">
+        <Button Content="×" Click="Close_Click" ToolTip="Close overlay (Space)"
+                AutomationProperties.Name="Close overlay" Margin="0,0,0,8"/>
+        <Button Content="⌂" Click="Home_Click" ToolTip="Home · Gear dashboard (F11)"
+                AutomationProperties.Name="Home" Margin="0,0,0,8"/>
+        <Button Content="⚙" Click="Settings_Click" ToolTip="Settings"
+                AutomationProperties.Name="Settings"/>
+        <Button x:Name="BackToItem" Content="←" Click="Back_Click" ToolTip="Return to item analysis"
+                AutomationProperties.Name="Return to item analysis" Visibility="Collapsed" Margin="0,8,0,0"/>
+      </StackPanel>
+      <Grid>
+      <local:GearDashboardView x:Name="Dashboard" Visibility="Collapsed"/>
+      <Grid x:Name="ItemPanel">
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto"/>
         <RowDefinition Height="*"/>
@@ -45,8 +58,6 @@
       </Grid.RowDefinitions>
 
       <DockPanel Margin="0,0,0,12">
-        <Button DockPanel.Dock="Right" Content="×" Padding="10,3" FontSize="20" Margin="12,0,0,0"
-                VerticalAlignment="Top" AutomationProperties.Name="Close item analysis" Click="Close_Click"/>
         <StackPanel>
           <TextBlock x:Name="ItemText" TextWrapping="Wrap" FontSize="24" Foreground="{StaticResource GoldBrush}"/>
           <TextBlock x:Name="VariantText" Foreground="{StaticResource MutedBrush}"
@@ -174,10 +185,13 @@
             </ComboBox>
             <Button Content="Save as equipped" Click="Save_Click"/>
           </StackPanel>
+          <TextBlock x:Name="SaveProfileText" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
           <TextBlock x:Name="SaveStatus" Foreground="{StaticResource GoldBrush}" TextWrapping="Wrap"/>
         </StackPanel>
         </DockPanel>
       </Border>
-    </Grid>
+      </Grid>
+      </Grid>
+    </DockPanel>
   </local:ChamferBorder>
 </Window>

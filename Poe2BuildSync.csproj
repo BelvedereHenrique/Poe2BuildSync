@@ -16,8 +16,6 @@
   </ItemGroup>
   <ItemGroup>
     <Resource Include="app.ico" />
-    <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <EmbeddedResource Include="Dashboard/*" />
     <None Update="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -38,7 +38,9 @@ public sealed class ConfigurationService
         try
         {
             Directory.CreateDirectory(_directory);
-            await File.WriteAllTextAsync(SettingsPath, JsonSerializer.Serialize(settings, JsonOptions));
+            var temp = SettingsPath + ".tmp";
+            await File.WriteAllTextAsync(temp, JsonSerializer.Serialize(settings, JsonOptions));
+            File.Move(temp, SettingsPath, overwrite: true);
         }
         finally
         {

@@ -15,6 +15,49 @@ public partial class ItemAnalysisOverlay : Window
     private IntPtr _gameWindow;
     private ItemAnalysis.Item? _item;
     internal event Action<string, ItemAnalysis.Item>? SaveRequested;
+    internal event Action? HomeRequested;
+    internal event Action? SettingsRequested;
+    private bool _hasItemView;
+    internal IntPtr DashboardAnchor { get; private set; }
+
+    internal GearDashboardView DashboardView => Dashboard;
+
+    internal void UpdateDashboard(IEnumerable<Models.BuildRegistration> builds, Models.AppSettings settings,
+        EquippedGear equipment) => Dashboard.Update(builds, settings, equipment);
+
+    internal void SetSaveProfile(string name) => SaveProfileText.Text = $"Character · {name}";
+
+    internal void ClearItemView()
+    {
+        _hasItemView = false;
+        _item = null;
+        SavePanel.Visibility = Visibility.Collapsed;
+        BackToItem.Visibility = Visibility.Collapsed;
+    }
+
+    internal void PresentDashboard(IntPtr anchor)
+    {
+        if (anchor != DashboardAnchor)
+        {
+            _hasItemView = false;
+        }
+        _gameWindow = ItemAnalysisHotkey.IsGameWindow(anchor) ? anchor : IntPtr.Zero;
+        DashboardAnchor = anchor;
+        ItemPanel.Visibility = Visibility.Collapsed;
+        Dashboard.Visibility = Visibility.Visible;
+        BackToItem.Visibility = _hasItemView ? Visibility.Visible : Visibility.Collapsed;
+        Place(anchor, expanded: true);
+    }
+
+    private void Home_Click(object sender, RoutedEventArgs e) => HomeRequested?.Invoke();
+    private void Settings_Click(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke();
+    private void Back_Click(object sender, RoutedEventArgs e)
+    {
+        Dashboard.Visibility = Visibility.Collapsed;
+        ItemPanel.Visibility = Visibility.Visible;
+        BackToItem.Visibility = Visibility.Collapsed;
+        Place(DashboardAnchor, expanded: false);
+    }
 
     private void Save_Click(object sender, RoutedEventArgs e)
     {
@@ -65,6 +108,11 @@ public partial class ItemAnalysisOverlay : Window
         IReadOnlyList<ItemAnalysis.SlotComparison>? comparisons = null, ItemAnalysis.Item? item = null)
     {
         _gameWindow = gameWindow;
+        DashboardAnchor = gameWindow;
+        _hasItemView = true;
+        Dashboard.Visibility = Visibility.Collapsed;
+        ItemPanel.Visibility = Visibility.Visible;
+        BackToItem.Visibility = Visibility.Collapsed;
         _item = item;
         var slots = item is null ? [] : ItemAnalysis.SaveSlots(item);
         SavePanel.Visibility = slots.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
@@ -78,14 +126,18 @@ public partial class ItemAnalysisOverlay : Window
         MessageText.Visibility = string.IsNullOrEmpty(message) ? Visibility.Collapsed : Visibility.Visible;
         ShowArtwork(comparisons, item);
         ResultsScroll.ScrollToTop();
+        return Place(gameWindow, expanded: false);
+    }
 
+    private bool Place(IntPtr anchor, bool expanded)
+    {
         var handle = new WindowInteropHelper(this).EnsureHandle();
-        var screenArea = Forms.Screen.FromHandle(gameWindow).WorkingArea;
+        var screenArea = Forms.Screen.FromHandle(anchor).WorkingArea;
         var area = screenArea;
         const uint noSizeOrActivation = 0x0001 | 0x0004 | 0x0010;
         const uint placeTopmost = 0x0001 | 0x0010 | 0x0040; // NoSize, NoActivate, ShowWindow
         var topmost = new IntPtr(-1);
-        if (GetWindowRect(gameWindow, out var gameRect))
+        if (GetWindowRect(anchor, out var gameRect))
         {
             var gameArea = System.Drawing.Rectangle.FromLTRB(gameRect.Left, gameRect.Top, gameRect.Right, gameRect.Bottom);
             var visibleGameArea = System.Drawing.Rectangle.Intersect(area, gameArea);
@@ -95,8 +147,11 @@ public partial class ItemAnalysisOverlay : Window
         // Move the hidden window to the game's monitor first so its size reflects that monitor's DPI.
         SetWindowPos(handle, IntPtr.Zero, area.Left, area.Top, 0, 0, noSizeOrActivation);
         var dpi = VisualTreeHelper.GetDpi(this);
-        Width = Math.Min(640, screenArea.Width / dpi.DpiScaleX - 24);
-        MaxHeight = screenArea.Height / dpi.DpiScaleY - 24;
+        var sizingArea = expanded && anchor == _gameWindow ? area : screenArea;
+        Width = Math.Min(expanded ? 1160 : 680, Math.Max(1, sizingArea.Width / dpi.DpiScaleX - 24));
+        MaxHeight = Math.Max(1, sizingArea.Height / dpi.DpiScaleY - 24);
+        SizeToContent = expanded ? SizeToContent.Manual : SizeToContent.Height;
+        Height = expanded ? Math.Min(850, MaxHeight) : double.NaN;
         Show();
         UpdateLayout();
         var measured = GetWindowRect(handle, out var rectangle);
@@ -116,10 +171,14 @@ public partial class ItemAnalysisOverlay : Window
         CancelArtwork();
         if (IsActive && _gameWindow != IntPtr.Zero) SetForegroundWindow(_gameWindow);
         Hide();
+        _hasItemView = false;
+        _gameWindow = IntPtr.Zero;
     }
 
-    internal IntPtr GameWindowFor(IntPtr foreground) =>
-        IsVisible && new WindowInteropHelper(this).Handle == foreground ? _gameWindow : IntPtr.Zero;
+    internal bool OwnsWindow(IntPtr foreground) =>
+        IsVisible && new WindowInteropHelper(this).Handle == foreground;
+
+    internal IntPtr GameWindowFor(IntPtr foreground) => OwnsWindow(foreground) ? _gameWindow : IntPtr.Zero;
 
     internal async Task<bool> ReturnFocusForRefreshAsync(IntPtr overlayWindow, IntPtr gameWindow,
         CancellationToken cancellationToken)

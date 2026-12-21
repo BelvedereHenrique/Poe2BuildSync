@@ -6,10 +6,14 @@ using Microsoft.Win32.SafeHandles;
 
 namespace Poe2BuildSync.Services;
 
-internal sealed class ItemAnalysisHotkey(Dispatcher dispatcher, Func<IntPtr, bool> acceptsWindow, Action<IntPtr> analyze) : IDisposable
+internal sealed class ItemAnalysisHotkey(Dispatcher dispatcher,
+    Func<IntPtr, bool> acceptsAnalysis, Action<IntPtr> analyze,
+    Func<IntPtr, bool> acceptsDashboard, Action<IntPtr> openDashboard) : IDisposable
 {
     public const string Shortcut = "Ctrl+Shift+D";
+    public const string DashboardShortcut = "F11";
     private const ushort ShortcutKey = 'D';
+    private const ushort DashboardKey = 0x7A; // VK_F11
     private const int LowLevelKeyboardHook = 13;
     private const ushort Control = 0x11;
     private const ushort Shift = 0x10;
@@ -23,7 +27,7 @@ internal sealed class ItemAnalysisHotkey(Dispatcher dispatcher, Func<IntPtr, boo
         if (_hook != IntPtr.Zero) return true;
         _keys = new ShortcutState();
         foreach (var key in ShortcutState.RelevantKeys)
-            if (IsDown(key)) _keys.Handle(key, released: false, () => false);
+            if (IsDown(key)) _keys.Handle(key, released: false, _ => false);
 
         _hookCallback = HandleKeyboard;
         _hook = SetWindowsHookEx(LowLevelKeyboardHook, _hookCallback, GetModuleHandle(null), 0);
@@ -52,19 +56,20 @@ internal sealed class ItemAnalysisHotkey(Dispatcher dispatcher, Func<IntPtr, boo
             const uint injected = 0x10;
             const uint keyUp = 0x80;
             if ((input.Flags & injected) == 0 &&
-                _keys.Handle((int)input.Key, (input.Flags & keyUp) != 0, QueueAnalysis))
+                _keys.Handle((int)input.Key, (input.Flags & keyUp) != 0, QueueShortcut))
                 return new IntPtr(1);
         }
         return CallNextHookEx(IntPtr.Zero, code, message, data);
     }
 
-    private bool QueueAnalysis()
+    private bool QueueShortcut(int key)
     {
         var foreground = GetForegroundWindow();
-        if (!acceptsWindow(foreground)) return false;
+        var dashboard = key == DashboardKey;
+        if (!(dashboard ? acceptsDashboard : acceptsAnalysis)(foreground)) return false;
 
         // Keep clipboard work and UI updates out of the system hook.
-        dispatcher.BeginInvoke(() => analyze(foreground));
+        dispatcher.BeginInvoke(() => (dashboard ? openDashboard : analyze)(foreground));
         return true;
     }
 
@@ -73,15 +78,15 @@ internal sealed class ItemAnalysisHotkey(Dispatcher dispatcher, Func<IntPtr, boo
         private const int LeftShift = 0xA0, RightShift = 0xA1, LeftControl = 0xA2, RightControl = 0xA3;
         private const int LeftAlt = 0xA4, RightAlt = 0xA5, LeftWin = 0x5B, RightWin = 0x5C;
         internal static readonly int[] RelevantKeys =
-            [LeftShift, RightShift, LeftControl, RightControl, LeftAlt, RightAlt, LeftWin, RightWin, ShortcutKey];
+            [LeftShift, RightShift, LeftControl, RightControl, LeftAlt, RightAlt, LeftWin, RightWin, ShortcutKey, DashboardKey];
 
         private readonly HashSet<int> _heldModifiers = [];
-        private bool _dDown;
-        private bool _consumeD;
+        private readonly HashSet<int> _heldShortcuts = [];
+        private readonly HashSet<int> _consumedShortcuts = [];
 
-        internal bool Handle(int key, bool released, Func<bool> trigger)
+        internal bool Handle(int key, bool released, Func<int, bool> trigger)
         {
-            if (key != ShortcutKey)
+            if (key is not (ShortcutKey or DashboardKey))
             {
                 if (Array.IndexOf(RelevantKeys, key) < 0) return false;
                 if (released) _heldModifiers.Remove(key);
@@ -91,20 +96,20 @@ internal sealed class ItemAnalysisHotkey(Dispatcher dispatcher, Func<IntPtr, boo
 
             if (released)
             {
-                var consumed = _consumeD;
-                _consumeD = _dDown = false;
-                return consumed;
+                _heldShortcuts.Remove(key);
+                return _consumedShortcuts.Remove(key);
             }
 
             // Repeat events and the release follow the decision made for the initial press,
             // even if the shortcut brings the overlay into focus or Ctrl is released first.
-            if (_dDown) return _consumeD;
-            _dDown = true;
+            if (!_heldShortcuts.Add(key)) return _consumedShortcuts.Contains(key);
+            if (key == DashboardKey)
+                return _heldModifiers.Count == 0 && trigger(key) && _consumedShortcuts.Add(key);
             var ctrl = _heldModifiers.Contains(LeftControl) || _heldModifiers.Contains(RightControl);
             var shift = _heldModifiers.Contains(LeftShift) || _heldModifiers.Contains(RightShift);
             var otherModifier = _heldModifiers.Contains(LeftAlt) || _heldModifiers.Contains(RightAlt) ||
                                 _heldModifiers.Contains(LeftWin) || _heldModifiers.Contains(RightWin);
-            return _consumeD = ctrl && shift && !otherModifier && trigger();
+            return ctrl && shift && !otherModifier && trigger(key) && _consumedShortcuts.Add(key);
         }
     }
 

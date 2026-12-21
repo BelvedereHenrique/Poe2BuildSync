@@ -4,10 +4,11 @@ namespace Poe2BuildSync.Services;
 
 internal sealed record SavedItem(ItemAnalysis.Item Item, DateTimeOffset SavedAt);
 
-internal sealed class EquippedGear(string? directory = null)
+internal sealed class EquippedGear(string? directory = null, Guid profileId = default)
 {
     private readonly string _path = Path.Combine(directory ?? Path.Combine(Environment.GetFolderPath(
-        Environment.SpecialFolder.LocalApplicationData), "Poe2BuildSync"), "equipped.json");
+        Environment.SpecialFolder.LocalApplicationData), "Poe2BuildSync"),
+        profileId == Guid.Empty ? "equipped.json" : Path.Combine("Profiles", profileId.ToString("N"), "equipped.json"));
 
     public IReadOnlyDictionary<string, SavedItem> Read() =>
         File.Exists(_path)

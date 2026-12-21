@@ -12,8 +12,8 @@ namespace Poe2BuildSync;
 public partial class MainWindow : Window
 {
     private readonly ConfigurationService _configuration = new();
-    private readonly EquippedGear _equipment = new();
-    private GearDashboard? _dashboard;
+    private CharacterProfile ActiveProfile => _settings.Profiles.First(p => p.Id == _settings.ActiveProfileId);
+    private EquippedGear ActiveEquipment => new(profileId: _settings.ActiveProfileId);
     private readonly MobalyticsDownloader _downloader = new();
     private readonly BuildSyncService _sync;
     private readonly ObservableCollection<BuildRegistration> _builds = [];
@@ -89,6 +89,13 @@ public partial class MainWindow : Window
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
         _settings = await _configuration.LoadSettingsAsync();
+        if (_settings.Profiles.Count == 0)
+            _settings.Profiles.Add(new CharacterProfile(Guid.Empty, "Default")
+            {
+                BuildId = _settings.ActiveBuildId, VariantId = _settings.ActiveVariantId
+            });
+        if (!_settings.Profiles.Any(profile => profile.Id == _settings.ActiveProfileId))
+            _settings.ActiveProfileId = _settings.Profiles[0].Id;
         DirectoryTextBox.Text = _settings.BuildPlannerDirectory;
         foreach (var build in await _configuration.LoadBuildsAsync()) _builds.Add(build);
         RefreshGrid();
@@ -390,7 +397,6 @@ public partial class MainWindow : Window
         if (_exiting)
         {
             _analysisHotkey?.Dispose();
-            if (_dashboard is not null) _dashboard.DisposeAsync().AsTask().GetAwaiter().GetResult();
             _overlayLifetime.Cancel();
             _analysisOverlay?.Close();
             return;
@@ -450,7 +456,7 @@ public partial class MainWindow : Window
 
     private async Task RefreshAnalysisVariantsAsync()
     {
-        RefreshDashboard();
+        var profile = ActiveProfile;
         var choices = _builds.SelectMany(build => build.Variants.Select((variant, index) =>
         {
             var name = build.Variants.Count(other => other.Name == variant.Name) > 1
@@ -459,7 +465,7 @@ public partial class MainWindow : Window
             return new AnalysisVariant(build.Id, variant, $"{build.Name} — {name}");
         })).ToList();
         var selected = choices.FirstOrDefault(choice =>
-            choice.BuildId == _settings.ActiveBuildId && choice.Variant.Id == _settings.ActiveVariantId);
+            choice.BuildId == profile.BuildId && choice.Variant.Id == profile.VariantId);
 
         _refreshingAnalysisVariants = true;
         try
@@ -472,7 +478,7 @@ public partial class MainWindow : Window
             _refreshingAnalysisVariants = false;
         }
 
-        var selectionRemoved = selected is null && _settings.ActiveVariantId is not null;
+        var selectionRemoved = selected is null && profile.VariantId is not null;
         AnalysisResyncButton.Visibility = choices.Count == 0 && _builds.Count > 0
             ? Visibility.Visible
             : Visibility.Collapsed;
@@ -482,9 +488,10 @@ public partial class MainWindow : Window
                 : "Resync your registered builds to load their variants."
             : selectionRemoved
                 ? "The previously selected variant is unavailable. Choose a variant to continue."
-                : "Choose the guide and variant you are playing. Your selection is saved.";
+                : $"Choose the active variant for {profile.Name}. Switch characters in the Gear Dashboard.";
         if (_analysisRequested) ShowAnalysis();
         if (selectionRemoved) await SaveActiveVariantAsync(null);
+        else RefreshDashboard();
     }
 
     private async void AnalysisVariant_Changed(object sender, SelectionChangedEventArgs e)
@@ -497,8 +504,15 @@ public partial class MainWindow : Window
 
     private async Task SaveActiveVariantAsync(AnalysisVariant? selected)
     {
-        _settings.ActiveBuildId = selected?.BuildId;
-        _settings.ActiveVariantId = selected?.Variant.Id;
+        var profile = ActiveProfile;
+        profile.BuildId = selected?.BuildId;
+        profile.VariantId = selected?.Variant.Id;
+        if (profile.Id == Guid.Empty)
+        {
+            _settings.ActiveBuildId = profile.BuildId;
+            _settings.ActiveVariantId = profile.VariantId;
+        }
+        RefreshDashboard();
         try
         {
             await _configuration.SaveSettingsAsync(_settings);
@@ -518,31 +532,113 @@ public partial class MainWindow : Window
 
     private void RefreshDashboard()
     {
-        try { _dashboard?.Refresh(_builds, _settings, _equipment); }
+        try { _analysisOverlay?.UpdateDashboard(_builds, _settings, ActiveEquipment); }
         catch (Exception ex) { SetStatus($"Could not refresh gear dashboard: {ex.Message}"); }
     }
 
-    private async void Dashboard_Click(object sender, RoutedEventArgs e)
+    private void Dashboard_Click(object sender, RoutedEventArgs e) =>
+        OpenDashboard(new WindowInteropHelper(this).Handle);
+
+    private void OpenDashboard(IntPtr anchor)
     {
-        DashboardButton.IsEnabled = false;
+        if (_settings.Profiles.Count == 0) return;
         try
         {
-            _dashboard ??= new GearDashboard();
-            _dashboard.Refresh(_builds, _settings, _equipment);
-            var url = await _dashboard.StartAsync();
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+            var overlay = GetOverlay();
+            overlay.UpdateDashboard(_builds, _settings, ActiveEquipment);
+            overlay.PresentDashboard(anchor);
         }
         catch (Exception ex) { SetStatus($"Could not open gear dashboard: {ex.Message}"); }
-        finally { DashboardButton.IsEnabled = true; }
+    }
+
+    private ItemAnalysisOverlay GetOverlay()
+    {
+        if (_analysisOverlay is { } existing) return existing;
+        var overlay = new ItemAnalysisOverlay();
+        overlay.SetSaveProfile(ActiveProfile.Name);
+        overlay.DashboardView.ProfileSelected += async id => await SelectProfileAsync(overlay, id);
+        overlay.DashboardView.ProfileSaved += async (name, rename) => await SaveProfileAsync(overlay, name, rename);
+        overlay.DashboardView.VariantSelected += (build, variant) =>
+        {
+            var selection = AnalysisVariantBox.Items.OfType<AnalysisVariant>()
+                .FirstOrDefault(candidate => candidate.BuildId == build && candidate.Variant.Id == variant);
+            if (selection is null) return;
+            // Use the same selection and persistence path as the desktop picker.
+            AnalysisVariantBox.SelectedItem = selection;
+        };
+        overlay.SaveRequested += (slot, item) =>
+        {
+            ActiveEquipment.Save(slot, item);
+            RefreshDashboard();
+        };
+        overlay.HomeRequested += () => OpenDashboard(overlay.DashboardAnchor);
+        overlay.SettingsRequested += () =>
+        {
+            overlay.Dismiss();
+            NavSettings.IsChecked = true;
+            ShowFromTray();
+        };
+        _analysisOverlay = overlay;
+        overlay.Closed += (_, _) => _analysisOverlay = null;
+        return overlay;
+    }
+
+    private async Task SelectProfileAsync(ItemAnalysisOverlay overlay, Guid id)
+    {
+        if (id == _settings.ActiveProfileId || !_settings.Profiles.Any(p => p.Id == id)) return;
+        _settings.ActiveProfileId = id;
+        overlay.ClearItemView();
+        overlay.SetSaveProfile(ActiveProfile.Name);
+        _analyzeAll = false;
+        await RefreshAnalysisVariantsAsync();
+        await PersistProfilesAsync(overlay);
+    }
+
+    private async Task SaveProfileAsync(ItemAnalysisOverlay overlay, string name, bool rename)
+    {
+        name = name.Trim();
+        var current = ActiveProfile;
+        if (name.Length == 0 || _settings.Profiles.Any(profile =>
+            (!rename || profile.Id != current.Id) && profile.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+        {
+            overlay.DashboardView.ShowProfileStatus(name.Length == 0 ? "Enter a character name." : "That name is already in use.");
+            return;
+        }
+
+        overlay.DashboardView.CloseProfileEditor();
+        if (rename)
+        {
+            _settings.Profiles[_settings.Profiles.IndexOf(current)] = current with { Name = name };
+            overlay.SetSaveProfile(name);
+            RefreshDashboard();
+            await PersistProfilesAsync(overlay);
+        }
+        else
+        {
+            var profile = new CharacterProfile(Guid.NewGuid(), name);
+            _settings.Profiles.Add(profile);
+            await SelectProfileAsync(overlay, profile.Id);
+        }
+    }
+
+    private async Task PersistProfilesAsync(ItemAnalysisOverlay overlay)
+    {
+        try { await _configuration.SaveSettingsAsync(_settings); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            overlay.DashboardView.ShowProfileStatus($"Could not save your profile changes. {ex.Message}");
+        }
     }
 
     private void ClearGear_Click(object sender, RoutedEventArgs e)
     {
-        if (System.Windows.MessageBox.Show(this, "Clear all saved equipment across all builds on this PC?",
+        if (_settings.Profiles.Count == 0) return;
+        var equipment = ActiveEquipment;
+        if (System.Windows.MessageBox.Show(this, $"Clear all saved equipment for {ActiveProfile.Name}?",
             "Clear saved gear", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         try
         {
-            _equipment.Clear();
+            equipment.Clear();
             RefreshDashboard();
             SetStatus("Saved equipment cleared.");
         }
@@ -551,11 +647,24 @@ public partial class MainWindow : Window
 
     private void RegisterAnalysisHotkey()
     {
-        _analysisHotkey ??= new ItemAnalysisHotkey(Dispatcher, IsAnalysisShortcutTarget, AnalyzeHoveredItem);
+        _analysisHotkey ??= new ItemAnalysisHotkey(Dispatcher, IsAnalysisShortcutTarget, AnalyzeHoveredItem,
+            IsDashboardShortcutTarget, OpenDashboardFromShortcut);
         var shortcut = ItemAnalysisHotkey.Shortcut;
+        var dashboardShortcut = ItemAnalysisHotkey.DashboardShortcut;
         AnalysisShortcutHint.Text = _analysisHotkey.Register()
-            ? $"In PoE2, hover over an item and press {shortcut} to copy and analyze it. Use Windowed or Windowed Fullscreen."
-            : $"Windows could not start the overlay shortcut ({shortcut}, error {_analysisHotkey.RegistrationError}).";
+            ? $"In PoE2, press {shortcut} over an item to analyze it or {dashboardShortcut} to open the gear dashboard. Use Windowed or Windowed Fullscreen."
+            : $"Windows could not start the overlay shortcuts (error {_analysisHotkey.RegistrationError}).";
+    }
+
+    private bool IsDashboardShortcutTarget(IntPtr foreground) =>
+        !_exiting && (_analysisOverlay?.OwnsWindow(foreground) == true || ItemAnalysisHotkey.IsGameWindow(foreground));
+
+    private void OpenDashboardFromShortcut(IntPtr foreground)
+    {
+        if (_exiting || !ItemAnalysisHotkey.IsForeground(foreground)) return;
+        var anchor = _analysisOverlay is { } overlay && overlay.OwnsWindow(foreground)
+            ? overlay.DashboardAnchor : foreground;
+        OpenDashboard(anchor);
     }
 
     private bool IsAnalysisShortcutTarget(IntPtr foreground)
@@ -584,17 +693,8 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (overlay is null)
-        {
-            overlay = new ItemAnalysisOverlay();
-            overlay.SaveRequested += (slot, item) =>
-            {
-                _equipment.Save(slot, item);
-                RefreshDashboard();
-            };
-            _analysisOverlay = overlay;
-            overlay.Closed += (_, _) => _analysisOverlay = null;
-        }
+        overlay ??= GetOverlay();
+        var profileId = _settings.ActiveProfileId;
 
         _capturingItem = true;
         try
@@ -618,7 +718,8 @@ public partial class MainWindow : Window
             }
 
             var item = await ItemAnalysisHotkey.CopyItemAsync(gameWindow, _overlayLifetime.Token);
-            if (_exiting || _analysisOverlay != overlay || !ItemAnalysisHotkey.IsForeground(gameWindow)) return;
+            if (_exiting || _analysisOverlay != overlay || profileId != _settings.ActiveProfileId ||
+                !ItemAnalysisHotkey.IsForeground(gameWindow)) return;
 
             if (AnalysisVariantBox.SelectedItem is not AnalysisVariant target)
             {

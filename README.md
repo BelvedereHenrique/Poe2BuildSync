@@ -26,13 +26,15 @@ The comparison prefers the equipment shown in the selected Mobalytics variant. I
 
 ## Gear dashboard
 
-Select **Analyze → Open gear dashboard** to open the comparison in your default browser. In the overlay, choose the equipment slot and select **Save as equipped**. Inspecting an item alone leaves your saved gear unchanged. Save each replacement when you change equipment.
+Press **F11** while PoE2 or the overlay has focus to open the gear dashboard. You can also select **Home** on the right of the item overlay or **Analyze → Open gear dashboard** in the desktop app. Use the back arrow to return to the item comparison, **Settings** to open the desktop settings, or **Space** to close the overlay.
 
-**Inspector** shows one slot at a time. **All attributes** shows every recommended item for the selected weapon set. Both views use the synced Mobalytics equipment and refresh after a save. Switch builds and variants in the browser without changing the active overlay variant.
+Use **New profile** to add a character, then select that character in the dashboard when you switch in PoE2. Each profile remembers its gear and active variant. Use **Use in item overlay** to make the dashboard's selected variant active for that profile. You can also set it in **Analyze**.
+
+In the item overlay, check the character name, choose the equipment slot and select **Save as equipped**. Save each replacement when you change equipment. **Inspector** shows one slot at a time. **All attributes** shows every recommended item for the selected weapon set.
 
 Green indicates a match, yellow a lower comparable roll, red a missing attribute and grey an unsaved slot. Hover over a row to read the original comparison. Requirements are shown for reference.
 
-One shared equipment set is stored in `%LOCALAPPDATA%\Poe2BuildSync\equipped.json`. Use **Clear saved gear** in Analyze to remove it. The read-only dashboard runs on the loopback interface until the app exits. Item artwork loads from the game's CDN when available.
+Existing gear and the active variant carry over into the **Default** profile, which you can rename. Equipment is stored locally under `%LOCALAPPDATA%\Poe2BuildSync`. **Clear saved gear** in Analyze clears the selected character's gear. Item artwork loads from the game's CDN when available.
 
 ## Build from source
 

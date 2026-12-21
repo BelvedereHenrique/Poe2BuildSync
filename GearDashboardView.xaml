@@ -1,0 +1,102 @@
+<UserControl x:Class="Poe2BuildSync.GearDashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <UserControl.Resources>
+    <DataTemplate x:Key="Choice">
+      <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+    </DataTemplate>
+    <DataTemplate x:Key="GearCard">
+      <Border BorderBrush="{StaticResource GoldDimBrush}" BorderThickness="1" Padding="12" Margin="4">
+        <StackPanel>
+          <TextBlock Text="{Binding Slot}" Foreground="{StaticResource GoldBrush}" FontSize="17"/>
+          <DockPanel Margin="0,6,0,9">
+            <Image Source="{Binding Image}" Width="42" Height="48" Margin="0,0,8,0"/>
+            <StackPanel>
+              <TextBlock Text="{Binding Guide}" TextWrapping="Wrap"/>
+              <TextBlock Text="{Binding Equipped}" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"/>
+            </StackPanel>
+          </DockPanel>
+          <Grid Margin="0,0,0,3">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition/><ColumnDefinition Width="76"/><ColumnDefinition Width="76"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Attribute"/>
+            <TextBlock Grid.Column="1" Text="Yours" HorizontalAlignment="Right"/>
+            <TextBlock Grid.Column="2" Text="Guide" HorizontalAlignment="Right"/>
+          </Grid>
+          <ItemsControl ItemsSource="{Binding Rows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,5"
+                        ToolTip="{Binding Detail}">
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition/><ColumnDefinition Width="76"/><ColumnDefinition Width="76"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding Attribute}" Foreground="{Binding Color}" TextWrapping="Wrap"/>
+                    <TextBlock Grid.Column="1" Text="{Binding Actual}" TextAlignment="Right" TextWrapping="Wrap"/>
+                    <TextBlock Grid.Column="2" Text="{Binding Target}" TextAlignment="Right" TextWrapping="Wrap"/>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+  <DockPanel>
+    <StackPanel DockPanel.Dock="Top">
+      <TextBlock Text="Gear Dashboard" FontSize="28" Foreground="{StaticResource GoldBrush}"/>
+      <WrapPanel Margin="0,8,0,0">
+        <TextBlock Text="Character" VerticalAlignment="Center" Margin="0,0,8,0"/>
+        <ComboBox x:Name="Profiles" Style="{StaticResource VariantPicker}" ItemTemplate="{StaticResource Choice}"
+                  Width="170" AutomationProperties.Name="Character profile" SelectionChanged="Profile_Changed"/>
+        <Button Content="New profile" Click="NewProfile_Click"/>
+        <Button Content="Rename" Click="RenameProfile_Click"/>
+      </WrapPanel>
+      <WrapPanel x:Name="ProfileEditor" Visibility="Collapsed">
+        <TextBox x:Name="ProfileName" Width="170" MaxLength="40" AutomationProperties.Name="Profile name"/>
+        <Button Content="Save profile" Click="SaveProfile_Click"/>
+        <Button Content="Cancel" Click="CancelProfile_Click"/>
+      </WrapPanel>
+      <TextBlock x:Name="ProfileStatus" Foreground="{StaticResource GoldBrush}" TextWrapping="Wrap"/>
+      <WrapPanel Margin="0,8,0,8">
+        <ComboBox x:Name="Builds" Style="{StaticResource VariantPicker}" ItemTemplate="{StaticResource Choice}"
+                  Width="170" Margin="0,0,8,4" AutomationProperties.Name="Build" SelectionChanged="Build_Changed"/>
+        <ComboBox x:Name="Variants" Style="{StaticResource VariantPicker}" ItemTemplate="{StaticResource Choice}"
+                  Width="270" Margin="0,0,8,4" AutomationProperties.Name="Variant" SelectionChanged="View_Changed"/>
+        <ComboBox x:Name="Sets" Style="{StaticResource VariantPicker}" Width="95" Margin="0,0,0,4"
+                  AutomationProperties.Name="Weapon set" SelectionChanged="View_Changed"/>
+        <Button x:Name="UseVariant" Content="Use in item overlay" Click="UseVariant_Click"/>
+      </WrapPanel>
+      <WrapPanel Margin="0,0,0,8">
+        <RadioButton x:Name="Inspector" Content="Inspector" IsChecked="True" Checked="View_Changed" Margin="0,0,16,0"/>
+        <RadioButton x:Name="All" Content="All attributes" Checked="View_Changed"/>
+      </WrapPanel>
+      <WrapPanel Margin="0,0,0,8">
+        <TextBlock Text="✓ Met" Foreground="#68DBAC" Margin="0,0,12,0"/>
+        <TextBlock Text="↓ Below target" Foreground="#FFD363" Margin="0,0,12,0"/>
+        <TextBlock Text="× Missing" Foreground="#FF818A" Margin="0,0,12,0"/>
+        <TextBlock Text="○ Uninspected" Foreground="#AAAEBF"/>
+      </WrapPanel>
+      <TextBlock x:Name="Status" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"/>
+    </StackPanel>
+    <ScrollViewer x:Name="GearScroll" VerticalScrollBarVisibility="Auto">
+      <Grid>
+        <Grid x:Name="InspectorPanel">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="2*"/><ColumnDefinition Width="3*"/>
+          </Grid.ColumnDefinitions>
+          <Grid x:Name="Board" Margin="0,4,8,0" VerticalAlignment="Top"/>
+          <ContentControl Grid.Column="1" x:Name="SelectedCard" ContentTemplate="{StaticResource GearCard}"/>
+        </Grid>
+        <ItemsControl x:Name="Cards" ItemTemplate="{StaticResource GearCard}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+        </ItemsControl>
+      </Grid>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

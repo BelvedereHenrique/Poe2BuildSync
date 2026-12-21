@@ -12,4 +12,12 @@ public sealed class AppSettings
 
     public Guid? ActiveBuildId { get; set; }
     public string? ActiveVariantId { get; set; }
+    public Guid ActiveProfileId { get; set; }
+    public List<CharacterProfile> Profiles { get; set; } = [];
+}
+
+public sealed record CharacterProfile(Guid Id, string Name)
+{
+    public Guid? BuildId { get; set; }
+    public string? VariantId { get; set; }
 }
