@@ -231,8 +231,9 @@ internal static class TradeMarket
                 (Group: group.GetProperty("id").GetString(), Id: entry.GetProperty("id").GetString()!,
                  Text: Normalize(entry.GetProperty("text").GetString() ?? ""))))
             .GroupBy(entry => $"{entry.Group}:{entry.Text}")
-            .Where(group => group.Select(entry => entry.Id).Distinct().Count() == 1)
-            .ToDictionary(group => group.Key, group => group.First().Id);
+            // Preserve an ambiguous key so the resolver cannot fall back to the opposite scope.
+            .ToDictionary(group => group.Key, group => group.Select(entry => entry.Id).Distinct().Take(2).Count() == 1
+                ? group.First().Id : "");
     }
 
     internal static Task<MarketCheck> CheckItem(string league, PriceFilter[] selected, string seller, string? currency, CancellationToken token) =>

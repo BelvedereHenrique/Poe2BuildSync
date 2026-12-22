@@ -11,18 +11,22 @@ internal sealed record PriceRange(
     [property: JsonPropertyName("max"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? Max = null);
 
 internal sealed record PriceOption([property: JsonPropertyName("option")] string Option);
+internal enum PriceStatScope { Unknown, Local, Global }
 
 internal sealed record PriceFilter(string Label, string Group, string Field, object? Value, bool Default = false)
 {
     internal bool Numeric { get; init; }
     internal bool Perfect { get; init; }
     internal string? Source { get; init; }
+    internal PriceStatScope Scope { get; init; }
 }
 
 internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? BaseType, string? UniqueName, bool Magic)
 {
     internal TradeModifier[] Unsearchable { get; init; } = [];
+    internal string[] GrantedSkills { get; init; } = [];
     internal string[] States { get; init; } = [];
+    private static readonly Regex UnscalableAnnotation = new(@"\s+[-–—]\s+Unscalable Value$", RegexOptions.IgnoreCase);
     private static readonly Regex RollRange = new(
         @"(?<value>[+-]?\d+(?:\.\d+)?)\(\s*(?<low>[+-]?\d+(?:\.\d+)?)\s*[-–—]\s*(?<high>[+-]?\d+(?:\.\d+)?)\s*\)");
     private static readonly Regex Number = new(@"[+-]?\d+(?:\.\d+)?");
@@ -50,7 +54,14 @@ internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? Bas
         ["Gloves"] = "armour.gloves", ["Shields"] = "armour.shield", ["Rings"] = "accessory.ring",
         ["Amulets"] = "accessory.amulet", ["Belts"] = "accessory.belt", ["Bows"] = "weapon.bow",
         ["Crossbows"] = "weapon.crossbow", ["Wands"] = "weapon.wand", ["Staves"] = "weapon.staff",
-        ["Daggers"] = "weapon.dagger", ["Quivers"] = "armour.quiver", ["Sceptres"] = "weapon.sceptre"
+        ["Daggers"] = "weapon.dagger", ["Quivers"] = "armour.quiver", ["Sceptres"] = "weapon.sceptre",
+        ["One Hand Swords"] = "weapon.onesword", ["Two Hand Swords"] = "weapon.twosword",
+        ["One Hand Axes"] = "weapon.oneaxe", ["Two Hand Axes"] = "weapon.twoaxe",
+        ["One Hand Maces"] = "weapon.onemace", ["Two Hand Maces"] = "weapon.twomace",
+        ["Spears"] = "weapon.spear", ["Claws"] = "weapon.claw", ["Flails"] = "weapon.flail",
+        ["Warstaves"] = "weapon.warstaff", ["Quarterstaves"] = "weapon.warstaff",
+        ["Foci"] = "armour.focus", ["Focuses"] = "armour.focus", ["Bucklers"] = "armour.buckler",
+        ["Talismans"] = "weapon.talisman", ["Fishing Rods"] = "weapon.rod"
     };
 
     internal static PriceItem? Parse(string raw)
@@ -59,6 +70,7 @@ internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? Bas
         var rarity = raw.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)[1][8..].ToLowerInvariant();
         var filters = new List<PriceFilter>();
         var unsearchable = new List<TradeModifier>();
+        var grantedSkills = new List<string>();
         var states = new HashSet<string>();
         if (item.BaseType != null && rarity != "magic")
             filters.Add(new($"Base type · {item.BaseType}", "identity", "type", item.BaseType, true));
@@ -70,14 +82,23 @@ internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? Bas
 
         var afterLevel = false;
         var inRequirements = false;
+        var sawUniqueModifiers = false;
+        var pastUniqueModifiers = false;
         string? modifierSource = null;
         bool perfectBlock = false;
         var advanced = item.Lines.ToArray();
+        var properties = advanced.TakeWhile(line => !line.StartsWith("Item Level:",StringComparison.Ordinal)).ToArray();
         var pseudo = new PricePseudoTotals();
         for (int index = 0; index < advanced.Length; index++)
         {
             var original = advanced[index];
-            if (original.StartsWith("--------")) { modifierSource = null; inRequirements = perfectBlock = false; continue; }
+            if (original.StartsWith("--------"))
+            {
+                pastUniqueModifiers = sawUniqueModifiers;
+                modifierSource = null;
+                inRequirements = perfectBlock = false;
+                continue;
+            }
             if (original.StartsWith("Requires") || original.StartsWith("Requirements:")) inRequirements = true;
             if (inRequirements)
             {
@@ -98,7 +119,8 @@ internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? Bas
                     header.StartsWith("Fractured ") ? "fractured" : header.StartsWith("Desecrated ") ? "desecrated" :
                     header.Contains("Forgemark",StringComparison.OrdinalIgnoreCase) ? "forgemarked" :
                     header.StartsWith("Corrupted ") ? "corrupted" :
-                    header.StartsWith("Prefix ") || header.StartsWith("Suffix ") ? "explicit" :
+                    header.StartsWith("Prefix ") || header.StartsWith("Suffix ") ||
+                    header.StartsWith("Unique Modifier", StringComparison.OrdinalIgnoreCase) ? "explicit" :
                     header.StartsWith("Rune ") ? "rune" : header.StartsWith("Enchant ") ? "enchant" :
                     header.StartsWith("Crafted ") ? "crafted" : "unsupported";
                 perfectBlock = IsPerfect(advanced.Skip(index + 1)
@@ -117,6 +139,11 @@ internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? Bas
                 states.Add(original);
                 continue;
             }
+            if (original.StartsWith("Grants Skill:", StringComparison.OrdinalIgnoreCase))
+            {
+                grantedSkills.Add(original);
+                continue;
+            }
             var property = Regex.Match(original, @"^([^:]+):\s*\+?(\d+(?:\.\d+)?)");
             if (property.Success && Properties.TryGetValue(property.Groups[1].Value, out var definition) &&
                 decimal.TryParse(property.Groups[2].Value, NumberStyles.Number, CultureInfo.InvariantCulture, out var min))
@@ -126,17 +153,23 @@ internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? Bas
                 continue;
             }
             if (!afterLevel || modifierSource == null && original.Contains(':')) continue;
-            var display = RollRange.Replace(original, "${value}");
+            var unscalable = UnscalableAnnotation.IsMatch(original);
+            var display = RollRange.Replace(UnscalableAnnotation.Replace(original, ""), "${value}");
             var line = display;
-            var source = modifierSource ?? "explicit";
-            foreach (var suffix in new[] { "implicit", "rune", "enchant", "fractured", "desecrated", "crafted", "corrupted", "forgemarked" })
+            var source = modifierSource;
+            foreach (var suffix in new[] { "implicit", "rune", "enchant", "fractured", "desecrated", "crafted", "corrupted", "forgemarked", "unique" })
             {
                 var marker = $" ({suffix})";
                 if (!line.EndsWith(marker, StringComparison.OrdinalIgnoreCase)) continue;
                 line = line[..^marker.Length];
-                source = suffix;
+                source = suffix == "unique" ? "explicit" : suffix;
+                if (suffix == "unique") display = line;
                 break;
             }
+            // Both clipboard formats put the unique's flavour in a separate, unmarked section.
+            if (source == null && pastUniqueModifiers) continue;
+            source ??= "explicit";
+            sawUniqueModifiers |= item.UniqueName != null && source == "explicit";
             var sourceLabel = CultureInfo.InvariantCulture.TextInfo.ToTitleCase(source);
             if (source is "forgemarked" or "desecrated" or "fractured") states.Add(sourceLabel);
             if (source is not ("explicit" or "implicit" or "fractured" or "desecrated" or "rune" or "enchant" or "crafted"))
@@ -146,15 +179,17 @@ internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? Bas
             }
             var numbers = Number.Matches(line);
             PriceRange? value = null;
-            if (numbers.Count == 1 && decimal.TryParse(numbers[0].Value, NumberStyles.Number, CultureInfo.InvariantCulture, out var minRoll)
+            if (!unscalable && numbers.Count == 1 && decimal.TryParse(numbers[0].Value, NumberStyles.Number, CultureInfo.InvariantCulture, out var minRoll)
                 && minRoll >= 0 && !line.Contains(" reduced ", StringComparison.OrdinalIgnoreCase))
             {
                 value = new(minRoll);
                 pseudo.Add(line, minRoll);
             }
             bool perfect = perfectBlock && source is "explicit" or "fractured" or "desecrated";
-            filters.Add(new PriceFilter(display, "stat:" + source, TradeMarket.Normalize(line), value, perfect)
-                { Numeric = numbers.Count > 0, Perfect = perfect, Source = sourceLabel });
+            var shape = TradeMarket.Normalize(line);
+            filters.Add(new PriceFilter(display, "stat:" + source, shape, value, perfect)
+                { Numeric = !unscalable && numbers.Count > 0, Perfect = perfect, Source = sourceLabel,
+                  Scope = ScopeFor(shape, category, properties) });
         }
         if (rarity is "normal" or "magic" or "rare" or "unique")
         {
@@ -171,8 +206,47 @@ internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? Bas
             }
         }
         filters.AddRange(pseudo.Filters());
-        return new(item.Name, filters.DistinctBy(f => (f.Group, f.Field)).ToArray(), item.BaseType, item.UniqueName, rarity == "magic")
-        { States = states.ToArray(), Unsearchable = unsearchable.ToArray() };
+        return new(item.Name, CombineFilters(filters).ToArray(), item.BaseType, item.UniqueName, rarity == "magic")
+        { States = states.ToArray(), Unsearchable = unsearchable.ToArray(), GrantedSkills = grantedSkills.Distinct().ToArray() };
+    }
+
+    // The trade catalog shares these exact descriptions between local and global IDs.
+    // Weapon properties belong to the martial weapon itself, while flat defences are
+    // local only when the corresponding defence is present on the equipment.
+    private static PriceStatScope ScopeFor(string shape, string? category, string[] properties)
+    {
+        bool Has(string property) => properties.Any(line => line.StartsWith(property + ":",StringComparison.OrdinalIgnoreCase));
+        PriceStatScope Scope(bool local) => local ? PriceStatScope.Local : PriceStatScope.Global;
+        bool martial = Has("Physical Damage") || Has("Elemental Damage") || Has("Attacks per Second");
+        bool armour = category?.StartsWith("armour.",StringComparison.Ordinal) == true && category != "armour.quiver";
+        return shape switch
+        {
+            "#% increased attack speed" or "# to accuracy rating" => Scope(martial),
+            "#% increased armour" or "# to armour" => Scope(armour && Has("Armour")),
+            "#% increased evasion rating" or "# to evasion rating" => Scope(armour && Has("Evasion Rating")),
+            "# to maximum energy shield" or "#% increased energy shield" => Scope(armour && Has("Energy Shield")),
+            "#% increased block chance" => Scope(armour && (Has("Block Chance") || Has("Chance to Block"))),
+            _ => PriceStatScope.Unknown
+        };
+    }
+
+    private static IEnumerable<PriceFilter> CombineFilters(IEnumerable<PriceFilter> filters)
+    {
+        foreach (var group in filters.GroupBy(filter=>(filter.Group,filter.Field,filter.Scope)))
+        {
+            var first = group.First();
+            if (group.Count() == 1 || !group.Key.Group.StartsWith("stat:",StringComparison.Ordinal) ||
+                group.Key.Field is not ("# to accuracy rating" or "# to armour" or "# to evasion rating" or "# to maximum energy shield") ||
+                group.Any(filter => filter.Value is not PriceRange { Min: not null }))
+            {
+                yield return first;
+                continue;
+            }
+            decimal total = group.Sum(filter=>((PriceRange)filter.Value!).Min!.Value);
+            var label = FormattableString.Invariant($"+{total}") + Number.Replace(first.Label,"",1) + " · combined";
+            yield return first with { Label = label, Value = new PriceRange(total),
+                Perfect = group.All(filter=>filter.Perfect), Default = group.All(filter=>filter.Perfect) };
+        }
     }
 
     private static bool IsPerfect(IEnumerable<string> lines)
@@ -209,7 +283,13 @@ internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? Bas
             else if (filter.Group.StartsWith("stat:", StringComparison.Ordinal))
             {
                 var key = filter.Group[5..] + ":" + filter.Field;
-                if (!stats.TryGetValue(key, out var id) && !stats.TryGetValue(key + " (local)", out id))
+                stats.TryGetValue(key,out var global);
+                stats.TryGetValue(key+" (local)",out var local);
+                var id = global == null ? local : local == null ? global : filter.Scope switch
+                {
+                    PriceStatScope.Local => local, PriceStatScope.Global => global, _ => null
+                };
+                if (string.IsNullOrEmpty(id))
                     throw new NotSupportedException($"No unambiguous trade filter for {filter.Label}. Clear that filter to search.");
                 modifiers.Add(filter.Value == null ? (object)new { id } : new { id, value = filter.Value });
             }

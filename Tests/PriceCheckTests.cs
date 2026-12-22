@@ -7,6 +7,70 @@ namespace Poe2BuildSync.Tests;
 
 public class PriceCheckTests
 {
+    private const string ScopeStats = """
+        {"result":[{"id":"explicit","entries":[
+          {"id":"explicit.stat_210067635","text":"#% increased Attack Speed (Local)"},
+          {"id":"explicit.stat_681332047","text":"#% increased Attack Speed"},
+          {"id":"explicit.stat_691932474","text":"# to Accuracy Rating (Local)"},
+          {"id":"explicit.stat_803737631","text":"# to Accuracy Rating"},
+          {"id":"explicit.local_es","text":"# to maximum Energy Shield (Local)"},
+          {"id":"explicit.global_es","text":"# to maximum Energy Shield"}
+        ]}]}
+        """;
+
+    [Fact]
+    public void CommanderSwordUsesLocalSpeedAndCombinedLocalAccuracy()
+    {
+        var item = PriceItem.Parse("""
+            Item Class: One Hand Swords
+            Rarity: Rare
+            Dread Beak
+            Commander Sword
+            --------
+            Physical Damage: 56-76 (augmented)
+            Critical Hit Chance: 5.00%
+            Attacks per Second: 1.64 (augmented)
+            --------
+            Requires: Level 54, 44 (unmet) Str, 62 Dex
+            --------
+            Item Level: 73
+            --------
+            { Prefix Modifier "Consistent" (Tier: 5) — Attack }
+            +139(124-167) to Accuracy Rating
+            { Prefix Modifier "Mercenary's" (Tier: 5) — Damage, Physical, Attack }
+            41(35-44)% increased Physical Damage
+            +87(73-97) to Accuracy Rating
+            { Suffix Modifier "of Mastery" (Tier: 6) — Attack, Speed }
+            13(11-13)% increased Attack Speed
+            """)!;
+        var speed = Assert.Single(item.Filters, filter => filter.Field == "#% increased attack speed");
+        var accuracy = Assert.Single(item.Filters, filter => filter.Field == "# to accuracy rating");
+        Assert.True(speed.Perfect);
+        Assert.Equal("+226 to Accuracy Rating · combined", accuracy.Label);
+        // Scope travels with each affix even if the player clears the base and class filters.
+        AssertTradeStats([speed,accuracy], ("explicit.stat_210067635",13),("explicit.stat_691932474",226));
+    }
+
+    [Theory]
+    [InlineData("Gloves","Goldcast Cuffs","Armour: 58","13% increased Attack Speed","explicit.stat_681332047")]
+    [InlineData("Rings","Topaz Ring","","+226 to Accuracy Rating","explicit.stat_803737631")]
+    [InlineData("Amulets","Amber Amulet","","+22 to maximum Energy Shield","explicit.global_es")]
+    [InlineData("Helmets","Noble Circlet","Energy Shield: 75","+22 to maximum Energy Shield","explicit.local_es")]
+    public void ScopeRespectsTheItemContext(string itemClass,string basis,string property,string mod,string expected)
+    {
+        var item = PriceItem.Parse($"Item Class: {itemClass}\nRarity: Rare\nSample\n{basis}\n--------\n{property}\n--------\nItem Level: 73\n--------\n{mod}")!;
+        var filter = Assert.Single(item.Filters, entry => entry.Group == "stat:explicit");
+        AssertTradeStats([filter], (expected, ((PriceRange)filter.Value!).Min!.Value));
+    }
+
+    private static void AssertTradeStats(PriceFilter[] filters,params (string Id, decimal Min)[] expected)
+    {
+        using var search = JsonDocument.Parse(PriceItem.Query(filters,TradeMarket.ParsePriceStats(ScopeStats)));
+        var actual = search.RootElement.GetProperty("query").GetProperty("stats")[0].GetProperty("filters")
+            .EnumerateArray().Select(entry => (entry.GetProperty("id").GetString()!,entry.GetProperty("value").GetProperty("min").GetDecimal()));
+        Assert.Equal(expected,actual);
+    }
+
     internal const string DetailedListing = """
         {"result":[{"listing":{"price":{"amount":1,"currency":"exalted"},"account":{"name":"MarketSeller"}},
           "item":{"name":"Cataclysm Carapace","typeLine":"Runeforged Scoundrel Jacket","frameType":2,"ilvl":48,
@@ -53,6 +117,100 @@ public class PriceCheckTests
         Assert.Contains("Forgemarked",price.States);
         Assert.Contains(new TradeModifier("Forgemarked","Unrevealed modifier"),price.Unsearchable);
         Assert.DoesNotContain(price.Filters,filter=>filter.Label=="Unrevealed modifier");
+    }
+
+    [Fact]
+    public void ScreamcatcherKeepsModifiersAndSkillsOutOfTheFlavourBlock()
+    {
+        var item = PriceItem.Parse("""
+            Item Class: Staves
+            Rarity: Unique
+            Screamcatcher
+            Roaring Staff
+            --------
+            Requires: Level 49, 87 Int
+            --------
+            Item Level: 74
+            --------
+            Grants Skill: Level 17 Unleash
+            Grants Skill: Level 17 Eternal Screams
+            --------
+            { Unique Modifier }
+            86(83-97)% more Spell Damage
+            { Unique Modifier }
+            +30 to Intelligence
+            { Unique Modifier — Elemental }
+            Deal no Elemental Damage — Unscalable Value
+            { Unique Modifier }
+            Trigger Eternal Screams when you Pin a target — Unscalable Value
+            --------
+            "Capture their fear, their agony... their screams. No method is forbidden.
+            We are to forge a weapon without equal for his Gemling Legion."
+            - Inquisitor Maligaro
+            """)!;
+
+        Assert.Equal(new[] { "Grants Skill: Level 17 Unleash", "Grants Skill: Level 17 Eternal Screams" }, item.GrantedSkills);
+        Assert.Empty(item.Unsearchable);
+        var mods = item.Filters.Where(filter => filter.Group == "stat:explicit").ToArray();
+        Assert.Equal(new[] { "86% more Spell Damage", "+30 to Intelligence", "Deal no Elemental Damage",
+            "Trigger Eternal Screams when you Pin a target" }, mods.Select(filter => filter.Label));
+        Assert.Equal(new PriceRange(86), mods[0].Value);
+        Assert.False(mods[2].Numeric);
+        var stats = TradeMarket.ParsePriceStats("""
+            {"result":[{"id":"explicit","entries":[
+              {"id":"explicit.stat_2998305364","text":"Deal no Elemental Damage"},
+              {"id":"explicit.stat_2127869466","text":"Trigger Eternal Screams when you Pin a target"}
+            ]}]}
+            """);
+        using var search = JsonDocument.Parse(PriceItem.Query(mods[2..], stats));
+        var filters = search.RootElement.GetProperty("query").GetProperty("stats")[0].GetProperty("filters");
+        Assert.Equal(new[] { "explicit.stat_2998305364", "explicit.stat_2127869466" },
+            filters.EnumerateArray().Select(filter => filter.GetProperty("id").GetString()));
+        Assert.All(filters.EnumerateArray(), filter => Assert.False(filter.TryGetProperty("value", out _)));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DevouringDiademKeepsRuneAndAffixesButSkipsUnquotedFlavour(bool advanced)
+    {
+        var header = advanced ? "{ Unique Modifier }\n" : "";
+        var item = PriceItem.Parse($"""
+            Item Class: Helmets
+            Rarity: Unique
+            The Devouring Diadem
+            Wicker Tiara
+            --------
+            Energy Shield: 56 (augmented)
+            --------
+            Item Level: 74
+            --------
+            +18% to Lightning Resistance (rune)
+            --------
+            {header}93{(advanced ? "(60-100)" : "")}% increased Energy Shield
+            {header}+59 to maximum Life
+            {header}Every 3 seconds, Consume a nearby Corpse to Recover 20% of maximum Life
+            --------
+            The spirit hungers for the flesh.
+            --------
+            Corrupted
+            """)!;
+
+        Assert.Empty(item.Unsearchable);
+        Assert.Contains("Corrupted", item.States);
+        Assert.Single(item.Filters, filter => filter.Group == "stat:rune");
+        var mods = item.Filters.Where(filter => filter.Group == "stat:explicit").ToArray();
+        Assert.Equal(new[] { "93% increased Energy Shield", "+59 to maximum Life",
+            "Every 3 seconds, Consume a nearby Corpse to Recover 20% of maximum Life" },
+            mods.Select(filter => filter.Label));
+        var stats = TradeMarket.ParsePriceStats("""
+            {"result":[{"id":"explicit","entries":[
+              {"id":"explicit.stat_3764198549","text":"Every 3 seconds, Consume a nearby Corpse to Recover #% of maximum Life"}
+            ]}]}
+            """);
+        using var search = JsonDocument.Parse(PriceItem.Query([mods[2]], stats));
+        Assert.Equal("explicit.stat_3764198549", search.RootElement.GetProperty("query").GetProperty("stats")[0]
+            .GetProperty("filters")[0].GetProperty("id").GetString());
     }
 
     [Fact]

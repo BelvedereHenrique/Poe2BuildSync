@@ -123,6 +123,12 @@ public partial class PriceCheckView : System.Windows.Controls.UserControl
             foreach (var filter in properties.OrderBy(filter=>filter.Field=="quality" ? 0 : filter.Field=="ilvl" ? 2 : 1))
                 AddFilter(Filters,filter);
         }
+        if (item.GrantedSkills.Length > 0)
+        {
+            var skills = AddSection("Granted skills", true);
+            foreach (var skill in item.GrantedSkills)
+                skills.Children.Add(new TextBlock { Text = skill, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,3,0,3) });
+        }
         foreach (var name in new[] { "Requirements", "Miscellaneous", "Endgame filters", "Socket effects", "Modifiers", "Pseudo filters" })
         {
             if (!groups.Contains(name) && (name != "Modifiers" || item.Unsearchable.Length == 0)) continue;
