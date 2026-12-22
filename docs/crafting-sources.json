@@ -1,0 +1,33 @@
+{
+  "reviewed": "2026-12-21",
+  "class": "standard boots",
+  "snapshot": "1.0.0.5.3",
+  "league": "standard mechanics only",
+  "liveCompatibility": "unverified",
+  "engine": 1,
+  "schema": 1,
+  "export": "https://github.com/repoe-fork/poe2/tree/2e0642bd1010e1c8ecfa8a24980883f9e8399da6/data",
+  "matchingLicensedRevision": "https://github.com/repoe-fork/poe2/tree/6e752dda80a771424015c815def302642758bf30",
+  "inputSHA256": {
+    "base_items.json": "6067105319edb820c092e4f99ce33c7fc1abd5d5599385e8143a3a49e7846d63",
+    "mods.json": "99447183d6159b39ff4c994247d710e48f9a4f461a4fa86ff9754e954bc9bda6",
+    "augments.json": "01399692697ca5beafe94e70cdbdb026e387010bf8c17a39a65b53cf9d533285"
+  },
+  "generatedSHA256": {
+    "Boots.json": "ab9024a3761aa1e806c9df24d408e619f91221fe00f6e434acc8a03602542549",
+    "Mechanics.json": "fe36c1ee34208ce19feeafe9fad21e34f0aa26397ea03ad60509174ba2b52d80"
+  },
+  "coverage": "crafting-milestone-5.md",
+  "fixtures": "boot-actions.md",
+  "actionEvidence": {
+    "currencies": "https://poe2db.tw/us/Currency",
+    "tierFloor": "https://poe2db.tw/us/Minimum_Modifier_Level",
+    "essencesAndAlloys": "https://poe2db.tw/us/Essence",
+    "fracturesAndForgemarks": "https://poe2db.tw/us/Fractured_Modifiers",
+    "reveal": "https://poe2db.tw/us/Desecrated_Modifiers",
+    "omenOfLight": "https://www.poe2wiki.net/wiki/Omen_of_Light",
+    "randomWeightLimit": "https://www.craftofexile.com/weightings"
+  },
+  "baselinePackage": "https://github.com/BelvedereHenrique/Poe2BuildSync/releases/download/v1.3.0/Poe2BuildSync-1.3.0-full.nupkg",
+  "baselineSHA256": "dece6e060a8c6608418ed91168d971759c47f939166399907e8ca32de1d273f3"
+}

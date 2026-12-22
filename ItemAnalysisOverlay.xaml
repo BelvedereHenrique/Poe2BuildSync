@@ -4,7 +4,7 @@
         xmlns:local="clr-namespace:Poe2BuildSync"
         Title="PoE2 Build Sync — Item Analysis" Width="640" SizeToContent="Height"
         WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False"
-        Topmost="True" Background="{StaticResource PanelBrush}">
+        Topmost="True" FontSize="14" Background="{StaticResource PanelBrush}">
   <Window.Resources>
     <DataTemplate x:Key="ItemArtwork">
       <DockPanel>
@@ -29,27 +29,55 @@
         </Border>
         <StackPanel VerticalAlignment="Center">
           <TextBlock Text="{Binding Title}" TextWrapping="Wrap"/>
-          <TextBlock Text="{Binding Subtitle}" TextWrapping="Wrap" FontSize="12"
+          <TextBlock Text="{Binding Subtitle}" TextWrapping="Wrap" FontSize="13"
                      Foreground="{StaticResource MutedBrush}"/>
         </StackPanel>
       </DockPanel>
     </DataTemplate>
+    <Style x:Key="Corner" TargetType="Thumb">
+      <Setter Property="Width" Value="17"/>
+      <Setter Property="Height" Value="17"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Thumb">
+            <Grid Background="Transparent">
+              <Path Data="M2,15 V2 H15" Stroke="{StaticResource GoldBrush}" StrokeThickness="2"/>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+      <EventSetter Event="DragStarted" Handler="BeginResize"/>
+      <EventSetter Event="DragDelta" Handler="ResizeOverlay"/>
+      <EventSetter Event="DragCompleted" Handler="EndResize"/>
+    </Style>
   </Window.Resources>
-  <local:ChamferBorder Fill="{StaticResource PanelBrush}" Stroke="{StaticResource GoldDimBrush}"
-                       BracketBrush="{StaticResource GoldBrush}" BracketLength="14" Chamfer="12" Padding="18">
+  <Grid>
+  <local:ChamferBorder x:Name="OverlayFrame" Fill="{StaticResource ContentBrush}" Stroke="{StaticResource GoldDimBrush}"
+                       BracketBrush="{StaticResource GoldBrush}" BracketLength="0" Chamfer="0" Padding="18">
     <DockPanel>
       <StackPanel DockPanel.Dock="Right" VerticalAlignment="Top" Margin="12,0,0,0">
         <Button Content="×" Click="Close_Click" ToolTip="Close overlay (Space)"
                 AutomationProperties.Name="Close overlay" Margin="0,0,0,8"/>
+        <Border Background="{StaticResource InputBrush}" BorderBrush="{StaticResource GoldDimBrush}" BorderThickness="1"
+                CornerRadius="4" Margin="0,0,0,8" Padding="4,5" Cursor="SizeAll"
+                MouseLeftButtonDown="MoveOverlay" MouseRightButtonUp="ResetPosition"
+                ToolTip="Drag to move · Drag corners to resize · Right-click to reset size and position" AutomationProperties.Name="Move overlay">
+          <TextBlock Text="&#xE7C2;" FontFamily="{StaticResource IconFont}" FontSize="18" HorizontalAlignment="Center"
+                     Foreground="{StaticResource GoldBrush}"/>
+        </Border>
         <Button Content="⌂" Click="Home_Click" ToolTip="Home · Gear dashboard (F11)"
                 AutomationProperties.Name="Home" Margin="0,0,0,8"/>
+        <Button Content="⚒" Click="Crafting_Click" ToolTip="Crafting (F10)"
+                AutomationProperties.Name="Crafting" Margin="0,0,0,8"/>
         <Button Content="⚙" Click="Settings_Click" ToolTip="Settings"
                 AutomationProperties.Name="Settings"/>
         <Button x:Name="BackToItem" Content="←" Click="Back_Click" ToolTip="Return to item analysis"
                 AutomationProperties.Name="Return to item analysis" Visibility="Collapsed" Margin="0,8,0,0"/>
       </StackPanel>
-      <Grid>
+      <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled">
+      <Grid x:Name="PageBody">
       <local:GearDashboardView x:Name="Dashboard" Visibility="Collapsed"/>
+      <local:CraftingView x:Name="Crafting" Visibility="Collapsed"/>
       <Grid x:Name="ItemPanel">
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto"/>
@@ -59,7 +87,7 @@
 
       <DockPanel Margin="0,0,0,12">
         <StackPanel>
-          <TextBlock x:Name="ItemText" TextWrapping="Wrap" FontSize="24" Foreground="{StaticResource GoldBrush}"/>
+          <TextBlock x:Name="ItemText" FontFamily="{StaticResource SerifFont}" TextWrapping="Wrap" FontSize="24" Foreground="{StaticResource GoldBrush}"/>
           <TextBlock x:Name="VariantText" Foreground="{StaticResource MutedBrush}"
                      TextWrapping="Wrap" FontSize="14" Margin="0,3,0,0"/>
         </StackPanel>
@@ -98,10 +126,10 @@
                       <ColumnDefinition Width="2*"/>
                       <ColumnDefinition Width="3*"/>
                     </Grid.ColumnDefinitions>
-                    <Border Background="{StaticResource NavActiveBrush}" Padding="10,6">
+                    <Border Background="{StaticResource PanelBrush}" Padding="10,6">
                       <TextBlock Text="{Binding Comparison.GuideColumn}" Foreground="{StaticResource GoldBrush}"/>
                     </Border>
-                    <Border Grid.Column="1" Background="{StaticResource NavActiveBrush}" Padding="10,6">
+                    <Border Grid.Column="1" Background="{StaticResource PanelBrush}" Padding="10,6">
                       <TextBlock Text="On this item" Foreground="{StaticResource GoldBrush}"/>
                     </Border>
                   </Grid>
@@ -174,7 +202,7 @@
           <TextBlock Text="to close" Foreground="{StaticResource MutedBrush}" Margin="6,0,0,0" VerticalAlignment="Center"/>
         </StackPanel>
         <StackPanel x:Name="SavePanel">
-          <StackPanel Orientation="Horizontal">
+          <WrapPanel>
             <ComboBox x:Name="SaveSlot" Style="{StaticResource VariantPicker}" Width="165" Margin="0,0,8,0"
                       AutomationProperties.Name="Equipment slot" SelectedValuePath="Slot">
               <ComboBox.ItemTemplate>
@@ -184,7 +212,7 @@
               </ComboBox.ItemTemplate>
             </ComboBox>
             <Button Content="Save as equipped" Click="Save_Click"/>
-          </StackPanel>
+          </WrapPanel>
           <TextBlock x:Name="SaveProfileText" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
           <TextBlock x:Name="SaveStatus" Foreground="{StaticResource GoldBrush}" TextWrapping="Wrap"/>
         </StackPanel>
@@ -192,6 +220,18 @@
       </Border>
       </Grid>
       </Grid>
+      </ScrollViewer>
     </DockPanel>
   </local:ChamferBorder>
+    <Thumb Style="{StaticResource Corner}" HorizontalAlignment="Left" VerticalAlignment="Top" Cursor="SizeNWSE"/>
+    <Thumb Style="{StaticResource Corner}" HorizontalAlignment="Right" VerticalAlignment="Top" Cursor="SizeNESW">
+      <Thumb.LayoutTransform><RotateTransform Angle="90"/></Thumb.LayoutTransform>
+    </Thumb>
+    <Thumb Style="{StaticResource Corner}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Cursor="SizeNWSE">
+      <Thumb.LayoutTransform><RotateTransform Angle="180"/></Thumb.LayoutTransform>
+    </Thumb>
+    <Thumb Style="{StaticResource Corner}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Cursor="SizeNESW">
+      <Thumb.LayoutTransform><RotateTransform Angle="270"/></Thumb.LayoutTransform>
+    </Thumb>
+  </Grid>
 </Window>

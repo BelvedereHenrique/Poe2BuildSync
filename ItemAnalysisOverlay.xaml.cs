@@ -1,3 +1,4 @@
+using System.Windows.Controls.Primitives;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -5,6 +6,7 @@ using System.Windows.Interop;
 using System.Windows.Input;
 using System.Windows.Media;
 using Poe2BuildSync.Services;
+using Poe2BuildSync.Models;
 using Forms = System.Windows.Forms;
 
 namespace Poe2BuildSync;
@@ -16,6 +18,7 @@ public partial class ItemAnalysisOverlay : Window
     private ItemAnalysis.Item? _item;
     internal event Action<string, ItemAnalysis.Item>? SaveRequested;
     internal event Action? HomeRequested;
+    internal event Action? CraftingRequested;
     internal event Action? SettingsRequested;
     private bool _hasItemView;
     internal IntPtr DashboardAnchor { get; private set; }
@@ -35,7 +38,17 @@ public partial class ItemAnalysisOverlay : Window
         BackToItem.Visibility = Visibility.Collapsed;
     }
 
-    internal void PresentDashboard(IntPtr anchor)
+    internal void PresentDashboard(IntPtr anchor) => PresentExpanded(anchor, false);
+
+    internal void PresentCrafting(IntPtr anchor, Models.CharacterProfile profile)
+    {
+        Crafting.Open(profile);
+        PresentExpanded(anchor, true);
+    }
+
+    internal void PresentScanResult(IntPtr anchor) => PresentExpanded(anchor, true);
+
+    private void PresentExpanded(IntPtr anchor, bool crafting)
     {
         if (anchor != DashboardAnchor)
         {
@@ -44,15 +57,18 @@ public partial class ItemAnalysisOverlay : Window
         _gameWindow = ItemAnalysisHotkey.IsGameWindow(anchor) ? anchor : IntPtr.Zero;
         DashboardAnchor = anchor;
         ItemPanel.Visibility = Visibility.Collapsed;
-        Dashboard.Visibility = Visibility.Visible;
+        Dashboard.Visibility = crafting ? Visibility.Collapsed : Visibility.Visible;
+        Crafting.Visibility = crafting ? Visibility.Visible : Visibility.Collapsed;
         BackToItem.Visibility = _hasItemView ? Visibility.Visible : Visibility.Collapsed;
         Place(anchor, expanded: true);
     }
 
     private void Home_Click(object sender, RoutedEventArgs e) => HomeRequested?.Invoke();
+    private void Crafting_Click(object sender, RoutedEventArgs e) => CraftingRequested?.Invoke();
     private void Settings_Click(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke();
     private void Back_Click(object sender, RoutedEventArgs e)
     {
+        Crafting.Visibility = Visibility.Collapsed;
         Dashboard.Visibility = Visibility.Collapsed;
         ItemPanel.Visibility = Visibility.Visible;
         BackToItem.Visibility = Visibility.Collapsed;
@@ -94,11 +110,11 @@ public partial class ItemAnalysisOverlay : Window
         Closed += (_, _) => CancelArtwork();
         PreviewKeyDown += (_, e) =>
         {
-            if (e.Key == Key.Space) e.Handled = true;
+            if (e.Key == Key.Space && e.OriginalSource is not System.Windows.Controls.TextBox) e.Handled = true;
         };
         PreviewKeyUp += (_, e) =>
         {
-            if (e.Key != Key.Space) return;
+            if (e.Key != Key.Space || e.OriginalSource is System.Windows.Controls.TextBox) return;
             e.Handled = true;
             Dismiss();
         };
@@ -110,6 +126,7 @@ public partial class ItemAnalysisOverlay : Window
         _gameWindow = gameWindow;
         DashboardAnchor = gameWindow;
         _hasItemView = true;
+        Crafting.Visibility = Visibility.Collapsed;
         Dashboard.Visibility = Visibility.Collapsed;
         ItemPanel.Visibility = Visibility.Visible;
         BackToItem.Visibility = Visibility.Collapsed;
@@ -129,10 +146,115 @@ public partial class ItemAnalysisOverlay : Window
         return Place(gameWindow, expanded: false);
     }
 
+    private double _scale = 1.3;
+    internal Dictionary<string, OverlayPosition> Positions { get; set; } = new();
+    internal event Action? PositionEdited;
+    private string _positionKey = "";
+    private System.Drawing.Rectangle _workArea;
+
+    private void MoveOverlay(object sender, MouseButtonEventArgs e)
+    {
+        if (e.LeftButton != MouseButtonState.Pressed) return;
+        e.Handled = true;
+        var key = _positionKey;
+        DragMove();
+        var handle = new WindowInteropHelper(this).Handle;
+        if (!IsVisible || key != _positionKey || !GetWindowRect(handle, out var rect)) return;
+        var width = rect.Right - rect.Left;
+        var height = rect.Bottom - rect.Top;
+        var position = RelativePosition(_workArea, width, height, rect.Left, rect.Top);
+        if (Positions.TryGetValue(key, out var previous))
+            position = position with { Width = previous.Width, Height = previous.Height };
+        Positions[key] = position;
+        var point = RestorePosition(_workArea, width, height, position);
+        SetWindowPos(handle, IntPtr.Zero, point.X, point.Y, 0, 0, 0x0001 | 0x0004 | 0x0010);
+        PositionEdited?.Invoke();
+    }
+
+    private (string Key, System.Drawing.Rectangle Bounds, System.Drawing.Point Pointer)? _resize;
+
+    private void BeginResize(object sender, DragStartedEventArgs e)
+    {
+        if (!GetWindowRect(new WindowInteropHelper(this).Handle, out var r)) return;
+        _resize = (_positionKey, System.Drawing.Rectangle.FromLTRB(r.Left,r.Top,r.Right,r.Bottom), Forms.Cursor.Position);
+    }
+
+    internal static System.Drawing.Rectangle ResizeBounds(System.Drawing.Rectangle start, System.Drawing.Rectangle area,
+        bool left, bool top, int dx, int dy, int minimumWidth, int minimumHeight)
+    {
+        int Edge(int value, int lower, int upper) => Math.Clamp(value, lower, Math.Max(lower, upper));
+        var w = Math.Min(start.Width, minimumWidth);
+        var h = Math.Min(start.Height, minimumHeight);
+        return System.Drawing.Rectangle.FromLTRB(
+            left ? Edge(start.Left + dx, area.Left, start.Right - w) : start.Left,
+            top ? Edge(start.Top + dy, area.Top, start.Bottom - h) : start.Top,
+            left ? start.Right : Edge(start.Right + dx, start.Left + w, area.Right),
+            top ? start.Bottom : Edge(start.Bottom + dy, start.Top + h, area.Bottom));
+    }
+
+    private void ResizeOverlay(object sender, DragDeltaEventArgs e)
+    {
+        if (_resize is not { } drag || drag.Key != _positionKey || sender is not Thumb grip) return;
+        var cursor = Forms.Cursor.Position;
+        var dpi = VisualTreeHelper.GetDpi(this);
+        var bounds = ResizeBounds(drag.Bounds, _workArea, grip.HorizontalAlignment == System.Windows.HorizontalAlignment.Left,
+            grip.VerticalAlignment == VerticalAlignment.Top, cursor.X - drag.Pointer.X, cursor.Y - drag.Pointer.Y,
+            (int)(520 * dpi.DpiScaleX), (int)(380 * dpi.DpiScaleY));
+        SizeToContent = SizeToContent.Manual;
+        MaxHeight = _workArea.Height / dpi.DpiScaleY;
+        SetWindowPos(new WindowInteropHelper(this).Handle, IntPtr.Zero, bounds.Left, bounds.Top,
+            bounds.Width, bounds.Height, 0x0004 | 0x0010);
+        UpdateScrolling(bounds.Width / dpi.DpiScaleX, bounds.Height / dpi.DpiScaleY);
+    }
+
+    private void EndResize(object sender, DragCompletedEventArgs e)
+    {
+        var drag = _resize;
+        _resize = null;
+        if (drag?.Key != _positionKey || !IsVisible ||
+            !GetWindowRect(new WindowInteropHelper(this).Handle, out var rect)) return;
+        var w = rect.Right - rect.Left;
+        var h = rect.Bottom - rect.Top;
+        var dpi = VisualTreeHelper.GetDpi(this);
+        Positions[_positionKey] = RelativePosition(_workArea,w,h,rect.Left,rect.Top) with
+            { Width = w / dpi.DpiScaleX, Height = h / dpi.DpiScaleY };
+        PositionEdited?.Invoke();
+    }
+
+    private void ResetPosition(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        Positions.Remove(_positionKey);
+        Place(DashboardAnchor, ItemPanel.Visibility != Visibility.Visible);
+        PositionEdited?.Invoke();
+    }
+
+    internal static OverlayPosition RelativePosition(System.Drawing.Rectangle screen, int width, int height, int left, int top) =>
+        new(Math.Clamp((left - screen.Left) / (double)Math.Max(1, screen.Width - width), 0, 1),
+            Math.Clamp((top - screen.Top) / (double)Math.Max(1, screen.Height - height), 0, 1));
+
+    internal static System.Drawing.Point RestorePosition(System.Drawing.Rectangle screen, int width, int height, OverlayPosition p) =>
+        new(screen.Left + (int)Math.Round(Math.Max(0, screen.Width - width) * Math.Clamp(p.X, 0, 1)),
+            screen.Top + (int)Math.Round(Math.Max(0, screen.Height - height) * Math.Clamp(p.Y, 0, 1)));
+
+    // Reserve room on the right for the inventory, accounting for ultrawide monitors.
+    internal static int CraftingWidth(int width, int height) =>
+        Math.Max(1, width - (int)Math.Round(Math.Min(width * 0.42, height * 0.70)));
+
+    internal void SetInterfaceSize(int percent)
+    {
+        _scale = percent / 100d;
+        if (IsVisible) Place(DashboardAnchor, ItemPanel.Visibility != Visibility.Visible);
+    }
+
     private bool Place(IntPtr anchor, bool expanded)
     {
         var handle = new WindowInteropHelper(this).EnsureHandle();
-        var screenArea = Forms.Screen.FromHandle(anchor).WorkingArea;
+        var screen = Forms.Screen.FromHandle(anchor);
+        var screenArea = screen.WorkingArea;
+        _workArea = screenArea;
+        var crafting = Crafting.Visibility == Visibility.Visible;
+        _positionKey = screen.DeviceName + (crafting ? "/crafting" : expanded ? "/gear" : "/analysis");
         var area = screenArea;
         const uint noSizeOrActivation = 0x0001 | 0x0004 | 0x0010;
         const uint placeTopmost = 0x0001 | 0x0010 | 0x0040; // NoSize, NoActivate, ShowWindow
@@ -148,10 +270,20 @@ public partial class ItemAnalysisOverlay : Window
         SetWindowPos(handle, IntPtr.Zero, area.Left, area.Top, 0, 0, noSizeOrActivation);
         var dpi = VisualTreeHelper.GetDpi(this);
         var sizingArea = expanded && anchor == _gameWindow ? area : screenArea;
-        Width = Math.Min(expanded ? 1160 : 680, Math.Max(1, sizingArea.Width / dpi.DpiScaleX - 24));
-        MaxHeight = Math.Max(1, sizingArea.Height / dpi.DpiScaleY - 24);
-        SizeToContent = expanded ? SizeToContent.Manual : SizeToContent.Height;
-        Height = expanded ? Math.Min(850, MaxHeight) : double.NaN;
+        if (crafting)
+        {
+            sizingArea.Width = CraftingWidth(sizingArea.Width, sizingArea.Height);
+            area = sizingArea;
+        }
+        SizeForViewport(sizingArea.Width / dpi.DpiScaleX, sizingArea.Height / dpi.DpiScaleY, expanded);
+        if (Positions.TryGetValue(_positionKey, out var size) && size.Width > 0 && size.Height > 0)
+        {
+            SizeToContent = SizeToContent.Manual;
+            MaxHeight = screenArea.Height / dpi.DpiScaleY;
+            Width = Math.Min(screenArea.Width / dpi.DpiScaleX, Math.Max(520, size.Width));
+            Height = Math.Min(MaxHeight, Math.Max(380, size.Height));
+            UpdateScrolling(Width, Height);
+        }
         Show();
         UpdateLayout();
         var measured = GetWindowRect(handle, out var rectangle);
@@ -159,10 +291,38 @@ public partial class ItemAnalysisOverlay : Window
         var height = measured ? rectangle.Bottom - rectangle.Top : (int)(ActualHeight * dpi.DpiScaleY);
         var x = Math.Clamp(area.Left + (area.Width - width) / 2, screenArea.Left, Math.Max(screenArea.Left, screenArea.Right - width));
         var y = Math.Clamp(area.Top + (area.Height - height) / 2, screenArea.Top, Math.Max(screenArea.Top, screenArea.Bottom - height));
+        if (Positions.TryGetValue(_positionKey, out var saved))
+        {
+            var point = RestorePosition(screenArea, width, height, saved);
+            x = point.X;
+            y = point.Y;
+        }
         var positioned = SetWindowPos(handle, topmost, x, y, 0, 0, placeTopmost);
         // Space is handled by this window only. There's no global Space shortcut.
         Activate();
         return positioned;
+    }
+
+    internal void SizeForViewport(double width, double height, bool expanded)
+    {
+        OverlayFrame.LayoutTransform = new ScaleTransform(_scale, _scale);
+        Width = Math.Min((expanded ? 1160 : 680) * _scale, Math.Max(1, width - 24));
+        MaxHeight = Math.Max(1, height - 24);
+        SizeToContent = expanded ? SizeToContent.Manual : SizeToContent.Height;
+        Height = expanded ? Math.Min(850 * _scale, MaxHeight) : double.NaN;
+        PageBody.MinWidth = Crafting.Visibility == Visibility.Visible ? 685 : expanded ? 840 : 460;
+        PageBody.MinHeight = expanded ? 565 : 0;
+        UpdateScrolling(Width, MaxHeight);
+        PageScroll.ScrollToHome();
+    }
+
+    private void UpdateScrolling(double width, double height)
+    {
+        var expanded = PageBody.MinHeight > 0;
+        PageScroll.HorizontalScrollBarVisibility = width / _scale < PageBody.MinWidth + 125
+            ? System.Windows.Controls.ScrollBarVisibility.Auto : System.Windows.Controls.ScrollBarVisibility.Disabled;
+        PageScroll.VerticalScrollBarVisibility = height / _scale < (expanded ? 625 : 370)
+            ? System.Windows.Controls.ScrollBarVisibility.Auto : System.Windows.Controls.ScrollBarVisibility.Disabled;
     }
 
     internal void Dismiss()

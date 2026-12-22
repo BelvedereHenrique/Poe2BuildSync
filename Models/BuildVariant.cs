@@ -12,6 +12,8 @@ public sealed record GuideEquipment(string Slot, int? WeaponSet, string Name, bo
 {
     public IReadOnlyList<GuideItemStat> Stats { get; init; } = [];
     public IReadOnlyList<GuideItemStat> Requirements { get; init; } = [];
+    public IReadOnlyList<GuideModifier>? Sources { get; init; }
 }
 
+public sealed record GuideModifier(string Kind, string Text);
 public sealed record GuideItemStat(string Name, string Value);

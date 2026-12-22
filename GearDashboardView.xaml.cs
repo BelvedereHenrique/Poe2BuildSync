@@ -31,6 +31,14 @@ public partial class GearDashboardView : UserControl
     internal event Action<Guid>? ProfileSelected;
     internal event Action<string, bool>? ProfileSaved;
     internal event Action<Guid, string>? VariantSelected;
+    internal event Action<Crafting.GuideSnapshot>? CraftRequested;
+
+    private void Craft_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: Card card } && Builds.SelectedItem is BuildRegistration build &&
+            Variants.SelectedItem is BuildVariant variant && variant.ReferenceGear.Contains(card.Item))
+            CraftRequested?.Invoke(Crafting.GuideSnapshot.From(build, variant, card.Item, Sets.SelectedIndex + 1));
+    }
 
     private static readonly (string Slot, int Column, int Row, int Height)[] Layout =
     [
@@ -43,6 +51,8 @@ public partial class GearDashboardView : UserControl
         bool Informational);
     private sealed class Card(GuideEquipment guide, SavedItem? saved)
     {
+        public GuideEquipment Item { get; } = guide;
+        public Visibility CraftVisibility { get; } = guide.Slot == "Boots1" ? Visibility.Visible : Visibility.Collapsed;
         public string Slot { get; } = EquippedGear.Label(guide.Slot);
         public string Guide { get; } = guide.Name;
         public string Equipped { get; } = saved is null ? "Your item · Uninspected" : $"Your item · {saved.Item.Name}";

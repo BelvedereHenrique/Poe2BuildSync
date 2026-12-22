@@ -8,12 +8,13 @@ namespace Poe2BuildSync.Services;
 
 internal sealed class ItemAnalysisHotkey(Dispatcher dispatcher,
     Func<IntPtr, bool> acceptsAnalysis, Action<IntPtr> analyze,
-    Func<IntPtr, bool> acceptsDashboard, Action<IntPtr> openDashboard) : IDisposable
+    Func<IntPtr, bool> acceptsDashboard, Action<IntPtr> openDashboard, Action<IntPtr> openCrafting) : IDisposable
 {
     public const string Shortcut = "Ctrl+Shift+D";
     public const string DashboardShortcut = "F11";
     private const ushort ShortcutKey = 'D';
     private const ushort DashboardKey = 0x7A; // VK_F11
+    private const ushort CraftingKey = 0x79; // VK_F10
     private const int LowLevelKeyboardHook = 13;
     private const ushort Control = 0x11;
     private const ushort Shift = 0x10;
@@ -65,11 +66,11 @@ internal sealed class ItemAnalysisHotkey(Dispatcher dispatcher,
     private bool QueueShortcut(int key)
     {
         var foreground = GetForegroundWindow();
-        var dashboard = key == DashboardKey;
-        if (!(dashboard ? acceptsDashboard : acceptsAnalysis)(foreground)) return false;
+        if (!(key == ShortcutKey ? acceptsAnalysis : acceptsDashboard)(foreground)) return false;
 
         // Keep clipboard work and UI updates out of the system hook.
-        dispatcher.BeginInvoke(() => (dashboard ? openDashboard : analyze)(foreground));
+        var action = key switch { CraftingKey => openCrafting, DashboardKey => openDashboard, _ => analyze };
+        dispatcher.BeginInvoke(() => action(foreground));
         return true;
     }
 
@@ -78,7 +79,7 @@ internal sealed class ItemAnalysisHotkey(Dispatcher dispatcher,
         private const int LeftShift = 0xA0, RightShift = 0xA1, LeftControl = 0xA2, RightControl = 0xA3;
         private const int LeftAlt = 0xA4, RightAlt = 0xA5, LeftWin = 0x5B, RightWin = 0x5C;
         internal static readonly int[] RelevantKeys =
-            [LeftShift, RightShift, LeftControl, RightControl, LeftAlt, RightAlt, LeftWin, RightWin, ShortcutKey, DashboardKey];
+            [LeftShift, RightShift, LeftControl, RightControl, LeftAlt, RightAlt, LeftWin, RightWin, ShortcutKey, DashboardKey, CraftingKey];
 
         private readonly HashSet<int> _heldModifiers = [];
         private readonly HashSet<int> _heldShortcuts = [];
@@ -86,7 +87,7 @@ internal sealed class ItemAnalysisHotkey(Dispatcher dispatcher,
 
         internal bool Handle(int key, bool released, Func<int, bool> trigger)
         {
-            if (key is not (ShortcutKey or DashboardKey))
+            if (key is not (ShortcutKey or DashboardKey or CraftingKey))
             {
                 if (Array.IndexOf(RelevantKeys, key) < 0) return false;
                 if (released) _heldModifiers.Remove(key);
@@ -103,7 +104,7 @@ internal sealed class ItemAnalysisHotkey(Dispatcher dispatcher,
             // Repeat events and the release follow the decision made for the initial press,
             // even if the shortcut brings the overlay into focus or Ctrl is released first.
             if (!_heldShortcuts.Add(key)) return _consumedShortcuts.Contains(key);
-            if (key == DashboardKey)
+            if (key is DashboardKey or CraftingKey)
                 return _heldModifiers.Count == 0 && trigger(key) && _consumedShortcuts.Add(key);
             var ctrl = _heldModifiers.Contains(LeftControl) || _heldModifiers.Contains(RightControl);
             var shift = _heldModifiers.Contains(LeftShift) || _heldModifiers.Contains(RightShift);
@@ -137,7 +138,7 @@ internal sealed class ItemAnalysisHotkey(Dispatcher dispatcher,
 
     public static bool IsForeground(IntPtr window) => GetForegroundWindow() == window;
 
-    public static async Task<ItemAnalysis.Item?> CopyItemAsync(IntPtr window, CancellationToken cancellationToken)
+    public static async Task<string?> CopyItemTextAsync(IntPtr window, CancellationToken cancellationToken)
     {
         // Release the shortcut modifiers before sending the in-game copy command.
         var timer = Stopwatch.StartNew();
@@ -162,7 +163,7 @@ internal sealed class ItemAnalysisHotkey(Dispatcher dispatcher,
             {
                 // Checking the sequence number doesn't read clipboard content. Read the text
                 // only once per shortcut, even when it is missing, unrecognized, or locked.
-                return ItemAnalysis.ParseItem(System.Windows.Clipboard.GetText());
+                    return System.Windows.Clipboard.GetText();
             }
             catch (ExternalException)
             {

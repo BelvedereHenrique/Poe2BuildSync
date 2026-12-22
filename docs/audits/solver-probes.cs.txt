@@ -1,0 +1,145 @@
+using System;
+using System.Linq;
+using System.Collections.Generic;
+using Poe2BuildSync.Crafting;
+
+var catalog = new BootCatalog();
+var sample = catalog.Mods["MovementVelocity5"];
+var fixture = System.Text.Json.JsonSerializer.Serialize(new {
+    bases = new {seq = new[]{new {name_base="Boots (INT)", id_base="41"}}},
+    modifiers = new {seq = new[]{new {id_modifier="1", affix=sample.Side, id_mgroup="1",
+        modgroups=System.Text.Json.JsonSerializer.Serialize(sample.Groups), name_modifier="+50 to maximum Life"}}},
+    tiers = new Dictionary<string,object>{["1"]=new Dictionary<string,object>{["41"]=new[]{
+        new {ilvl=sample.Level.ToString(), weighting="777"}}}}
+});
+try {
+    var parsed = RollWeights.Parse(fixture,catalog,DateTimeOffset.UnixEpoch);
+    Console.WriteLine($"weight from wrong wording: {parsed.ByTag["int_armour"].GetValueOrDefault(sample.Id)}");
+} catch (System.IO.InvalidDataException) { Console.WriteLine("wrong wording rejected"); }
+var g = CraftGraph<int,string>.Explore(new Example(),0);
+foreach (int seed in new[]{1,2})
+{
+    var plan = g.Plan((_,e)=>e.Cost,20,20);
+    var result = plan.Trials(1000,seed);
+    Console.WriteLine($"seed {seed}: {result.Finished.Length} finished, {result.Finished.Count(x=>x>20)} over budget, max {result.Finished.DefaultIfEmpty().Max()}");
+}
+var shortGraph = CraftGraph<int,string>.Explore(new Partial(),0,1);
+Console.WriteLine($"partial complete={shortGraph.Complete}, status={shortGraph.Reach(0)}, safety={shortGraph.Safety(0,0)}");
+Console.WriteLine($"buy with unknown cost: {new MarketCheck("test","","",0,[],default).BuyWins(10,20,null)}");
+Console.WriteLine($"display 3999/4000: {CraftStrategy.Percent(3999d/4000)}; 3990/4000: {CraftStrategy.Percent(3990d/4000)}");
+Affix Mod(string id,string side) => new(id,id,[id],side,1,[],[],id,1);
+var pool = new[]{Mod("goal","prefix"),Mod("other","prefix"),Mod("s1","suffix"),Mod("s2","suffix"),Mod("s3","suffix")};
+var model = new OddsModel(pool,pool.ToDictionary(a=>a.Id),["goal"],[BootActions.Exalt],pool.ToDictionary(a=>a.Id,a=>1),
+    _=>1,null,extras:new(60,_=>1,[],false,[OddsModel.PreservedRib],false,true));
+var state = model.Encode("Rare",pool.Skip(2),new HashSet<string>());
+var echo = model.Moves(state).Single(m=>m.Action.Reveals);
+Console.WriteLine($"first look cost {echo.Cost}, hit {echo.Branches.Where(b=>model.Goal(b.State)).Sum(b=>b.Chance)}");
+var miss = echo.Branches.Single(b=>!model.Goal(b.State));
+var reroll = model.Moves(miss.State).Single(m=>m.Action==OddsModel.Echo);
+Console.WriteLine($"reroll cost {reroll.Cost}");
+var exalt = model.Moves(miss.State).Single(m=>m.Action==BootActions.Exalt);
+Console.WriteLine($"after sealing other, chance to add goal {exalt.Branches.Where(b=>model.Goal(b.State)).Sum(b=>b.Chance)}");
+var bounded = CraftGraph<int,string>.Explore(new RareWin(),0);
+var budget = bounded.Plan((_,e)=>e.Cost,1);
+var rate = budget.Trials(4000,1).Finished.Length/4000d;
+Console.WriteLine($"0.5% one-shot win: move={budget.Choose(0,1)}, observed={rate}, would insert={CraftStrategy.IncludeBudget(rate,[])}");
+
+// Two decisions per state, two nonterminal states, a goal and a dead end.
+// Every non-empty successor subset is allowed. Uniform probabilities and costs 1 and 2.
+int checkedGraphs=0, reachErrors=0, costErrors=0, budgetChecks=0, budgetErrors=0;
+for(int a=1;a<16;a++)
+for(int b=1;b<16;b++)
+for(int c=1;c<16;c++)
+for(int d=1;d<16;d++)
+{
+    int[] masks=[a,b,c,d];
+    var graph=CraftGraph<int,int>.Explore(new Tiny(masks),0);
+    var expected=Reach.Unreachable;
+    double best=double.PositiveInfinity;
+    for(int i=0;i<2;i++)
+    for(int j=0;j<2;j++)
+    {
+        int x=masks[i], y=masks[j+2];
+        bool visitsSecond=(x&2)!=0;
+        bool possible=(x&4)!=0 || visitsSecond && (y&4)!=0;
+        if(!possible) continue;
+        if(expected==Reach.Unreachable) expected=Reach.Possible;
+        if((x&8)!=0 || visitsSecond && ((y&8)!=0 || (y&5)==0)) continue;
+        bool cycle=(x&1)!=0 || visitsSecond && (y&3)!=0;
+        if(!cycle) expected=Reach.Sure;
+        else if(expected!=Reach.Sure) expected=Reach.AlmostSure;
+        static double P(int mask,int bit)=>(mask&bit)==0 ? 0 : 1d/System.Numerics.BitOperations.PopCount((uint)mask);
+        // Direct two-equation solution for this fixed policy, ignoring unreachable states.
+        double u=1-P(x,1), v=visitsSecond ? 1-P(y,2) : 1;
+        double mean=((1+i)*v+P(x,2)*(1+j))/(u*v-P(x,2)*P(y,1));
+        best=Math.Min(best,mean);
+    }
+    var opt=graph.ExpectedCost();
+    if(expected!=graph.Reach(0)) reachErrors++;
+    if(!opt.Converged || (opt.Cost[0] is double actual ? Math.Abs(actual-best)>1e-7 : double.IsFinite(best))) costErrors++;
+    // Independent finite-horizon recurrence. Integer prices align exactly with the budget levels.
+    // Check the chosen action against the best achievable probability, allowing ties.
+    var boundedPlan=graph.Plan((_,e)=>e.Cost,4,20);
+    var value=new double[4,5];
+    for(int left=0;left<=4;left++)
+    {
+        value[2,left]=1;
+        for(int s=0;s<2;s++)
+        {
+            double ActionValue(int action)
+            {
+                if(action < 0) return 0;
+                int rest=left-1-action;
+                if(rest<0) return -1;
+                int mask=masks[2*s+action];
+                double sum=0;
+                for(int target=0;target<4;target++) if((mask&(1<<target))!=0) sum+=value[target,rest];
+                return sum/System.Numerics.BitOperations.PopCount((uint)mask);
+            }
+            value[s,left]=Math.Max(0,Math.Max(ActionValue(0),ActionValue(1)));
+            int index=graph.States.ToList().IndexOf(s);
+            if(index<0) continue;
+            int move=boundedPlan.Choose(index,left);
+            if(Math.Abs(value[s,left]-ActionValue(move))>1e-6 ||
+                Math.Abs(value[s,left]-boundedPlan.Chance(index,left))>1e-6) budgetErrors++;
+            budgetChecks++;
+        }
+    }
+    checkedGraphs++;
+}
+Console.WriteLine($"tiny graphs {checkedGraphs}, reach errors {reachErrors}, expected cost errors {costErrors}");
+Console.WriteLine($"aligned budget comparisons {budgetChecks}, errors {budgetErrors}");
+if(reachErrors+costErrors+budgetErrors>0) Environment.ExitCode=1;
+class Tiny(int[] masks) : ICraftModel<int,int>
+{
+    public bool Goal(int s)=>s==2;
+    public IEnumerable<Move<int,int>> Moves(int s)
+    {
+        if(s>=2) yield break;
+        for(int i=0;i<2;i++){
+            int mask=masks[2*s+i];
+            int[] next=Enumerable.Range(0,4).Where(j=>(mask&(1<<j))!=0).ToArray();
+            yield return new(i,next.Select(j=>new Branch<int>(j,1d/next.Length)).ToArray(),i+1);
+        }
+    }
+}
+class Example : ICraftModel<int,string>
+{
+    public bool Goal(int s)=>s==4;
+    public IEnumerable<Move<int,string>> Moves(int s)=>s switch {
+        0=>[new("branch",[new(1,.5),new(2,.5)],.1)],
+        1=>[new("cheap",[new(3,1)],9.2)],
+        2=>[new("dear",[new(3,1)],9.8)],
+        3=>[new("finish",[new(4,1)],10.5)],
+        _=>[]};
+}
+class Partial : ICraftModel<int,string>
+{
+    public bool Goal(int s)=>s==1;
+    public IEnumerable<Move<int,string>> Moves(int s)=>s==0 ? [new("fork",[new(1),new(2)])] : [new("finish",[new(1)])];
+}
+class RareWin : ICraftModel<int,string>
+{
+    public bool Goal(int s)=>s==1;
+    public IEnumerable<Move<int,string>> Moves(int s)=>s==0 ? [new("try",[new(1,.005),new(2,.995)],1)] : [];
+}

@@ -1,0 +1,56 @@
+# Crafting in PoE2 Build Sync
+
+Players plan equipment upgrades and revisit the plan as each crafting attempt changes the item.
+
+## Language
+
+**Crafting project**\
+A named craft belonging to one character, with a **crafting target**, a history of attempts and an optional **current item**.
+
+**Locked affix**\
+An existing modifier the player requires every possible outcome of a recommended action to preserve, including its tier and rolled values.
+
+**Crafting budget**\
+An optional spending limit for a **crafting project**, expressed in a currency chosen by the player.
+
+**Simulation**\
+A virtual attempt or series of attempts that explores the outcomes of a **crafting route**.
+
+**Completion probability**\
+The chance of meeting every **affix target** on the same item before a route's budget or stopping rule ends the attempt.
+
+**Display currency**\
+The currency used to compare **market estimates** across routes. The materials consumed by each step retain their own quantities.
+
+**Comparable item**\
+A finished item in the same league that satisfies the project's exact **affix targets** and base constraints.
+
+**Crafting target**\
+The properties a player wants together on one finished item.
+
+**Affix target**\
+A requirement for a specific modifier at the exact selected tier. A different tier or several other effects adding up to the same value do not satisfy it.
+
+**Market estimate**\
+The value of a set of consumables in a chosen currency, based on trades in one league during a stated period.
+
+**Starting base**\
+The base type, item level and starting conditions needed to follow a **crafting route**.
+
+**Crafting route**\
+A sequence of actions and outcome choices that can lead from a **starting base** or **current item** to a **crafting target**.
+
+**Current item**\
+The item being crafted as of the most recent accepted inspection.
+
+**Perfect-roll cost**\
+The quantities of each consumable needed along one **crafting route** if every required outcome happens on the first attempt.
+
+**Confirmed spend**\
+The consumables the player records as used during a craft, including unsuccessful attempts.
+
+**Miss**\
+An outcome that leaves the intended goal of a crafting step unmet. A miss can still leave the **crafting target** reachable on the **current item**.
+
+**Recovery choice**\
+A decision after a **miss** to revise an **affix target**, explore a replacement on the **current item**, or start on a separate pair.

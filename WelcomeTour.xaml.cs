@@ -1,0 +1,81 @@
+using Poe2BuildSync.Models;
+using System.Windows;
+using System.Windows.Input;
+
+namespace Poe2BuildSync;
+
+public partial class WelcomeTour : System.Windows.Controls.UserControl
+{
+    private static readonly (string Title, string Text, string Key, string Hint)[] Steps =
+    [
+        ("Welcome to PoE2 Build Sync",
+         "In Builds, give your build a name and paste its Mobalytics link. Choose Add Build to sync it, then select your active variant in Analyze.",
+         "F11", "Open the gear dashboard in game. Choose a character profile to keep each character’s gear separate."),
+        ("Compare an item",
+         "Run PoE2 in Windowed or Windowed Fullscreen. Hover over an item and use the shortcut below to compare it with your active build.",
+         "Ctrl + Shift + D", "Use Save as equipped to update your dashboard. Press Space to close the overlay when you’re done."),
+        ("Plan a pair of boots",
+         "Name a project in the Workbench, then add exact prefixes and suffixes. Change the item level to see which bases match. Projects save automatically.",
+         "F10", "Choose your goals, compare routes and scan after each roll. Check the rules before spending.")
+    ];
+
+    private int _step;
+    public event EventHandler? Dismissed;
+    public event Action<int>? SizeChosen;
+
+    public WelcomeTour()
+    {
+        InitializeComponent();
+        SizeChoice.ItemsSource = AppSettings.InterfaceSizes.Select(n => $"{n}%").ToArray();
+    }
+
+    internal void Start(int size)
+    {
+        SizeChoice.SelectedItem = $"{size}%";
+        Visibility = Visibility.Visible;
+        ShowStep(0);
+    }
+
+    private void ShowStep(int index)
+    {
+        _step = index;
+        var step = Steps[index];
+        Progress.Text = $"QUICK START    /    {index + 1} of {Steps.Length}";
+        Heading.Text = step.Title;
+        Body.Text = step.Text;
+        Keycap.Text = step.Key;
+        Hint.Text = step.Hint;
+        Back.Visibility = index == 0 ? Visibility.Hidden : Visibility.Visible;
+        Next.Content = index == Steps.Length - 1 ? "Finish" : "Next";
+        Next.Focus();
+    }
+
+    private void SizeChoice_Changed(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (SizeChoice.SelectedIndex < 0) return;
+        var size = AppSettings.InterfaceSizes[SizeChoice.SelectedIndex];
+        Card.LayoutTransform = new System.Windows.Media.ScaleTransform(size / 100d, size / 100d);
+        SizeChosen?.Invoke(size);
+    }
+
+    private void Next_Click(object sender, RoutedEventArgs e)
+    {
+        if (_step == Steps.Length - 1) Dismiss_Click(sender, e);
+        else ShowStep(_step + 1);
+    }
+
+    private void Back_Click(object sender, RoutedEventArgs e) => ShowStep(_step - 1);
+
+    private void Tour_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape || SizeChoice.IsDropDownOpen) return;
+        e.Handled = true;
+        Dismiss_Click(sender, e);
+    }
+
+    private void Dismiss_Click(object sender, RoutedEventArgs e)
+    {
+        Visibility = Visibility.Collapsed;
+        Dismissed?.Invoke(this, EventArgs.Empty);
+    }
+}

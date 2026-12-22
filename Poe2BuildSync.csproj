@@ -12,6 +12,14 @@
     <ApplicationIcon>app.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Remove="Tests/**/*.cs" />
+    <InternalsVisibleTo Include="Crafting.Tests" />
+    <EmbeddedResource Include="Crafting/Boots.json" />
+    <EmbeddedResource Include="Crafting/Mechanics.json" />
+    <EmbeddedResource Include="Crafting/RulesPublic.txt" />
+    <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="10.0.16" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
+    <PackageReference Include="SourceGear.sqlite3" Version="3.55.0" />
     <PackageReference Include="Velopack" Version="1.2.161" />
   </ItemGroup>
   <ItemGroup>

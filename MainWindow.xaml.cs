@@ -38,12 +38,15 @@ public partial class MainWindow : Window
     private ItemAnalysisOverlay? _analysisOverlay;
     private readonly CancellationTokenSource _overlayLifetime = new();
     private bool _capturingItem;
+    private readonly Crafting.ScanGate _scan = new();
 
     private sealed record AnalysisVariant(Guid BuildId, BuildVariant Variant, string Label);
 
     public MainWindow()
     {
         InitializeComponent();
+        SizePicker.ItemsSource = AppSettings.InterfaceSizes.Select(n => $"{n}%").ToArray();
+        ResizeForScale(1.3);
         _sync = new BuildSyncService(_downloader);
         _checker = new BuildUpdateChecker(_downloader);
         _updateTimer.Tick += async (_, _) => await CheckForUpdatesAsync();
@@ -57,6 +60,69 @@ public partial class MainWindow : Window
         _builds.CollectionChanged += (_, _) => RefreshGrid();
         SourceInitialized += (_, _) => UseDarkTitleBar();
         Loaded += MainWindow_Loaded;
+    }
+
+    private void ResizeForScale(double scale)
+    {
+        FrameContent.LayoutTransform = new System.Windows.Media.ScaleTransform(scale, scale);
+        FrameContent.MinWidth = 720;
+        FrameContent.MinHeight = 510;
+        if (WindowState == WindowState.Normal)
+        {
+            var area = SystemParameters.WorkArea;
+            Width = Math.Min(900 * scale, area.Width);
+            Height = Math.Min(680 * scale, area.Height);
+            if (IsLoaded && area.Contains(Left, Top))
+            {
+                Left = Math.Clamp(Left, area.Left, Math.Max(area.Left, area.Right - Width));
+                Top = Math.Clamp(Top, area.Top, Math.Max(area.Top, area.Bottom - Height));
+            }
+        }
+        UpdateScrolling(scale);
+    }
+
+    private void Shell_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        UpdateScrolling(_settings.InterfaceSize / 100d);
+
+    private void UpdateScrolling(double scale)
+    {
+        Shell.HorizontalScrollBarVisibility = Shell.ActualWidth < 750 * scale
+            ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
+        Shell.VerticalScrollBarVisibility = Shell.ActualHeight < 540 * scale
+            ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
+    }
+
+    private void Replay_Click(object sender, RoutedEventArgs e)
+    {
+        Shell.Visibility = Visibility.Collapsed;
+        Tour.Start(_settings.InterfaceSize);
+    }
+
+    private void Tour_SizeChosen(int size) => SizePicker.SelectedItem = $"{size}%";
+
+    private async void Tour_Dismissed(object? sender, EventArgs e)
+    {
+        Shell.Visibility = Visibility.Visible;
+        if (_settings.WelcomeDismissed) return;
+        _settings.WelcomeDismissed = true;
+        await SaveAppearanceAsync();
+    }
+
+    private async void SizePicker_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (SizePicker.SelectedIndex < 0) return;
+        var size = AppSettings.InterfaceSizes[SizePicker.SelectedIndex];
+        if (size == _settings.InterfaceSize) return;
+        _settings.InterfaceSize = size;
+        ResizeForScale(size / 100d);
+        _analysisOverlay?.SetInterfaceSize(size);
+        await SaveAppearanceAsync();
+    }
+
+    private async Task SaveAppearanceAsync()
+    {
+        try { await _configuration.SaveSettingsAsync(_settings); }
+        catch (Exception ex) { SetStatus($"Could not save preferences: {ex.Message}"); }
     }
 
     private void Nav_Checked(object sender, RoutedEventArgs e)
@@ -78,9 +144,9 @@ public partial class MainWindow : Window
         DwmSetWindowAttribute(hwnd, 20, ref enabled, sizeof(int));
 
         // Windows 11: tint the title bar to match the app (COLORREF is 0x00BBGGRR). Ignored on Windows 10.
-        var caption = 0x0005070A;   // content colour #0A0705
-        var border = 0x00335F7A;    // dim gold #7A5F33
-        var text = 0x00C3D9E6;      // text colour #E6D9C3
+        var caption = 0x00191615;   // content colour #151619
+        var border = 0x00406280;    // dim gold #806240
+        var text = 0x00E5ECF0;      // text colour #F0ECE5
         DwmSetWindowAttribute(hwnd, 35, ref caption, sizeof(int));  // DWMWA_CAPTION_COLOR
         DwmSetWindowAttribute(hwnd, 34, ref border, sizeof(int));   // DWMWA_BORDER_COLOR
         DwmSetWindowAttribute(hwnd, 36, ref text, sizeof(int));     // DWMWA_TEXT_COLOR
@@ -97,6 +163,9 @@ public partial class MainWindow : Window
         if (!_settings.Profiles.Any(profile => profile.Id == _settings.ActiveProfileId))
             _settings.ActiveProfileId = _settings.Profiles[0].Id;
         DirectoryTextBox.Text = _settings.BuildPlannerDirectory;
+        SizePicker.SelectedItem = $"{_settings.InterfaceSize}%";
+        ResizeForScale(_settings.InterfaceSize / 100d);
+        if (!_settings.WelcomeDismissed) Replay_Click(this, e);
         foreach (var build in await _configuration.LoadBuildsAsync()) _builds.Add(build);
         RefreshGrid();
         await RefreshAnalysisVariantsAsync();
@@ -539,8 +608,19 @@ public partial class MainWindow : Window
     private void Dashboard_Click(object sender, RoutedEventArgs e) =>
         OpenDashboard(new WindowInteropHelper(this).Handle);
 
+    private void Tool_Click(object sender, RoutedEventArgs e)
+    {
+        _scan.Cancel();
+        ((System.Windows.Controls.RadioButton)sender).IsChecked = false;
+        if (_settings.Profiles.Count == 0) return;
+        var anchor = new WindowInteropHelper(this).Handle;
+        if (sender == NavCrafting) GetOverlay().PresentCrafting(anchor, ActiveProfile);
+        else OpenDashboard(anchor);
+    }
+
     private void OpenDashboard(IntPtr anchor)
     {
+        _scan.Cancel();
         if (_settings.Profiles.Count == 0) return;
         try
         {
@@ -555,7 +635,25 @@ public partial class MainWindow : Window
     {
         if (_analysisOverlay is { } existing) return existing;
         var overlay = new ItemAnalysisOverlay();
+        overlay.Positions = _settings.OverlayPositions;
+        overlay.PositionEdited += async () => await SaveAppearanceAsync();
+        overlay.SetInterfaceSize(_settings.InterfaceSize);
         overlay.SetSaveProfile(ActiveProfile.Name);
+        overlay.Crafting.Guides = () => _builds.SelectMany(build => build.Variants.SelectMany(variant =>
+            variant.ReferenceGear.Where(item => item.Slot == "Boots1").Select(item =>
+                Crafting.GuideSnapshot.From(build, variant, item, 1)))).ToArray();
+        overlay.DashboardView.CraftRequested += guide =>
+        {
+            overlay.PresentCrafting(overlay.DashboardAnchor, ActiveProfile);
+            overlay.Crafting.Import(guide);
+        };
+        overlay.Crafting.ScanRequested += () =>
+        {
+            if (_capturingItem) return;
+            _scan.Arm(overlay.Crafting.Session, Environment.TickCount64);
+            overlay.Dismiss();
+            SetStatus("Hover boots in PoE2 and press Ctrl+Shift+D within 45 seconds. F10 cancels.");
+        };
         overlay.DashboardView.ProfileSelected += async id => await SelectProfileAsync(overlay, id);
         overlay.DashboardView.ProfileSaved += async (name, rename) => await SaveProfileAsync(overlay, name, rename);
         overlay.DashboardView.VariantSelected += (build, variant) =>
@@ -572,6 +670,7 @@ public partial class MainWindow : Window
             RefreshDashboard();
         };
         overlay.HomeRequested += () => OpenDashboard(overlay.DashboardAnchor);
+        overlay.CraftingRequested += () => overlay.PresentCrafting(overlay.DashboardAnchor, ActiveProfile);
         overlay.SettingsRequested += () =>
         {
             overlay.Dismiss();
@@ -579,7 +678,7 @@ public partial class MainWindow : Window
             ShowFromTray();
         };
         _analysisOverlay = overlay;
-        overlay.Closed += (_, _) => _analysisOverlay = null;
+        overlay.Closed += (_, _) => { _scan.Cancel(); _analysisOverlay = null; };
         return overlay;
     }
 
@@ -648,23 +747,25 @@ public partial class MainWindow : Window
     private void RegisterAnalysisHotkey()
     {
         _analysisHotkey ??= new ItemAnalysisHotkey(Dispatcher, IsAnalysisShortcutTarget, AnalyzeHoveredItem,
-            IsDashboardShortcutTarget, OpenDashboardFromShortcut);
+            IsDashboardShortcutTarget, window => OpenFromShortcut(window, false), window => OpenFromShortcut(window, true));
         var shortcut = ItemAnalysisHotkey.Shortcut;
         var dashboardShortcut = ItemAnalysisHotkey.DashboardShortcut;
         AnalysisShortcutHint.Text = _analysisHotkey.Register()
-            ? $"In PoE2, press {shortcut} over an item to analyze it or {dashboardShortcut} to open the gear dashboard. Use Windowed or Windowed Fullscreen."
+            ? $"In PoE2, press {shortcut} over an item, F10 for Crafting or {dashboardShortcut} for gear. Use Windowed or Windowed Fullscreen."
             : $"Windows could not start the overlay shortcuts (error {_analysisHotkey.RegistrationError}).";
     }
 
     private bool IsDashboardShortcutTarget(IntPtr foreground) =>
         !_exiting && (_analysisOverlay?.OwnsWindow(foreground) == true || ItemAnalysisHotkey.IsGameWindow(foreground));
 
-    private void OpenDashboardFromShortcut(IntPtr foreground)
+    private void OpenFromShortcut(IntPtr foreground, bool crafting)
     {
         if (_exiting || !ItemAnalysisHotkey.IsForeground(foreground)) return;
+        _scan.Cancel();
         var anchor = _analysisOverlay is { } overlay && overlay.OwnsWindow(foreground)
             ? overlay.DashboardAnchor : foreground;
-        OpenDashboard(anchor);
+        if (crafting) GetOverlay().PresentCrafting(anchor, ActiveProfile);
+        else OpenDashboard(anchor);
     }
 
     private bool IsAnalysisShortcutTarget(IntPtr foreground)
@@ -695,6 +796,7 @@ public partial class MainWindow : Window
 
         overlay ??= GetOverlay();
         var profileId = _settings.ActiveProfileId;
+        var request = _scan.Take(overlay.Crafting.Session, profileId, Environment.TickCount64);
 
         _capturingItem = true;
         try
@@ -709,6 +811,20 @@ public partial class MainWindow : Window
             if (_exiting || _analysisOverlay != overlay || !ItemAnalysisHotkey.IsForeground(gameWindow)) return;
             overlay.Dismiss();
 
+            if (request is { } session)
+            {
+                var raw = await ItemAnalysisHotkey.CopyItemTextAsync(gameWindow, _overlayLifetime.Token);
+                if (_exiting || _analysisOverlay != overlay || profileId != _settings.ActiveProfileId ||
+                    session != overlay.Crafting.Session || overlay.IsVisible) return;
+                if (!ItemAnalysisHotkey.IsForeground(gameWindow))
+                {
+                    SetStatus("Craft scan cancelled after focus changed. F10 reopens the project.");
+                    return;
+                }
+                overlay.PresentScanResult(gameWindow);
+                if (session == overlay.Crafting.Session) overlay.Crafting.ReviewScan(raw);
+                return;
+            }
             if (AnalysisVariantBox.SelectedItem is not AnalysisVariant)
             {
                 PresentAnalysisOverlay(gameWindow, "Choose an active variant", null,
@@ -717,7 +833,8 @@ public partial class MainWindow : Window
                 return;
             }
 
-            var item = await ItemAnalysisHotkey.CopyItemAsync(gameWindow, _overlayLifetime.Token);
+            var text = await ItemAnalysisHotkey.CopyItemTextAsync(gameWindow, _overlayLifetime.Token);
+            var item = text == null ? null : ItemAnalysis.ParseItem(text);
             if (_exiting || _analysisOverlay != overlay || profileId != _settings.ActiveProfileId ||
                 !ItemAnalysisHotkey.IsForeground(gameWindow)) return;
 

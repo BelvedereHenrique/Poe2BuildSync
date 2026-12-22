@@ -49,9 +49,11 @@ internal static class MobalyticsEquipment
             ReadString(item["name"]) is not { } name) return;
 
         var unique = item["isUnique"] is JsonValue flag && flag.TryGetValue<bool>(out var value) && value;
-        var mods = ReadDescriptions(item["implicitDescriptions"]).Concat(ReadDescriptions(item["explicitDescriptions"]));
-        gear.Add(new GuideEquipment(slotId, weaponSet, name, unique, mods.ToArray())
+        var mods = ReadDescriptions(item["implicitDescriptions"]).Select(text => new GuideModifier("Implicit", text))
+            .Concat(ReadDescriptions(item["explicitDescriptions"]).Select(text => new GuideModifier("Explicit", text))).ToArray();
+        gear.Add(new GuideEquipment(slotId, weaponSet, name, unique, mods.Select(row => row.Text).ToArray())
         {
+            Sources = mods,
             Stats = ReadStats(item["stats"]),
             Requirements = ReadStats(item["requirements"])
         });

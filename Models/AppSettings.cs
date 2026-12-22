@@ -2,6 +2,16 @@ namespace Poe2BuildSync.Models;
 
 public sealed class AppSettings
 {
+    public static IReadOnlyList<int> InterfaceSizes { get; } = [100, 115, 130, 150];
+    private int _interfaceSize = 130;
+    public int InterfaceSize
+    {
+        get => _interfaceSize;
+        set => _interfaceSize = InterfaceSizes.Contains(value) ? value : 130;
+    }
+    public bool WelcomeDismissed { get; set; }
+    public Dictionary<string, OverlayPosition> OverlayPositions { get; set; } = new();
+
     public string BuildPlannerDirectory { get; set; } = "";
 
     /// <summary>Check Mobalytics every 5 minutes for new versions of the registered builds.</summary>
@@ -15,6 +25,8 @@ public sealed class AppSettings
     public Guid ActiveProfileId { get; set; }
     public List<CharacterProfile> Profiles { get; set; } = [];
 }
+
+public sealed record OverlayPosition(double X, double Y, double Width = 0, double Height = 0);
 
 public sealed record CharacterProfile(Guid Id, string Name)
 {

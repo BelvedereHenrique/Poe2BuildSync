@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Crafting.Tests</AssemblyName>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="solver-probes.cs.txt" />
+    <Reference Include="Poe2BuildSync">
+      <HintPath>../../bin/Release/net10.0-windows/Poe2BuildSync.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+</Project>

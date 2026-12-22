@@ -6,9 +6,12 @@
       <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
     </DataTemplate>
     <DataTemplate x:Key="GearCard">
-      <Border BorderBrush="{StaticResource GoldDimBrush}" BorderThickness="1" Padding="12" Margin="4">
+      <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="1" Padding="12" Margin="4">
         <StackPanel>
-          <TextBlock Text="{Binding Slot}" Foreground="{StaticResource GoldBrush}" FontSize="17"/>
+          <DockPanel>
+            <Button Content="Craft this item" DockPanel.Dock="Right" Visibility="{Binding CraftVisibility}" Click="Craft_Click"/>
+            <TextBlock Text="{Binding Slot}" Foreground="{StaticResource GoldBrush}" FontSize="17" VerticalAlignment="Center"/>
+          </DockPanel>
           <DockPanel Margin="0,6,0,9">
             <Image Source="{Binding Image}" Width="42" Height="48" Margin="0,0,8,0"/>
             <StackPanel>
@@ -47,7 +50,7 @@
   </UserControl.Resources>
   <DockPanel>
     <StackPanel DockPanel.Dock="Top">
-      <TextBlock Text="Gear Dashboard" FontSize="28" Foreground="{StaticResource GoldBrush}"/>
+      <TextBlock Text="Gear dashboard" FontFamily="{StaticResource SerifFont}" FontSize="28" Foreground="{StaticResource GoldBrush}"/>
       <WrapPanel Margin="0,8,0,0">
         <TextBlock Text="Character" VerticalAlignment="Center" Margin="0,0,8,0"/>
         <ComboBox x:Name="Profiles" Style="{StaticResource VariantPicker}" ItemTemplate="{StaticResource Choice}"
@@ -71,8 +74,8 @@
         <Button x:Name="UseVariant" Content="Use in item overlay" Click="UseVariant_Click"/>
       </WrapPanel>
       <WrapPanel Margin="0,0,0,8">
-        <RadioButton x:Name="Inspector" Content="Inspector" IsChecked="True" Checked="View_Changed" Margin="0,0,16,0"/>
-        <RadioButton x:Name="All" Content="All attributes" Checked="View_Changed"/>
+        <RadioButton x:Name="Inspector" Style="{StaticResource NavButton}" Content="Inspector" IsChecked="True" Checked="View_Changed" Margin="0,0,16,0"/>
+        <RadioButton x:Name="All" Style="{StaticResource NavButton}" Content="All attributes" Checked="View_Changed"/>
       </WrapPanel>
       <WrapPanel Margin="0,0,0,8">
         <TextBlock Text="✓ Met" Foreground="#68DBAC" Margin="0,0,12,0"/>
