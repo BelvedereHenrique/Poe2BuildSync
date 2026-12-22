@@ -163,6 +163,17 @@ public class CraftingTests
     }
 
     [Fact]
+    public void OverlayUsesItsGameOrOneVerifiedFallback()
+    {
+        static bool Usable(IntPtr window) => window == 1 || window == 2;
+        Assert.Equal((IntPtr)1, ItemAnalysisHotkey.ResolveGameWindow(1, Usable, () => throw new Exception()));
+        Assert.Equal((IntPtr)2, ItemAnalysisHotkey.ResolveGameWindow(0, Usable, () => [3,2,4]));
+        Assert.Equal((IntPtr)1, ItemAnalysisHotkey.ResolveGameWindow(3, Usable, () => [1]));
+        Assert.Equal(IntPtr.Zero, ItemAnalysisHotkey.ResolveGameWindow(0, Usable, () => [1,2]));
+        Assert.Equal(IntPtr.Zero, ItemAnalysisHotkey.ResolveGameWindow(3, Usable, () => [4]));
+    }
+
+    [Fact]
     public void F10TracksFocusAndIgnoresModifiersAndRepeats()
     {
         var keys = new ItemAnalysisHotkey.ShortcutState();
@@ -182,11 +193,18 @@ public class CraftingTests
             Release(modifier);
             Assert.False(Release(0x79));
         }
+        // A second distinct F10 toggles the workbench back off.
+        Assert.True(Press(0x79));
+        Assert.True(Release(0x79));
         Assert.True(Press(0x7A));
         Press(0xA2);
         Press(0xA0);
         Assert.True(Press('D'));
-        Assert.Equal(new[] {0x79, 0x7A, 68}, hits);
+        Assert.True(Press('D'));
+        Assert.True(Release('D'));
+        Assert.True(Press('D'));
+        Assert.True(Release('D'));
+        Assert.Equal(new[] {0x79, 0x79, 0x7A, 68, 68}, hits);
     }
 
     private sealed class TemporaryStore : IDisposable
@@ -262,14 +280,22 @@ public class CraftingTests
                 var app = new App();
                 app.InitializeComponent();
                 CheckWelcomeTour();
+                var primary = new Button { Content = "Open gear dashboard", Style = (Style)app.FindResource("PrimaryButton") };
+                primary.ApplyTemplate();
+                var primaryLabel = Assert.IsType<TextBlock>(VisualTreeHelper.GetChild(VisualTreeHelper.GetChild(primary,0),2));
+                Assert.Equal(Color.FromRgb(0x24,0x19,0x06),Assert.IsType<SolidColorBrush>(primaryLabel.Foreground).Color);
                 using (var armourDir = new TemporaryStore())
                 {
                     var store = new ProjectStore(armourDir.Path);
                     var armour = new CraftingView(store);
                     var character = new Models.CharacterProfile(Guid.NewGuid(), "Armour");
                     armour.Open(character);
-                    armour.SlotPicker.SelectedValue = ArmourSlot.BodyArmour;
-                    armour.Scratch.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    int requests = 0;
+                    armour.ScanRequested += () => requests++;
+                    armour.StartScan.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal(1, requests);
+                    Assert.Empty(store.List(character.Id));
+                    StartSlot(armour, ArmourSlot.BodyArmour);
                     Assert.Equal(ArmourSlot.BodyArmour,Assert.Single(store.List(character.Id)).Target.Slot);
                     armour.ReviewScan(InspectionTests.Boots);
                     Assert.False(armour.Accept.IsEnabled);
@@ -279,8 +305,31 @@ public class CraftingTests
                     armour.Accept.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal(ArmourSlot.Helmet,store.List(character.Id).First().Target.Slot);
                     armour.Projects.SelectedIndex = 1;
-                    Assert.Equal(ArmourSlot.BodyArmour,armour.SlotPicker.SelectedValue);
+                    Assert.Equal(ArmourSlot.BodyArmour, store.List(character.Id).Single(p => p.Id == armour.Session.Project).Target.Slot);
                     Assert.Contains("Body Armour",armour.Coverage.Text);
+                    var runeforged = new Models.CharacterProfile(Guid.NewGuid(), "Runeforged");
+                    armour.Open(runeforged);
+                    armour.ReviewScan("""
+                        Item Class: Body Armours
+                        Rarity: Rare
+                        Blight Suit
+                        Runeforged Scoundrel Jacket
+                        --------
+                        Evasion Rating: 339 (augmented)
+                        Energy Shield: 108 (augmented)
+                        Runic Ward: 85
+                        --------
+                        Item Level: 47
+                        --------
+                        { Suffix Modifier }
+                        +23(21-25)% to Cold Resistance
+                        """);
+                    Assert.True(armour.Accept.IsEnabled, armour.ReviewStatus.Text);
+                    armour.Accept.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var saved = Assert.Single(store.List(runeforged.Id));
+                    Assert.Equal("FourBodyDexInt7Verisium", saved.Target.BaseId);
+                    Assert.Equal(saved.Target.BaseId, armour.BasePicker.SelectedValue);
+                    Assert.Contains("Runic Ward: 85", saved.Details.Current!.Item.Properties);
                 }
                 var overlay = new ItemAnalysisOverlay();
                 overlay.SetInterfaceSize(130);
@@ -342,14 +391,14 @@ public class CraftingTests
                 Assert.Equal(Visibility.Collapsed, restored.Review.Visibility);
                 restored.ReviewScan(InspectionTests.Boots);
                 Assert.Equal(Visibility.Visible, restored.Review.Visibility);
-                void RenderReview(string file, int width = 1080)
+                void RenderReview(string file, int width = 1080, int height = 740)
                 {
                     restored.Background = (Brush)app.FindResource("PanelBrush");
-                    restored.Measure(new Size(width, 740));
-                    restored.Arrange(new Rect(0, 0, width, 740));
+                    restored.Measure(new Size(width, height));
+                    restored.Arrange(new Rect(0, 0, width, height));
                     restored.UpdateLayout();
                     if (Environment.GetEnvironmentVariable("REVIEW_DIR") is not { } folder) return;
-                    var image = new RenderTargetBitmap(width, 740, 96, 96, PixelFormats.Pbgra32);
+                    var image = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
                     image.Render(restored);
                     var encoder = new PngBitmapEncoder();
                     encoder.Frames.Add(BitmapFrame.Create(image));
@@ -370,6 +419,8 @@ public class CraftingTests
                 restored.Open(second);
                 Assert.Equal(Visibility.Visible, restored.StartPage.Visibility);
                 RenderReview("start.png",740);
+                RenderReview("start-compact.png",685,565);
+                Assert.Equal(0d,restored.StartPage.ScrollableHeight);
                 restored.Resume.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 var locked = new ProjectStore(dir.Path).List(second.Id).Single();
                 Assert.Equal("MovementVelocity5", Assert.Single(locked.Details.Locks!).Mod);
@@ -520,7 +571,7 @@ public class CraftingTests
                 Assert.NotNull(restored.Session.Project);
                 Assert.NotEqual(previous, restored.Session.Project);
                 restored.Open(boots);
-                restored.Scratch.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                StartSlot(restored, ArmourSlot.Boots);
                 RenderReview("goals.png",740);
                 Assert.Equal(Visibility.Visible, restored.Families.Visibility);
                 FindButton(restored.Families)!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -682,6 +733,18 @@ public class CraftingTests
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
             if (FindPicker(VisualTreeHelper.GetChild(parent, i)) is { } found) return found;
         return null;
+    }
+
+    private static void StartSlot(CraftingView view, ArmourSlot slot)
+    {
+        view.Measure(new Size(685,565));
+        view.Arrange(new Rect(0,0,685,565));
+        view.UpdateLayout();
+        var buttons = Enumerable.Range(0,view.SlotPicker.Items.Count)
+            .Select(i => FindButton(view.SlotPicker.ItemContainerGenerator.ContainerFromIndex(i))!).ToArray();
+        Assert.Equal(Enum.GetValues<ArmourSlot>(),buttons.Select(b => (ArmourSlot)b.Tag));
+        Assert.All(buttons, b => Assert.True(b.ActualWidth >= 120 && b.ActualHeight >= 72));
+        buttons.Single(b => (ArmourSlot)b.Tag == slot).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     }
 
     private static Button? FindButton(DependencyObject parent)

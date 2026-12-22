@@ -16,7 +16,8 @@
       <RowDefinition Height="*"/>
       <RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
-    <Border Background="{StaticResource SidebarBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
+    <Border Background="{StaticResource SidebarBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1"
+            MouseLeftButtonDown="MoveFromHeader">
       <StackPanel Orientation="Horizontal" Margin="16,0">
         <TextBlock Text="PoE2 Build Sync" FontFamily="{StaticResource SerifFont}" FontSize="20" Foreground="{StaticResource GoldBrush}" VerticalAlignment="Center" Margin="0,0,20,0"/>
         <RadioButton x:Name="NavBuilds" Style="{StaticResource NavButton}" Content="Builds" Tag="&#xE72C;"

@@ -88,8 +88,12 @@ internal static class InspectionReader
 
     internal static BootBase[] Bases(BootCatalog catalog, string name, bool magic = false)
     {
-        var hits = catalog.Bases.Where(b => b.Name.Equals(name, StringComparison.OrdinalIgnoreCase) ||
-            magic && (" " + name + " ").Contains(" " + b.Name + " ", StringComparison.OrdinalIgnoreCase)).ToArray();
+        var exact = catalog.Bases.Where(b => b.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).ToArray();
+        var padded = $" {name} ";
+        if (padded.Contains(" Runemastered ", StringComparison.OrdinalIgnoreCase)) return [];
+        var runeforged = padded.Contains(" Runeforged ", StringComparison.OrdinalIgnoreCase);
+        var hits = exact.Length > 0 || !magic ? exact : catalog.Bases.Where(b => b.Runeforged == runeforged &&
+            padded.Contains($" {b.Name} ", StringComparison.OrdinalIgnoreCase)).ToArray();
         // A legacy base can share its name with one that still drops. The current one is the likelier match.
         return hits.Any(b => !b.Legacy) ? hits.Where(b => !b.Legacy).ToArray() : hits;
     }

@@ -7,8 +7,8 @@ using Microsoft.Win32.SafeHandles;
 namespace Poe2BuildSync.Services;
 
 internal sealed class ItemAnalysisHotkey(Dispatcher dispatcher,
-    Func<IntPtr, bool> acceptsAnalysis, Action<IntPtr> analyze,
-    Func<IntPtr, bool> acceptsDashboard, Action<IntPtr> openDashboard, Action<IntPtr> openCrafting) : IDisposable
+    Func<IntPtr, bool> acceptsShortcut, Action<IntPtr> analyze,
+    Action<IntPtr> openDashboard, Action<IntPtr> openCrafting) : IDisposable
 {
     public const string Shortcut = "Ctrl+Shift+D";
     public const string DashboardShortcut = "F11";
@@ -66,7 +66,7 @@ internal sealed class ItemAnalysisHotkey(Dispatcher dispatcher,
     private bool QueueShortcut(int key)
     {
         var foreground = GetForegroundWindow();
-        if (!(key == ShortcutKey ? acceptsAnalysis : acceptsDashboard)(foreground)) return false;
+        if (!acceptsShortcut(foreground)) return false;
 
         // Keep clipboard work and UI updates out of the system hook.
         var action = key switch { CraftingKey => openCrafting, DashboardKey => openDashboard, _ => analyze };
@@ -114,15 +114,47 @@ internal sealed class ItemAnalysisHotkey(Dispatcher dispatcher,
         }
     }
 
-    public static bool IsGameWindow(IntPtr window)
+    public static bool IsGameWindow(IntPtr window) =>
+        window != IntPtr.Zero && (HasGameTitle(window) || HasGameExecutable(window, requireGameFolder: true));
+
+    private static bool HasGameTitle(IntPtr window)
     {
-        if (window == IntPtr.Zero) return false;
         var title = new StringBuilder(64);
         GetWindowText(window, title, title.Capacity);
-        if (title.ToString().Equals("Path of Exile 2", StringComparison.OrdinalIgnoreCase)) return true;
+        return title.ToString().Equals("Path of Exile 2", StringComparison.OrdinalIgnoreCase);
+    }
 
-        // Steam uses the same executable name for both games. Query Windows for the foreground
-        // process's executable path with limited rights when its title differs.
+    // Only resolve background windows after an explicit shortcut, outside the keyboard hook.
+    // Prefer the game that opened this overlay. A desktop-launched overlay must have a
+    // single visible, verified PoE2 client. Never guess between two running games.
+    internal static IntPtr FindGameWindow(IntPtr anchor)
+    {
+        static bool Usable(IntPtr window) => IsWindowVisible(window) && !IsIconic(window) &&
+            HasGameExecutable(window, requireGameFolder: !HasGameTitle(window));
+
+        return ResolveGameWindow(anchor, Usable, () =>
+        {
+            var windows = new List<IntPtr>();
+            if (!EnumWindows((window, _) =>
+                {
+                    if (HasGameTitle(window)) windows.Add(window);
+                    return true;
+                }, IntPtr.Zero)) return [];
+            return windows;
+        });
+    }
+
+    internal static IntPtr ResolveGameWindow(IntPtr anchor, Func<IntPtr, bool> usable,
+        Func<IEnumerable<IntPtr>> candidates)
+    {
+        if (anchor != IntPtr.Zero && usable(anchor)) return anchor;
+        var matches = candidates().Where(usable).Take(2).ToArray();
+        return matches.Length == 1 ? matches[0] : IntPtr.Zero;
+    }
+
+    private static bool HasGameExecutable(IntPtr window, bool requireGameFolder)
+    {
+        // Steam uses the same executable name for both games.
         if (GetWindowThreadProcessId(window, out var processId) == 0) return false;
         const uint queryLimitedInformation = 0x1000;
         using var process = OpenProcess(queryLimitedInformation, false, processId);
@@ -132,11 +164,27 @@ internal sealed class ItemAnalysisHotkey(Dispatcher dispatcher,
         if (!QueryFullProcessImageName(process, 0, executable, ref length)) return false;
         var path = executable.ToString();
         return Path.GetFileName(path).StartsWith("PathOfExile", StringComparison.OrdinalIgnoreCase) &&
-               path.Split(Path.DirectorySeparatorChar).Any(part =>
-                   part.Equals("Path of Exile 2", StringComparison.OrdinalIgnoreCase));
+               (!requireGameFolder || path.Split(Path.DirectorySeparatorChar).Any(part =>
+                   part.Equals("Path of Exile 2", StringComparison.OrdinalIgnoreCase)));
     }
 
     public static bool IsForeground(IntPtr window) => GetForegroundWindow() == window;
+
+    internal static async Task<bool> FocusGameAsync(IntPtr overlay, IntPtr game, CancellationToken token)
+    {
+        if (game == IntPtr.Zero || !IsForeground(overlay)) return false;
+        // Activation can complete after SetForegroundWindow returns. Never take focus
+        // back from a different application if the player switches away meanwhile.
+        SetForegroundWindow(game);
+        for (var attempt = 0; attempt < 20; attempt++)
+        {
+            var current = GetForegroundWindow();
+            if (current == game) return true;
+            if (current != IntPtr.Zero && current != overlay) return false;
+            await Task.Delay(20, token);
+        }
+        return IsForeground(game);
+    }
 
     public static async Task<string?> CopyItemTextAsync(IntPtr window, CancellationToken cancellationToken)
     {
@@ -149,7 +197,7 @@ internal sealed class ItemAnalysisHotkey(Dispatcher dispatcher,
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        if (!IsForeground(window)) return null;
+        if (!IsGameWindow(window) || !IsForeground(window)) return null;
         var previousClipboard = GetClipboardSequenceNumber();
         var keys = new[] { KeyInput(Control), KeyInput('C'), KeyInput('C', up: true), KeyInput(Control, up: true) };
         if (SendInput((uint)keys.Length, keys, Marshal.SizeOf<Input>()) != keys.Length) return null;
@@ -233,6 +281,11 @@ internal sealed class ItemAnalysisHotkey(Dispatcher dispatcher,
     [DllImport("user32.dll")] private static extern bool UnhookWindowsHookEx(IntPtr hook);
     [DllImport("user32.dll")] private static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr message, IntPtr data);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr GetModuleHandle(string? moduleName);
+    private delegate bool WindowCallback(IntPtr window, IntPtr data);
+    [DllImport("user32.dll")] private static extern bool EnumWindows(WindowCallback callback, IntPtr data);
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr window);
+    [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]

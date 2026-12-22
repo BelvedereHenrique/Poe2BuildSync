@@ -122,7 +122,25 @@ writeFileSync('Crafting/Mechanics.json', JSON.stringify({Version:'1.0.0.5.3', In
 const lines = values => values.map(v => '  ' + JSON.stringify(v)).join(',\n');
 for (const slot of ['Boots','Body Armour','Helmet','Gloves']) {
     const {bases, affixes} = slot === 'Boots' ? boots : catalog(slot);
+    const runeforged = items.filter(([id, b]) => b.item_class === slot && b.release_state === 'released' &&
+        b.tags.includes('runeforged') && b.name.startsWith('Runeforged ') &&
+        !/Unique|Ascendancy|Demigod/.test(id) && b.tags[0] !== 'str_dex_int_armour');
+    const byId = new Map(affixes.map(a => [a.Id, a]));
+    for (const [id, base] of runeforged) {
+        for (const [modId, mod] of mods) {
+            if (mod.domain !== 'item' || !['prefix', 'suffix'].includes(mod.generation_type)) continue;
+            const matches = (mod.spawn_weights.find(w => base.tags.includes(w.tag))?.weight ?? 0) > 0;
+            if (matches !== (byId.get(modId)?.Tags.includes(base.tags[0]) ?? false))
+                throw Error('Review Runeforged modifier pool: ' + id + ' ' + modId);
+        }
+    }
+    const modData = new Map(mods);
+    const scannedBases = runeforged.map(([id, b]) => {
+        const duplicate = runeforged.filter(([, other]) => other.name === b.name).length > 1;
+        const note = duplicate && b.implicits.length ? b.implicits.map(id => clean(modData.get(id).text)).join(' · ') : undefined;
+        return {Id:id.split('/').pop(), Name:b.name, Drop:b.drop_level, Tags:b.tags, Note:note};
+    });
     const extra = slot === 'Boots' ? '' : ',\n"Mechanics":' + JSON.stringify(mechanics(slot, bases), null, 2);
-    writeFileSync('Crafting/' + slot.replace(' ','') + '.json', '{"Version":"1.0.0.5.3","Bases":[\n' + lines(bases) +
+    writeFileSync('Crafting/' + slot.replace(' ','') + '.json', '{"Version":"1.0.0.5.3","Bases":[\n' + lines([...bases, ...scannedBases]) +
         '\n],"Affixes":[\n' + lines(affixes) + '\n]' + extra + '}\n');
 }

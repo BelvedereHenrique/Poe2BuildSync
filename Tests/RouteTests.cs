@@ -182,7 +182,7 @@ public class RouteTests
     {
         string[] hidden = ["Ancient Leggings", "Featherweight Boots", "Grand Cuisses"];
         Assert.DoesNotContain(_catalog.Bases, b => b.UniqueOnly || hidden.Contains(b.Name));
-        Assert.Equal(87, _catalog.Bases.Length);
+        Assert.Equal(87, _catalog.Bases.Count(b => !b.Runeforged));
         // The 21 bases of the removed Cruel difficulty are not offered. A scanned copy would still resolve.
         Assert.Equal(66, _catalog.Craftable.Length);
         Assert.DoesNotContain(_catalog.Craftable, b => b.Name is "Plated Greaves" or "Sleek Boots");

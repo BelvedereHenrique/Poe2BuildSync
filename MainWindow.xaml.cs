@@ -608,6 +608,14 @@ public partial class MainWindow : Window
     private void Dashboard_Click(object sender, RoutedEventArgs e) =>
         OpenDashboard(new WindowInteropHelper(this).Handle);
 
+    private void MoveFromHeader(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        // Navigation buttons handle their own presses before the event reaches the header.
+        if (e.LeftButton != System.Windows.Input.MouseButtonState.Pressed) return;
+        e.Handled = true;
+        DragMove();
+    }
+
     private void Tool_Click(object sender, RoutedEventArgs e)
     {
         _scan.Cancel();
@@ -651,7 +659,7 @@ public partial class MainWindow : Window
         {
             if (_capturingItem) return;
             _scan.Arm(overlay.Crafting.Session, Environment.TickCount64);
-            overlay.Dismiss();
+            overlay.Dismiss(forScan: true);
             SetStatus("Hover your armour in PoE2 and press Ctrl+Shift+D within 45 seconds. F10 cancels.");
         };
         overlay.DashboardView.ProfileSelected += async id => await SelectProfileAsync(overlay, id);
@@ -746,33 +754,31 @@ public partial class MainWindow : Window
 
     private void RegisterAnalysisHotkey()
     {
-        _analysisHotkey ??= new ItemAnalysisHotkey(Dispatcher, IsAnalysisShortcutTarget, AnalyzeHoveredItem,
-            IsDashboardShortcutTarget, window => OpenFromShortcut(window, false), window => OpenFromShortcut(window, true));
+        _analysisHotkey ??= new ItemAnalysisHotkey(Dispatcher, IsOverlayShortcutTarget, AnalyzeHoveredItem,
+            window => OpenFromShortcut(window, false), window => OpenFromShortcut(window, true));
         var shortcut = ItemAnalysisHotkey.Shortcut;
         var dashboardShortcut = ItemAnalysisHotkey.DashboardShortcut;
         AnalysisShortcutHint.Text = _analysisHotkey.Register()
-            ? $"In PoE2, press {shortcut} over an item, F10 for Crafting or {dashboardShortcut} for gear. Use Windowed or Windowed Fullscreen."
+            ? $"In PoE2, press {shortcut} over an item, F10 to toggle Crafting or {dashboardShortcut} for gear. Use Windowed or Windowed Fullscreen."
             : $"Windows could not start the overlay shortcuts (error {_analysisHotkey.RegistrationError}).";
     }
 
-    private bool IsDashboardShortcutTarget(IntPtr foreground) =>
+    private bool IsOverlayShortcutTarget(IntPtr foreground) =>
         !_exiting && (_analysisOverlay?.OwnsWindow(foreground) == true || ItemAnalysisHotkey.IsGameWindow(foreground));
 
     private void OpenFromShortcut(IntPtr foreground, bool crafting)
     {
         if (_exiting || !ItemAnalysisHotkey.IsForeground(foreground)) return;
         _scan.Cancel();
+        if (crafting && _analysisOverlay is { CraftingOpen: true } visible)
+        {
+            visible.Dismiss();
+            return;
+        }
         var anchor = _analysisOverlay is { } overlay && overlay.OwnsWindow(foreground)
             ? overlay.DashboardAnchor : foreground;
         if (crafting) GetOverlay().PresentCrafting(anchor, ActiveProfile);
         else OpenDashboard(anchor);
-    }
-
-    private bool IsAnalysisShortcutTarget(IntPtr foreground)
-    {
-        if (_exiting) return false;
-        var overlayGameWindow = _analysisOverlay?.GameWindowFor(foreground) ?? IntPtr.Zero;
-        return ItemAnalysisHotkey.IsGameWindow(overlayGameWindow == IntPtr.Zero ? foreground : overlayGameWindow);
     }
 
     private void PresentAnalysisOverlay(IntPtr gameWindow, string title, string? variant, string? message, string status,
@@ -786,30 +792,42 @@ public partial class MainWindow : Window
     {
         if (_exiting || _capturingItem || !ItemAnalysisHotkey.IsForeground(foreground)) return;
         var overlay = _analysisOverlay;
-        var previousGameWindow = overlay?.GameWindowFor(foreground) ?? IntPtr.Zero;
-        var gameWindow = previousGameWindow == IntPtr.Zero ? foreground : previousGameWindow;
+        var fromOverlay = overlay?.OwnsWindow(foreground) == true;
+        var gameWindow = fromOverlay ? overlay!.ResolveGameWindow() : foreground;
         if (!ItemAnalysisHotkey.IsGameWindow(gameWindow))
         {
-            SetStatus("Overlay shortcut received, but the foreground window was not recognized as PoE2.");
+            const string message = "Focus your PoE2 window and press Ctrl+Shift+D again to scan.";
+            if (fromOverlay) overlay!.ShowShortcutWarning(message);
+            SetStatus(message);
             return;
         }
 
         overlay ??= GetOverlay();
         var profileId = _settings.ActiveProfileId;
-        var request = _scan.Take(overlay.Crafting.Session, profileId, Environment.TickCount64);
+        var visible = overlay.IsVisible;
+        var request = _scan.Take(overlay.Crafting.Session, profileId, Environment.TickCount64, overlay.CraftingOpen);
 
         _capturingItem = true;
         try
         {
-            if (previousGameWindow != IntPtr.Zero &&
-                !await overlay.ReturnFocusForRefreshAsync(foreground, gameWindow, _overlayLifetime.Token))
+            if (fromOverlay && !await ItemAnalysisHotkey.FocusGameAsync(foreground, gameWindow, _overlayLifetime.Token))
             {
-                SetStatus("Could not return focus to PoE2 to refresh the overlay.");
+                const string focusWarning = "Windows couldn't focus PoE2. Click the game and press Ctrl+Shift+D again.";
+                if (overlay.IsVisible) overlay.ShowShortcutWarning(focusWarning);
+                SetStatus(focusWarning);
                 return;
             }
 
-            if (_exiting || _analysisOverlay != overlay || !ItemAnalysisHotkey.IsForeground(gameWindow)) return;
-            overlay.Dismiss();
+            if (_exiting || _analysisOverlay != overlay || overlay.IsVisible != visible ||
+                !ItemAnalysisHotkey.IsForeground(gameWindow)) return;
+            if (visible)
+            {
+                overlay.Dismiss();
+                // Give PoE2 a frame to show the hovered tooltip after the overlay moves out of the way.
+                await Task.Delay(60, _overlayLifetime.Token);
+                if (_exiting || _analysisOverlay != overlay || overlay.IsVisible ||
+                    profileId != _settings.ActiveProfileId || !ItemAnalysisHotkey.IsForeground(gameWindow)) return;
+            }
 
             if (request is { } session)
             {
@@ -835,7 +853,7 @@ public partial class MainWindow : Window
 
             var text = await ItemAnalysisHotkey.CopyItemTextAsync(gameWindow, _overlayLifetime.Token);
             var item = text == null ? null : ItemAnalysis.ParseItem(text);
-            if (_exiting || _analysisOverlay != overlay || profileId != _settings.ActiveProfileId ||
+            if (_exiting || _analysisOverlay != overlay || overlay.IsVisible || profileId != _settings.ActiveProfileId ||
                 !ItemAnalysisHotkey.IsForeground(gameWindow)) return;
 
             if (AnalysisVariantBox.SelectedItem is not AnalysisVariant target)

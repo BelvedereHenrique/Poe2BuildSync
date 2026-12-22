@@ -181,6 +181,8 @@ internal sealed partial class RoutePlanner(BootCatalog catalog)
             return Pause("Rules changed. Revalidate this project before continuing.");
         if (project.Details.ReviewRequired is { } warning) return Pause(warning);
         var observed = project.Details.Current?.Item;
+        if (catalog.Bases.Any(b => b.Runeforged && (b.Id == target.BaseId || b.Id == project.Details.Current?.BaseId)))
+            return Pause("Runeforged armour can be inspected. Crafting routes and odds for this base are unverified.");
         var reveals = target.Mods.Where(id=>catalog.Mods.TryGetValue(id,out var a) && a.Special == "Desecration" &&
             observed?.Rows.Any(r=>r.Desecrated && r.Mod == id) != true).ToArray();
         if (reveals.Length > 0 && !project.Details.AllowReveals)

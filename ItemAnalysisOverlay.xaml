@@ -53,18 +53,18 @@
   </Window.Resources>
   <Grid>
   <local:ChamferBorder x:Name="OverlayFrame" Fill="{StaticResource ContentBrush}" Stroke="{StaticResource GoldDimBrush}"
-                       BracketBrush="{StaticResource GoldBrush}" BracketLength="0" Chamfer="0" Padding="18">
+                       BracketBrush="{StaticResource GoldBrush}" BracketLength="0" Chamfer="0" Padding="18,0,18,18">
     <DockPanel>
+      <Border x:Name="TitleBar" DockPanel.Dock="Top" Background="Transparent" Height="28" Cursor="SizeAll"
+              MouseLeftButtonDown="MoveOverlay" MouseRightButtonUp="ResetPosition"
+              ToolTip="Drag to move · Right-click to reset size and position" AutomationProperties.Name="Overlay title bar">
+        <Border Background="{StaticResource GoldDimBrush}" Width="56" Height="4" CornerRadius="2" VerticalAlignment="Center"/>
+      </Border>
+      <TextBlock x:Name="ShortcutWarning" DockPanel.Dock="Top" Visibility="Collapsed" TextWrapping="Wrap" Margin="0,0,0,8"
+                 Foreground="{StaticResource PendingBrush}" AutomationProperties.LiveSetting="Polite"/>
       <StackPanel DockPanel.Dock="Right" VerticalAlignment="Top" Margin="12,0,0,0">
         <Button Content="×" Click="Close_Click" ToolTip="Close overlay (Space)"
                 AutomationProperties.Name="Close overlay" Margin="0,0,0,8"/>
-        <Border Background="{StaticResource InputBrush}" BorderBrush="{StaticResource GoldDimBrush}" BorderThickness="1"
-                CornerRadius="4" Margin="0,0,0,8" Padding="4,5" Cursor="SizeAll"
-                MouseLeftButtonDown="MoveOverlay" MouseRightButtonUp="ResetPosition"
-                ToolTip="Drag to move · Drag corners to resize · Right-click to reset size and position" AutomationProperties.Name="Move overlay">
-          <TextBlock Text="&#xE7C2;" FontFamily="{StaticResource IconFont}" FontSize="18" HorizontalAlignment="Center"
-                     Foreground="{StaticResource GoldBrush}"/>
-        </Border>
         <Button Content="⌂" Click="Home_Click" ToolTip="Home · Gear dashboard (F11)"
                 AutomationProperties.Name="Home" Margin="0,0,0,8"/>
         <Button Content="⚒" Click="Crafting_Click" ToolTip="Crafting (F10)"
@@ -85,7 +85,7 @@
         <RowDefinition Height="Auto"/>
       </Grid.RowDefinitions>
 
-      <DockPanel Margin="0,0,0,12">
+      <DockPanel Margin="0,0,0,12" Background="Transparent" MouseLeftButtonDown="MoveOverlay" MouseRightButtonUp="ResetPosition">
         <StackPanel>
           <TextBlock x:Name="ItemText" FontFamily="{StaticResource SerifFont}" TextWrapping="Wrap" FontSize="24" Foreground="{StaticResource GoldBrush}"/>
           <TextBlock x:Name="VariantText" Foreground="{StaticResource MutedBrush}"

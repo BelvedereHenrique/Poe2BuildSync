@@ -14,9 +14,10 @@ public partial class CraftingView : System.Windows.Controls.UserControl
     private BootCatalog _boots = new();
     private BootCatalog CatalogFor(ArmourSlot slot) => slot == ArmourSlot.Boots ? _boots :
         slot == _catalog.Slot ? _catalog : new(slot: slot);
-    private void BindBases()
+    private void BindBases(string? selectedId = null)
     {
-        BasePicker.ItemsSource = _catalog.Craftable.Prepend(new BootBase("", $"Any standard {_catalog.Slot.Name()}", 0, []))
+        var bases = _catalog.Bases.Where(b => b.Id == selectedId || (!b.Legacy && !b.Runeforged));
+        BasePicker.ItemsSource = bases.Prepend(new BootBase("", $"Any standard {_catalog.Slot.Name()}", 0, []))
             .Select(b => new { b.Id, Label = b.Id.Length == 0 ? b.Name : b.Label }).ToArray();
     }
     private readonly ProjectStore _store;
@@ -37,8 +38,10 @@ public partial class CraftingView : System.Windows.Controls.UserControl
         Priority.SelectedIndex = 0;
         Filter.ItemsSource = new[] { "All sources", "Prefixes", "Suffixes", "Special sources" };
         Filter.SelectedIndex = 0;
-        SlotPicker.ItemsSource = Enum.GetValues<ArmourSlot>().Select(slot => new { Slot = slot, Label = slot.Name() }).ToArray();
-        SlotPicker.SelectedIndex = 0;
+        SlotPicker.ItemsSource = Enum.GetValues<ArmourSlot>().Select(slot => new
+        {
+            Slot = slot, Label = slot.Name(), Icon = FindResource($"{slot}Icon")
+        }).ToArray();
         BindBases();
         BasePicker.SelectedValuePath = "Id";
         Level.ItemsSource = Enumerable.Range(1, 100).Select(n => n.ToString()).Prepend("Any item level").ToArray();
@@ -105,14 +108,13 @@ public partial class CraftingView : System.Windows.Controls.UserControl
             _marketNote = null;
             _prepared = null;
             _catalog = catalog;
-            BindBases();
         }
-        SlotPicker.SelectedValue = _catalog.Slot;
         _project = project;
         RuleLabel(project);
         Projects.Visibility = project == null ? Visibility.Collapsed : Visibility.Visible;
         Projects.SelectedItem = project;
         var target = project?.Target ?? Blank;
+        BindBases(target.BaseId);
         BasePicker.SelectedValue = target.BaseId ?? "";
         Level.SelectedIndex = target.Level is < 1 or > 100 ? -1 : target.Level ?? 0;
         Rename.IsEnabled = DeleteProject.IsEnabled = project != null;

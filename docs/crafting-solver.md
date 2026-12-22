@@ -37,7 +37,7 @@ The Routes page shows the verdict, the suggested next action and a safety note o
 
 ## Armour model
 
-Boots, body armour, helmets and gloves share the same crafting engine. Each project stores its slot. Projects saved before this field existed default to boots. Each slot has a separate RePoE catalog, trade category and weight cache. Tiers are ranked within the slot and modifier family. The six single and dual defence families are supported. Three-attribute, ascendancy, Runemastered and unique-only bases are excluded. Legacy Cruel bases are accepted only for existing items.
+Boots, body armour, helmets and gloves share the same crafting engine. Each project stores its slot. Projects saved before this field existed default to boots. Each slot has a separate RePoE catalog, trade category and weight cache. Tiers are ranked within the slot and modifier family. The six single and dual defence families are supported. Three-attribute, ascendancy, Runemastered and unique-only bases are excluded. Legacy Cruel bases are accepted only for existing items. Runeforged armour from the six supported defence families can be scanned and saved with its own base identity. Guided routes and forecasts for these variants remain unverified.
 
 The planner and odds model both use the selected catalog's methods. All four slots include ordinary orbs, compatible omens and reviewed magic-to-rare essence grants. For example, [Essence of the Body](https://poe2db.tw/us/Essence_of_the_Body) and [Greater Essence of the Body](https://poe2db.tw/us/Greater_Essence_of_the_Body) grant different life tiers on helmets and body armour than on gloves and boots. Body armour excludes the Mind and Opulence upgrades.
 

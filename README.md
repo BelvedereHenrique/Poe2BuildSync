@@ -26,7 +26,9 @@ The comparison prefers the equipment shown in the selected Mobalytics variant. I
 
 ## Plan an armour craft
 
-Press **F10** to open Crafting. Choose **Body Armour**, **Helmet**, **Gloves** or **Boots** beside **Plan from scratch**. You can also scan an item with **Ctrl+Shift+D** after choosing **Scan my armour**, paste English item text, or import equipment from a synced build. Scans and imports detect the slot automatically.
+Press **F10** to open or close Crafting. Under **Plan from scratch**, select **Boots**, **Body Armour**, **Helmet** or **Gloves** to start a plan immediately.
+
+With Crafting open, hover over armour in PoE2 and press **Ctrl+Shift+D** to review it. To move the overlay out of the way first, click **Scan my armour** and use the shortcut within 45 seconds. You can also paste English item text or import equipment from a synced build. Scans and imports detect the slot automatically.
 
 Choose exact affix tiers, mark rolls to keep and compare routes. After each action, scan again and confirm spending. Use **Rules** to review coverage for that slot. Odds use community estimates. Check the game version and the proposed action before spending currency.
 
@@ -37,6 +39,8 @@ Enable **Desecration with Abyss bones** for Well of Souls routes. Keep **Include
 See [crafting coverage](docs/crafting-solver.md#armour-model) for supported methods and exclusions.
 
 ## Gear dashboard
+
+Drag the top bar to move the overlay, drag any corner to resize it, or right-click the top bar to restore the default size and position. Gear, Crafting and item analysis remember their positions separately.
 
 Press **F11** while PoE2 or the overlay has focus to open the gear dashboard. You can also select **Home** on the right of the item overlay or **Analyze → Open gear dashboard** in the desktop app. Use the back arrow to return to the item comparison, **Settings** to open the desktop settings, or **Space** to close the overlay.
 

@@ -39,6 +39,17 @@ public class InspectionTests
     private readonly BootCatalog _catalog = new();
 
     [Fact]
+    public void VisibleWorkbenchScansDirectlyWithoutLeavingARequestForTheNextItem()
+    {
+        var gate = new ScanGate();
+        var session = new ScanSession(Guid.NewGuid(), Guid.NewGuid(), 7);
+        Assert.Equal(session,gate.Take(session,session.Profile,10,craftingOpen:true));
+        Assert.Null(gate.Take(session,session.Profile,11));
+        Assert.Null(gate.Take(session,Guid.NewGuid(),12,craftingOpen:true));
+        Assert.Equal(session,gate.Take(session,session.Profile,50000,craftingOpen:true));
+    }
+
+    [Fact]
     public void ScanGateIsSingleUseAndRejectsLateOrMisdirectedRequests()
     {
         var gate = new ScanGate();

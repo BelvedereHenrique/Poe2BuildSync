@@ -55,7 +55,7 @@ public partial class CraftingView
     {
         Search.Clear();
         Filter.SelectedIndex = 0;
-        if (SlotPicker.SelectedValue is not ArmourSlot slot) return;
+        if (sender is not Button { Tag: ArmourSlot slot }) return;
         var target = new Target(CatalogFor(slot).Version, null, null, [], slot);
         if (Save(NewCraft($"{slot.Name()} {DateTime.Now:yyyy-MM-dd HH-mm-ss}", target)))
             Workbench_Click(sender,e);

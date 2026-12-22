@@ -171,7 +171,7 @@ public class RuleTests
     public void EveryBaseAndTierHasAnEligibilityBoundaryAndEveryMaterialIsAccountedFor()
     {
         var mods = catalog.Mods.Values.Where(a=>a.Natural).ToArray();
-        Assert.Equal(87,catalog.Bases.Length);
+        Assert.Equal(87,catalog.Bases.Count(b => !b.Runeforged));
         Assert.Equal(250,mods.Length);
         foreach (var b in catalog.Bases)
         foreach (var a in mods)

@@ -237,6 +237,8 @@ public partial class CraftingView
         ReviewHint.Text = _importing
             ? "Choose exact tiers or explicitly exclude a line. Legacy rows lack source information. Resync for source labels."
             : "Confirm each uncertain line or keep it unknown. Only identified affixes can be locked. Previous spend is unknown.";
+        if (basis.Runeforged)
+            ReviewHint.Text += "\nRuneforged base · Inspection available. Crafting routes and odds are unverified.";
         if (!_importing && SeparateProject.IsChecked != true && _project?.Details.Current is { } previous)
         {
             var item = _inspection!;

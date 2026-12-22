@@ -4,12 +4,17 @@ namespace Poe2BuildSync.Crafting;
 
 internal sealed record BootBase(string Id, string Name, int Drop, string[] Tags)
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? Note { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool Runeforged => Tags.Contains("runeforged");
     // Three-attribute bases and ascendancy items are outside the six validated defence pools.
     public bool UniqueOnly => Id.Contains("Unique", StringComparison.Ordinal) || Tags is ["str_dex_int_armour", ..];
     // Bases from the removed Cruel difficulty. On 22 December 2026 the trade site listed none of the 20 distinct
     // names in the league, and none of the one checked in Standard. A scanned copy is still accepted.
-    public bool Legacy => Id.EndsWith("Cruel", StringComparison.Ordinal);
-    public string Label => $"{Name} · drop {Drop}";
+    public bool Legacy => Id.EndsWith("Cruel", StringComparison.Ordinal) ||
+        Runeforged && Id.EndsWith("CruelVerisium", StringComparison.Ordinal);
+    public string Label => Note == null ? $"{Name} · drop {Drop}" : $"{Name} · {Note} · drop {Drop}";
 }
 
 internal sealed record Affix(string Id, string Family, string[] Groups, string Side, int Level,
@@ -65,7 +70,7 @@ internal sealed partial class BootCatalog
     public string Version { get; }
     public BootBase[] Bases { get; }
     // Bases a new craft can start from. Bases holds everything a scanned item can be.
-    internal BootBase[] Craftable => Bases.Where(b => !b.Legacy).ToArray();
+    internal BootBase[] Craftable => Bases.Where(b => !b.Legacy && !b.Runeforged).ToArray();
     public IReadOnlyDictionary<string, Affix> Mods { get; }
 
     public RuleDelta? Changes { get; }

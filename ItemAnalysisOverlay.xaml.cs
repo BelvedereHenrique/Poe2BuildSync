@@ -24,6 +24,13 @@ public partial class ItemAnalysisOverlay : Window
     internal IntPtr DashboardAnchor { get; private set; }
 
     internal GearDashboardView DashboardView => Dashboard;
+    internal bool CraftingOpen => IsVisible && Crafting.Visibility == Visibility.Visible;
+
+    internal void ShowShortcutWarning(string message)
+    {
+        ShortcutWarning.Text = message;
+        ShortcutWarning.Visibility = Visibility.Visible;
+    }
 
     internal void UpdateDashboard(IEnumerable<Models.BuildRegistration> builds, Models.AppSettings settings,
         EquippedGear equipment) => Dashboard.Update(builds, settings, equipment);
@@ -249,6 +256,7 @@ public partial class ItemAnalysisOverlay : Window
 
     private bool Place(IntPtr anchor, bool expanded)
     {
+        ShortcutWarning.Visibility = Visibility.Collapsed;
         var handle = new WindowInteropHelper(this).EnsureHandle();
         var screen = Forms.Screen.FromHandle(anchor);
         var screenArea = screen.WorkingArea;
@@ -321,15 +329,19 @@ public partial class ItemAnalysisOverlay : Window
         var expanded = PageBody.MinHeight > 0;
         PageScroll.HorizontalScrollBarVisibility = width / _scale < PageBody.MinWidth + 125
             ? System.Windows.Controls.ScrollBarVisibility.Auto : System.Windows.Controls.ScrollBarVisibility.Disabled;
-        PageScroll.VerticalScrollBarVisibility = height / _scale < (expanded ? 625 : 370)
+        PageScroll.VerticalScrollBarVisibility = height / _scale < (expanded ? 640 : 380)
             ? System.Windows.Controls.ScrollBarVisibility.Auto : System.Windows.Controls.ScrollBarVisibility.Disabled;
     }
 
-    internal void Dismiss()
+    internal void Dismiss(bool forScan = false)
     {
         if (!IsVisible) return;
         CancelArtwork();
-        if (IsActive && _gameWindow != IntPtr.Zero) SetForegroundWindow(_gameWindow);
+        if (IsActive)
+        {
+            var game = forScan ? ResolveGameWindow() : _gameWindow;
+            if (game != IntPtr.Zero && ItemAnalysisHotkey.IsGameWindow(game)) SetForegroundWindow(game);
+        }
         Hide();
         _hasItemView = false;
         _gameWindow = IntPtr.Zero;
@@ -338,19 +350,7 @@ public partial class ItemAnalysisOverlay : Window
     internal bool OwnsWindow(IntPtr foreground) =>
         IsVisible && new WindowInteropHelper(this).Handle == foreground;
 
-    internal IntPtr GameWindowFor(IntPtr foreground) => OwnsWindow(foreground) ? _gameWindow : IntPtr.Zero;
-
-    internal async Task<bool> ReturnFocusForRefreshAsync(IntPtr overlayWindow, IntPtr gameWindow,
-        CancellationToken cancellationToken)
-    {
-        if (!ItemAnalysisHotkey.IsForeground(overlayWindow) || !SetForegroundWindow(gameWindow)) return false;
-
-        // Windows can complete cross-process activation asynchronously. Stop if focus goes elsewhere.
-        for (var attempt = 0; attempt < 12 && ItemAnalysisHotkey.IsForeground(overlayWindow); attempt++)
-            await Task.Delay(20, cancellationToken);
-
-        return ItemAnalysisHotkey.IsForeground(gameWindow);
-    }
+    internal IntPtr ResolveGameWindow() => ItemAnalysisHotkey.FindGameWindow(_gameWindow);
 
     private void Close_Click(object sender, RoutedEventArgs e) => Dismiss();
 

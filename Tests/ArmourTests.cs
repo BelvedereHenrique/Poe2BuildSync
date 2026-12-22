@@ -50,6 +50,30 @@ public class ArmourTests
             Assert.Equal(outcomes,second.Next[action]);
     }
 
+    [Theory]
+    [InlineData("BodyArmour", "Scoundrel Jacket", "FourBodyDexInt7Verisium")]
+    [InlineData("Helmet", "Rusted Greathelm", "FourHelmetStr1Verisium")]
+    [InlineData("Gloves", "Stocky Mitts", "FourGlovesStr1Verisium")]
+    [InlineData("Boots", "Rough Greaves", "FourBootsStr1Verisium")]
+    public void RuneforgedScansKeepTheirOwnBase(string slotName, string name, string expected)
+    {
+        var slot = Enum.Parse<ArmourSlot>(slotName);
+        var catalog = new BootCatalog(slot: slot);
+        var item = InspectionReader.Parse($"Item Class: {slot.ItemClass()}\nRarity: Magic\nRuneforged {name} of the Inuit\n--------\nRunic Ward: 85\n--------\nItem Level: 47\n--------\n{{ Suffix Modifier }}\n+23(21-25)% to Cold Resistance",slot);
+        var basis = Assert.Single(InspectionReader.Bases(catalog,item.Base,magic:true));
+        Assert.Equal(expected,basis.Id);
+        Assert.True(basis.Runeforged);
+        Assert.DoesNotContain(basis,catalog.Craftable);
+        Assert.Single(InspectionReader.Bases(catalog,$"Runeforged {name}"));
+        Assert.Empty(InspectionReader.Bases(catalog,$"Runemastered {name} of the Inuit",magic:true));
+        var affix = Assert.Single(InspectionReader.Candidates(catalog,Assert.Single(item.Rows),basis,item.Level));
+        Assert.Equal("ColdResist4",affix.Id);
+        var target = new Target(catalog.Version,basis.Id,item.Level,[affix.Id],slot);
+        var plan = new RoutePlanner(catalog).Plan(new(Guid.NewGuid(),Guid.Empty,name,target));
+        Assert.Empty(plan.Routes);
+        Assert.Contains("Runeforged",plan.Status);
+    }
+
     // Optional integration check against a local, unbundled Craft of Exile snapshot.
     [Fact]
     public void CheckCompleteWeightSnapshotWhenProvided()
