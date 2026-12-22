@@ -55,11 +55,17 @@
       <Grid x:Name="Root">
         <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="4"/>
         <Border x:Name="Overlay" Background="White" Opacity="0" CornerRadius="4"/>
-        <TextBlock Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"
+        <ContentPresenter x:Name="RichContent" HorizontalAlignment="Center" VerticalAlignment="Center"
+                          Margin="{TemplateBinding Padding}" Visibility="Collapsed"/>
+        <TextBlock x:Name="ButtonLabel" Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"
                    FontFamily="{TemplateBinding FontFamily}" HorizontalAlignment="Center" VerticalAlignment="Center"
                    Margin="{TemplateBinding Padding}" TextWrapping="Wrap"/>
       </Grid>
       <ControlTemplate.Triggers>
+        <Trigger Property="local:ButtonPresentation.RichContent" Value="True">
+          <Setter TargetName="RichContent" Property="Visibility" Value="Visible"/>
+          <Setter TargetName="ButtonLabel" Property="Visibility" Value="Collapsed"/>
+        </Trigger>
         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Overlay" Property="Opacity" Value="0.1"/></Trigger>
         <Trigger Property="IsPressed" Value="True"><Setter TargetName="Overlay" Property="Opacity" Value="0.2"/></Trigger>
         <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Root" Property="Opacity" Value="0.45"/></Trigger>
@@ -78,6 +84,9 @@
       <Setter Property="Margin" Value="3"/>
       <Setter Property="Cursor" Value="Hand"/>
 
+    </Style>
+    <Style x:Key="RichContentButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="local:ButtonPresentation.RichContent" Value="True"/>
     </Style>
     <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
       <Setter Property="Background" Value="{StaticResource AccentBrush}"/>

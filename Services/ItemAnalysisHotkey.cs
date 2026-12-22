@@ -7,27 +7,22 @@ using Microsoft.Win32.SafeHandles;
 namespace Poe2BuildSync.Services;
 
 internal sealed class ItemAnalysisHotkey(Dispatcher dispatcher,
-    Func<IntPtr, bool> acceptsShortcut, Action<IntPtr> analyze,
-    Action<IntPtr> openDashboard, Action<IntPtr> openCrafting) : IDisposable
+    Func<IntPtr, bool> acceptsShortcut, Action<OverlayAction, IntPtr> invoke) : IDisposable
 {
-    public const string Shortcut = "Ctrl+Shift+D";
-    public const string DashboardShortcut = "F11";
-    private const ushort ShortcutKey = 'D';
-    private const ushort DashboardKey = 0x7A; // VK_F11
-    private const ushort CraftingKey = 0x79; // VK_F10
     private const int LowLevelKeyboardHook = 13;
     private const ushort Control = 0x11;
     private const ushort Shift = 0x10;
+    private const ushort Alt = 0x12;
     private KeyboardHook? _hookCallback;
     private IntPtr _hook;
-    private ShortcutState _keys = new();
+    private readonly ShortcutState _keys = new();
+    internal void UpdateBindings(Dictionary<OverlayShortcut, OverlayAction> bindings) => _keys.Bindings = bindings;
     public int RegistrationError { get; private set; }
 
     public bool Register()
     {
         if (_hook != IntPtr.Zero) return true;
-        _keys = new ShortcutState();
-        foreach (var key in ShortcutState.RelevantKeys)
+        foreach (var key in _keys.RelevantKeys)
             if (IsDown(key)) _keys.Handle(key, released: false, _ => false);
 
         _hookCallback = HandleKeyboard;
@@ -63,14 +58,13 @@ internal sealed class ItemAnalysisHotkey(Dispatcher dispatcher,
         return CallNextHookEx(IntPtr.Zero, code, message, data);
     }
 
-    private bool QueueShortcut(int key)
+    private bool QueueShortcut(OverlayAction action)
     {
         var foreground = GetForegroundWindow();
         if (!acceptsShortcut(foreground)) return false;
 
         // Keep clipboard work and UI updates out of the system hook.
-        var action = key switch { CraftingKey => openCrafting, DashboardKey => openDashboard, _ => analyze };
-        dispatcher.BeginInvoke(() => action(foreground));
+        dispatcher.BeginInvoke(() => invoke(action, foreground));
         return true;
     }
 
@@ -78,18 +72,25 @@ internal sealed class ItemAnalysisHotkey(Dispatcher dispatcher,
     {
         private const int LeftShift = 0xA0, RightShift = 0xA1, LeftControl = 0xA2, RightControl = 0xA3;
         private const int LeftAlt = 0xA4, RightAlt = 0xA5, LeftWin = 0x5B, RightWin = 0x5C;
-        internal static readonly int[] RelevantKeys =
-            [LeftShift, RightShift, LeftControl, RightControl, LeftAlt, RightAlt, LeftWin, RightWin, ShortcutKey, DashboardKey, CraftingKey];
+        private static readonly int[] ModifierKeys =
+            [LeftShift, RightShift, LeftControl, RightControl, LeftAlt, RightAlt, LeftWin, RightWin];
+        internal Dictionary<OverlayShortcut, OverlayAction> Bindings { get; set; } = DefaultBindings();
+        internal IEnumerable<int> RelevantKeys => ModifierKeys.Concat(Bindings.Keys.Select(k => k.Key)).Distinct();
+
+        private static Dictionary<OverlayShortcut, OverlayAction> DefaultBindings()
+        {
+            OverlayShortcut.TryBuild(OverlayShortcut.Defaults, out var bindings, out _);
+            return bindings;
+        }
 
         private readonly HashSet<int> _heldModifiers = [];
         private readonly HashSet<int> _heldShortcuts = [];
         private readonly HashSet<int> _consumedShortcuts = [];
 
-        internal bool Handle(int key, bool released, Func<int, bool> trigger)
+        internal bool Handle(int key, bool released, Func<OverlayAction, bool> trigger)
         {
-            if (key is not (ShortcutKey or DashboardKey or CraftingKey))
+            if (Array.IndexOf(ModifierKeys, key) >= 0)
             {
-                if (Array.IndexOf(RelevantKeys, key) < 0) return false;
                 if (released) _heldModifiers.Remove(key);
                 else _heldModifiers.Add(key);
                 return false;
@@ -103,14 +104,14 @@ internal sealed class ItemAnalysisHotkey(Dispatcher dispatcher,
 
             // Repeat events and the release follow the decision made for the initial press,
             // even if the shortcut brings the overlay into focus or Ctrl is released first.
+            if (!_consumedShortcuts.Contains(key) && !Bindings.Keys.Any(binding => binding.Key == key)) return false;
             if (!_heldShortcuts.Add(key)) return _consumedShortcuts.Contains(key);
-            if (key is DashboardKey or CraftingKey)
-                return _heldModifiers.Count == 0 && trigger(key) && _consumedShortcuts.Add(key);
-            var ctrl = _heldModifiers.Contains(LeftControl) || _heldModifiers.Contains(RightControl);
-            var shift = _heldModifiers.Contains(LeftShift) || _heldModifiers.Contains(RightShift);
-            var otherModifier = _heldModifiers.Contains(LeftAlt) || _heldModifiers.Contains(RightAlt) ||
-                                _heldModifiers.Contains(LeftWin) || _heldModifiers.Contains(RightWin);
-            return ctrl && shift && !otherModifier && trigger(key) && _consumedShortcuts.Add(key);
+            var modifiers = ShortcutModifiers.None;
+            if (_heldModifiers.Contains(LeftControl) || _heldModifiers.Contains(RightControl)) modifiers |= ShortcutModifiers.Ctrl;
+            if (_heldModifiers.Contains(LeftShift) || _heldModifiers.Contains(RightShift)) modifiers |= ShortcutModifiers.Shift;
+            if (_heldModifiers.Contains(LeftAlt) || _heldModifiers.Contains(RightAlt)) modifiers |= ShortcutModifiers.Alt;
+            if (_heldModifiers.Contains(LeftWin) || _heldModifiers.Contains(RightWin)) modifiers |= ShortcutModifiers.Win;
+            return Bindings.TryGetValue(new(key, modifiers), out var action) && trigger(action) && _consumedShortcuts.Add(key);
         }
     }
 
@@ -186,11 +187,11 @@ internal sealed class ItemAnalysisHotkey(Dispatcher dispatcher,
         return IsForeground(game);
     }
 
-    public static async Task<string?> CopyItemTextAsync(IntPtr window, CancellationToken cancellationToken)
+    public static async Task<string?> CopyItemTextAsync(IntPtr window, CancellationToken cancellationToken, bool advanced = false)
     {
         // Release the shortcut modifiers before sending the in-game copy command.
         var timer = Stopwatch.StartNew();
-        while (IsDown(Control) || IsDown(Shift))
+        while (IsDown(Control) || IsDown(Shift) || IsDown(Alt) || IsDown(0x5B) || IsDown(0x5C))
         {
             if (timer.ElapsedMilliseconds >= 1500 || !IsForeground(window)) return null;
             await Task.Delay(20, cancellationToken);
@@ -199,7 +200,9 @@ internal sealed class ItemAnalysisHotkey(Dispatcher dispatcher,
         cancellationToken.ThrowIfCancellationRequested();
         if (!IsGameWindow(window) || !IsForeground(window)) return null;
         var previousClipboard = GetClipboardSequenceNumber();
-        var keys = new[] { KeyInput(Control), KeyInput('C'), KeyInput('C', up: true), KeyInput(Control, up: true) };
+        Input[] keys = advanced
+            ? [KeyInput(Control), KeyInput(Alt), KeyInput('C'), KeyInput('C', up: true), KeyInput(Alt, up: true), KeyInput(Control, up: true)]
+            : [KeyInput(Control), KeyInput('C'), KeyInput('C', up: true), KeyInput(Control, up: true)];
         if (SendInput((uint)keys.Length, keys, Marshal.SizeOf<Input>()) != keys.Length) return null;
 
         timer.Restart();

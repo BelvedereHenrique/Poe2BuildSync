@@ -22,6 +22,14 @@ You can resync individual guides or all guides at once. The app can check for gu
 
 For manual analysis, copy the item with **Ctrl+C** in PoE2, paste it into **Analyze**, and choose **Analyze active variant** or **Analyze all variants**. The parser supports English item descriptions.
 
+## Check prices and open Craft of Exile
+
+Hover over an item and press **Ctrl+D**. Choose the item details to match, then select **Search listings** to see asking prices on official PoE2 trade. **Open on official trade** opens the same search. Price checks follow the current trade league by default. Change the league under **Settings → Price check**.
+
+Select equipment properties, requirements, item states, individual modifiers or pseudo stats such as total life. Enter minimum and maximum values beside a numeric filter. Affixes that reach every variable maximum shown in the copied tier range are highlighted and selected automatically. **Trade filters** controls seller status and price currency.
+
+Press **Ctrl+Shift+E** over an item to send its copied text to Craft of Exile 2 in your browser. You can change both shortcuts, item analysis, Crafting and Gear under **Settings → Shortcuts**.
+
 The comparison prefers the equipment shown in the selected Mobalytics variant. It lists the example item's published properties, implicit and explicit modifiers, and requirements, including rows with no equivalent on your item. Numeric differences are shown where the values can be compared directly. Slots without an example item use the exported Build Planner notes. Resync an older registration to load the full Mobalytics item data.
 
 ## Plan an armour craft

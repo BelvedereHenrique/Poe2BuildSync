@@ -10,6 +10,8 @@ public sealed class AppSettings
         set => _interfaceSize = InterfaceSizes.Contains(value) ? value : 130;
     }
     public bool WelcomeDismissed { get; set; }
+    public Dictionary<string, string> OverlayShortcuts { get; set; } = new();
+    public string PriceCheckLeagueOverride { get; set; } = "";
     public Dictionary<string, OverlayPosition> OverlayPositions { get; set; } = new();
 
     public string BuildPlannerDirectory { get; set; } = "";

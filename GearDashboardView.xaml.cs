@@ -232,7 +232,7 @@ public partial class GearDashboardView : UserControl
                 }
                 content.Children.Add(label);
                 var button = new Button { Content = content, IsEnabled = card is not null, ToolTip = card?.Guide,
-                    Margin = new Thickness(2), Padding = new Thickness(2) };
+                    Margin = new Thickness(2), Padding = new Thickness(2), Style = (Style)FindResource("RichContentButton") };
                 System.Windows.Automation.AutomationProperties.SetName(button, label.Text);
                 Grid.SetColumn(button, column);
                 Grid.SetRow(button, row);

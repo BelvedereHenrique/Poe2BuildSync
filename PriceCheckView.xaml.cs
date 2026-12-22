@@ -1,0 +1,367 @@
+using System.Net.Http;
+using System.Globalization;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using Poe2BuildSync.Crafting;
+using Poe2BuildSync.Services;
+using CheckBox = System.Windows.Controls.CheckBox;
+using ComboBox = System.Windows.Controls.ComboBox;
+using TextBox = System.Windows.Controls.TextBox;
+
+namespace Poe2BuildSync;
+
+public partial class PriceCheckView : System.Windows.Controls.UserControl
+{
+    private CancellationTokenSource? _request;
+    private CancellationTokenSource? _itemArtwork;
+    private CancellationTokenSource? _listingArtwork;
+    private static readonly ItemIconService Icons = new();
+    private PriceItem? _item;
+    private MarketCheck? _result;
+    private string? _league;
+    private readonly List<(PriceFilter Filter, CheckBox Selection, TextBox? Min, TextBox? Max, ComboBox? Option)> _filterInputs = [];
+    private sealed record TradeOption(string Id, string Label);
+    private readonly ComboBox _seller = new();
+    private readonly ComboBox _currency = new();
+
+    public PriceCheckView()
+    {
+        InitializeComponent();
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible) return;
+            _request?.Cancel();
+            CancelArtwork(ref _itemArtwork);
+            CancelArtwork(ref _listingArtwork);
+        };
+    }
+
+    internal async void ShowItem(string? raw, string leagueOverride)
+    {
+        if (!BindItem(raw, leagueOverride)) return;
+        var artwork = ShowItemArtworkAsync(_item!);
+        if (_league == null) await LoadLeaguesAsync();
+        await artwork;
+    }
+
+    internal bool BindItem(string? raw, string leagueOverride)
+    {
+        _request?.Cancel();
+        CancelArtwork(ref _itemArtwork);
+        CancelArtwork(ref _listingArtwork);
+        ScannedIcon.Source = null;
+        ScannedIcon.Visibility = Visibility.Collapsed;
+        _result = null;
+        Results.ItemsSource = null;
+        OpenTrade.Visibility = Visibility.Collapsed;
+        Filters.Children.Clear();
+        _filterInputs.Clear();
+        var item = _item = raw == null ? null : PriceItem.Parse(raw);
+        ItemName.Text = item?.Name ?? "Hover over an item and try again";
+        ItemBase.Text = item?.BaseType == item?.Name ? "" : item?.BaseType ?? "";
+        ItemStates.Text = string.Join("  ·  ",item?.States ?? []);
+        Status.Text = item == null ? "No English item text was copied." : "Choose the details that matter, then search. Prices are asking prices from online sellers.";
+        _league = item != null && !string.IsNullOrWhiteSpace(leagueOverride) ? leagueOverride : null;
+        SearchButton.IsEnabled = _league != null;
+        LeagueName.Text = item == null ? "" : _league == null ? "Finding the current league…" : $"League · {_league}";
+        if (item == null) return false;
+        FillFilters(item);
+        return true;
+    }
+
+    private async Task ShowItemArtworkAsync(PriceItem item)
+    {
+        var request = _itemArtwork = new CancellationTokenSource();
+        try
+        {
+            var image = await Icons.GetAsync(item.BaseType,item.UniqueName,request.Token,item.Magic);
+            if (_itemArtwork != request || request.IsCancellationRequested || image == null) return;
+            ScannedIcon.Source = image;
+            ScannedIcon.Visibility = Visibility.Visible;
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        finally { if (_itemArtwork == request) _itemArtwork = null; request.Dispose(); }
+    }
+
+    private async Task ShowListingArtworkAsync(PriceListingCard[] cards)
+    {
+        var request = _listingArtwork = new CancellationTokenSource();
+        try { await Task.WhenAll(cards.Select(card => card.LoadAsync(request.Token))); }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        finally { if (_listingArtwork == request) _listingArtwork = null; request.Dispose(); }
+    }
+
+    private static void CancelArtwork(ref CancellationTokenSource? request)
+    {
+        var active = request;
+        request = null;
+        active?.Cancel();
+    }
+
+    private void FillFilters(PriceItem item)
+    {
+        static string Group(PriceFilter filter) => filter.Group == "stat:rune" ? "Socket effects" :
+            filter.Group.StartsWith("stat:") ? "Modifiers" : filter.Group switch
+        {
+            "req_filters" => "Requirements", "misc_filters" => "Miscellaneous", "pseudo" => "Pseudo filters",
+            "map_filters" => "Endgame filters", _ => ""
+        };
+        var groups = item.Filters.ToLookup(Group);
+        var header = groups[""].Where(filter=>!filter.Numeric);
+        foreach (var filter in header.OrderBy(filter => filter.Field switch
+        {
+            "category" => 0, "type" => 1, "name" => 2, "rarity" => 3, "quality" => 4, "ilvl" => 6, _ => 5
+        })) AddFilter(Filters, filter);
+        var properties = groups[""].Where(filter=>filter.Numeric).ToArray();
+        if (properties.Length > 0)
+        {
+            Filters.Children.Add(new TextBlock
+            {
+                Text = "Item properties", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0,12,0,4)
+            });
+            foreach (var filter in properties.OrderBy(filter=>filter.Field=="quality" ? 0 : filter.Field=="ilvl" ? 2 : 1))
+                AddFilter(Filters,filter);
+        }
+        foreach (var name in new[] { "Requirements", "Miscellaneous", "Endgame filters", "Socket effects", "Modifiers", "Pseudo filters" })
+        {
+            if (!groups.Contains(name) && (name != "Modifiers" || item.Unsearchable.Length == 0)) continue;
+            var panel = AddSection(name, name is "Socket effects" or "Modifiers" or "Pseudo filters");
+            foreach (var filter in groups[name]) AddFilter(panel, filter);
+            if (name == "Modifiers")
+                foreach (var modifier in item.Unsearchable)
+                    panel.Children.Add(new TextBlock
+                    {
+                        Text = $"{modifier.Source} · {modifier.Text}", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4,4,0,3),
+                        Foreground = (System.Windows.Media.Brush)FindResource("PendingBrush"),
+                        ToolTip = "Visible on the item. No verified trade filter."
+                    });
+        }
+        var trade = AddSection("Trade filters", false);
+        AddPicker(trade, "Seller status", _seller,
+        [
+            new("available","Available"), new("securable","Instant buyout"), new("onlineleague","Online in this league"),
+            new("online","Online"), new("any","Any")
+        ]);
+        AddPicker(trade, "Price currency", _currency,
+            new[] { new TradeOption("", "Any currency"), new("exalted_divine", "Exalted or Divine") }
+            .Concat(new[] { "exalted", "divine", "chaos", "aug", "transmute", "regal", "vaal", "alch", "annul", "mirror" }
+                .Select(id => new TradeOption(id, TradeMarket.CurrencyName(id)))).ToArray());
+    }
+
+    private StackPanel AddSection(string title, bool open)
+    {
+        var panel = new StackPanel { Margin = new Thickness(8,4,0,4) };
+        Filters.Children.Add(new Expander
+        {
+            Header = title, Content = panel, IsExpanded = open, Margin = new Thickness(0,8,0,0),
+            Style = (Style)FindResource("PriceSection")
+        });
+        return panel;
+    }
+
+    private void AddPicker(StackPanel parent, string label, ComboBox input, TradeOption[] options)
+    {
+        var previous = input.SelectedValue as string;
+        if (input.Parent is System.Windows.Controls.Panel oldParent) oldParent.Children.Remove(input);
+        input.Style = (Style)FindResource("VariantPicker");
+        input.DisplayMemberPath = nameof(TradeOption.Label);
+        input.SelectedValuePath = nameof(TradeOption.Id);
+        input.ItemsSource = options;
+        input.SelectedValue = options.Any(option => option.Id == previous) ? previous : options[0].Id;
+        System.Windows.Automation.AutomationProperties.SetName(input,label);
+        parent.Children.Add(new TextBlock { Text = label, Margin = new Thickness(0,5,0,3) });
+        parent.Children.Add(input);
+    }
+
+    private void AddFilter(StackPanel panel, PriceFilter filter)
+    {
+        var caption = filter.Source == "Rune" && filter.Label.EndsWith(" (rune)",StringComparison.OrdinalIgnoreCase)
+            ? filter.Label[..^" (rune)".Length] : filter.Label;
+        var label = new TextBlock { Text = caption, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        if (filter.Source is { } source && source is not ("Explicit" or "Rune"))
+            label.Inlines.InsertBefore(label.Inlines.FirstInline,new System.Windows.Documents.Run($"{source} · ")
+            {
+                Foreground = (System.Windows.Media.Brush)FindResource("PendingBrush"), FontSize = 12
+            });
+        if (filter.Source == "Rune") label.Foreground = (System.Windows.Media.Brush)FindResource("SocketText");
+        if (filter.Perfect)
+        {
+            label.Foreground = (System.Windows.Media.Brush)FindResource("GoldBrush");
+            label.FontWeight = FontWeights.SemiBold;
+            label.Inlines.Add(new System.Windows.Documents.Run("  Perfect roll")
+            {
+                FontSize = 11, Foreground = (System.Windows.Media.Brush)FindResource("SuccessBrush")
+            });
+        }
+        var selection = new CheckBox
+        {
+            Tag = filter, IsChecked = filter.Default, Margin = new Thickness(0,3,0,3),
+            Content = label, VerticalAlignment = VerticalAlignment.Center, Style = (Style)FindResource("PriceFilterCheck")
+        };
+        if (filter.Value is PriceOption current)
+        {
+            panel.Children.Add(selection);
+            var input = new ComboBox
+            {
+                Style = (Style)FindResource("VariantPicker"), DisplayMemberPath = nameof(TradeOption.Label),
+                SelectedValuePath = nameof(TradeOption.Id), ItemsSource = new TradeOption[] { new("true","Yes"), new("false","No") },
+                SelectedValue = current.Option, Visibility = Visibility.Collapsed, Margin = new Thickness(24,0,4,4)
+            };
+            System.Windows.Automation.AutomationProperties.SetName(input,filter.Label);
+            panel.Children.Add(input);
+            selection.Checked += (_, _) => input.Visibility = Visibility.Visible;
+            selection.Unchecked += (_, _) => input.Visibility = Visibility.Collapsed;
+            _filterInputs.Add((filter, selection, null, null, input));
+            return;
+        }
+        if (!filter.Numeric)
+        {
+            panel.Children.Add(selection);
+            _filterInputs.Add((filter, selection, null, null, null));
+            return;
+        }
+
+        var original = filter.Value as PriceRange;
+        var min = Bound("Minimum", original?.Min);
+        var max = Bound("Maximum", original?.Max);
+        var bounds = new System.Windows.Controls.Primitives.UniformGrid
+        {
+            Rows = 1, Columns = 2, Width = 92, Margin = new Thickness(7,0,0,0),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        bounds.Children.Add(min);
+        bounds.Children.Add(max);
+        var row = new DockPanel { MinHeight = 32, Margin = new Thickness(0,2,0,2) };
+        DockPanel.SetDock(bounds,Dock.Right);
+        row.Children.Add(bounds);
+        row.Children.Add(selection);
+        panel.Children.Add(row);
+        _filterInputs.Add((filter, selection, min, max, null));
+
+        TextBox Bound(string label, decimal? value)
+        {
+            var box = new TextBox
+            {
+                Tag = label.StartsWith("Min") ? "Min" : "Max",
+                Text = value?.ToString(CultureInfo.InvariantCulture) ?? "",
+                FontSize = 12, Padding = new Thickness(3,3,3,3),
+                Margin = new Thickness(0,0,4,0), ToolTip = label
+            };
+            System.Windows.Automation.AutomationProperties.SetName(box, $"{label} · {filter.Label}");
+            box.TextChanged += (_, _) => selection.IsChecked = true;
+            return box;
+        }
+    }
+
+    private async Task LoadLeaguesAsync()
+    {
+        using var request = new CancellationTokenSource();
+        _request = request;
+        try
+        {
+            var leagues = await TradeMarket.Leagues(request.Token);
+            if (request.IsCancellationRequested || _request != request) return;
+            _league = TradeMarket.DefaultLeague(leagues);
+            SearchButton.IsEnabled = _league != null;
+            LeagueName.Text = _league == null ? "Current league unavailable" : $"League · {_league}";
+            if (_league == null) Status.Text += " Choose a specific league in Settings.";
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        catch (Exception ex) when (TradeFailure(ex))
+        {
+            if (_request == request)
+            {
+                LeagueName.Text = "Current league unavailable";
+                Status.Text = "Could not load the trade leagues. Scan again or choose a specific league in Settings.";
+            }
+        }
+        finally { if (_request == request) _request = null; }
+    }
+
+    private async void Search_Click(object sender, RoutedEventArgs e)
+    {
+        var selected = new List<PriceFilter>();
+        foreach (var input in _filterInputs.Where(input => input.Selection.IsChecked == true))
+        {
+            if (input.Option?.SelectedValue is string option)
+            {
+                selected.Add(input.Filter with { Value = new PriceOption(option) });
+                continue;
+            }
+            if (input.Min == null || input.Max == null) { selected.Add(input.Filter); continue; }
+            if (!TryBound(input.Min.Text, out var min) || !TryBound(input.Max.Text, out var max) || min > max)
+            {
+                Status.Text = $"Enter a valid minimum and maximum for {input.Filter.Label}.";
+                return;
+            }
+            selected.Add(input.Filter with { Value = min == null && max == null && input.Filter.Group.StartsWith("stat:")
+                ? null : new PriceRange(min, max) });
+        }
+        var league = _league;
+        if (selected.Count == 0 || league == null)
+        {
+            Status.Text = "Choose a league and select at least one filter.";
+            return;
+        }
+        _request?.Cancel();
+        CancelArtwork(ref _listingArtwork);
+        using var request = new CancellationTokenSource();
+        _request = request;
+        SearchButton.IsEnabled = false;
+        _result = null;
+        Results.ItemsSource = null;
+        OpenTrade.Visibility = Visibility.Collapsed;
+        Status.Text = "Searching official PoE2 trade…";
+        try
+        {
+            var result = await TradeMarket.CheckItem(league, selected.ToArray(),
+                _seller.SelectedValue as string ?? "available", _currency.SelectedValue as string, request.Token);
+            if (request.IsCancellationRequested || _request != request) return;
+            _result = result;
+            Status.Text = result.Total == 0 ? "No matching listings. Try fewer filters." :
+                $"{result.Total:N0} matches · Showing {result.Listings.Length} priced listings in trade order.";
+            var cards = result.Listings.Select(listing => new PriceListingCard(listing)).ToArray();
+            Results.ItemsSource = cards;
+            OpenTrade.Visibility = Visibility.Visible;
+            _ = ShowListingArtworkAsync(cards);
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        catch (Exception ex) when (TradeFailure(ex))
+        {
+            if (_request == request) Status.Text = ex is HttpRequestException
+                ? "Official trade could not complete the search. Check the league or try again later."
+                : ex.Message;
+        }
+        finally
+        {
+            if (_request == request)
+            {
+                _request = null;
+                SearchButton.IsEnabled = _league != null;
+            }
+        }
+    }
+
+    private static bool TryBound(string text, out decimal? bound)
+    {
+        bound = null;
+        if (string.IsNullOrWhiteSpace(text)) return true;
+        if (!decimal.TryParse(text, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingWhite |
+            NumberStyles.AllowTrailingWhite, CultureInfo.InvariantCulture, out var parsed)) return false;
+        bound = parsed;
+        return true;
+    }
+
+    private static bool TradeFailure(Exception ex) =>
+        ex is HttpRequestException or IOException or JsonException or KeyNotFoundException or
+            NotSupportedException or InvalidOperationException or OperationCanceledException;
+
+    private void OpenTrade_Click(object sender, RoutedEventArgs e)
+    {
+        if (_result == null) return;
+        try { TradeMarket.Open(_result.Link); }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        { Status.Text = "Windows couldn't open the trade search in your browser."; }
+    }
+}

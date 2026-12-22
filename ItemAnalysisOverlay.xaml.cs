@@ -24,6 +24,16 @@ public partial class ItemAnalysisOverlay : Window
     internal IntPtr DashboardAnchor { get; private set; }
 
     internal GearDashboardView DashboardView => Dashboard;
+    internal void SetShortcuts(string scan, string crafting, string gear)
+    {
+        HomeButton.ToolTip = $"Home · Gear dashboard ({gear})";
+        CraftingButton.ToolTip = $"Crafting ({crafting})";
+        Crafting.ScanKey.Text = scan;
+        var hint = $"Hover over armour in PoE2 and press {scan} within 45 seconds. {crafting} cancels.";
+        Crafting.StartScan.ToolTip = Crafting.ScanExisting.ToolTip = hint;
+        System.Windows.Automation.AutomationProperties.SetAcceleratorKey(Crafting.StartScan, scan);
+    }
+
     internal bool CraftingOpen => IsVisible && Crafting.Visibility == Visibility.Visible;
 
     internal void ShowShortcutWarning(string message)
@@ -55,6 +65,16 @@ public partial class ItemAnalysisOverlay : Window
 
     internal void PresentScanResult(IntPtr anchor) => PresentExpanded(anchor, true);
 
+    internal void PresentPriceCheck(IntPtr gameWindow, string? raw, string league)
+    {
+        _gameWindow = DashboardAnchor = gameWindow;
+        _hasItemView = false;
+        BackToItem.Visibility = ItemPanel.Visibility = Dashboard.Visibility = Crafting.Visibility = Visibility.Collapsed;
+        PriceCheck.Visibility = Visibility.Visible;
+        Place(gameWindow, expanded: true);
+        PriceCheck.ShowItem(raw, league);
+    }
+
     private void PresentExpanded(IntPtr anchor, bool crafting)
     {
         if (anchor != DashboardAnchor)
@@ -63,6 +83,7 @@ public partial class ItemAnalysisOverlay : Window
         }
         _gameWindow = ItemAnalysisHotkey.IsGameWindow(anchor) ? anchor : IntPtr.Zero;
         DashboardAnchor = anchor;
+        PriceCheck.Visibility = Visibility.Collapsed;
         ItemPanel.Visibility = Visibility.Collapsed;
         Dashboard.Visibility = crafting ? Visibility.Collapsed : Visibility.Visible;
         Crafting.Visibility = crafting ? Visibility.Visible : Visibility.Collapsed;
@@ -133,6 +154,7 @@ public partial class ItemAnalysisOverlay : Window
         _gameWindow = gameWindow;
         DashboardAnchor = gameWindow;
         _hasItemView = true;
+        PriceCheck.Visibility = Visibility.Collapsed;
         Crafting.Visibility = Visibility.Collapsed;
         Dashboard.Visibility = Visibility.Collapsed;
         ItemPanel.Visibility = Visibility.Visible;
@@ -262,7 +284,8 @@ public partial class ItemAnalysisOverlay : Window
         var screenArea = screen.WorkingArea;
         _workArea = screenArea;
         var crafting = Crafting.Visibility == Visibility.Visible;
-        _positionKey = screen.DeviceName + (crafting ? "/crafting" : expanded ? "/gear" : "/analysis");
+        _positionKey = screen.DeviceName + (crafting ? "/crafting" : PriceCheck.Visibility == Visibility.Visible
+            ? "/price" : expanded ? "/gear" : "/analysis");
         var area = screenArea;
         const uint noSizeOrActivation = 0x0001 | 0x0004 | 0x0010;
         const uint placeTopmost = 0x0001 | 0x0010 | 0x0040; // NoSize, NoActivate, ShowWindow

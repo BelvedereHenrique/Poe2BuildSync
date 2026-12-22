@@ -284,7 +284,7 @@
                   Data="M1,11 V2 H10 M30,2 H39 V11 M39,29 V38 H30 M10,38 H1 V29 M20,7 L31,11 V19 Q31,27 20,33 Q9,27 9,19 V11 Z M4,19 H36"/>
             <Border DockPanel.Dock="Right" Background="{StaticResource InputBrush}" VerticalAlignment="Center"
                     Padding="12,6" BorderBrush="{StaticResource GoldDimBrush}" BorderThickness="1" CornerRadius="4">
-              <TextBlock Text="Ctrl + Shift + D" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource GoldBrush}"/>
+              <TextBlock x:Name="ScanKey" Text="Ctrl+Shift+D" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource GoldBrush}"/>
             </Border>
             <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
               <TextBlock Text="Scan my armour" FontSize="20" FontWeight="SemiBold"/>

@@ -26,7 +26,7 @@ internal sealed class ItemIconService
         public Dictionary<string, Uri> Bases { get; } = new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, List<UniqueIcon>> Uniques { get; } = new(StringComparer.OrdinalIgnoreCase);
 
-        public Uri? Find(string? baseType, string? uniqueName)
+        public Uri? Find(string? baseType, string? uniqueName, bool magicName)
         {
             if (uniqueName is not null && Uniques.TryGetValue(uniqueName, out var variants))
             {
@@ -35,14 +35,41 @@ internal sealed class ItemIconService
                     .Select(variant => variant.Url).Distinct().Take(2).ToArray();
                 if (matching.Length == 1) return matching[0];
             }
-            return baseType is not null ? Bases.GetValueOrDefault(baseType) : null;
+            if (baseType is null) return null;
+            if (Bases.TryGetValue(baseType, out var exact)) return exact;
+            if (baseType.StartsWith("Runeforged ", StringComparison.OrdinalIgnoreCase))
+            {
+                var ordinary = Bases.GetValueOrDefault(baseType["Runeforged ".Length..]);
+                if (ordinary != null) return ordinary;
+            }
+            if (magicName)
+            {
+                var padded = $" {baseType} ";
+                var matches = Bases.Keys.Where(name => padded.Contains($" {name} ", StringComparison.OrdinalIgnoreCase))
+                    .OrderByDescending(name => name.Length).Take(2).ToArray();
+                if (matches.Length > 0 && (matches.Length == 1 || matches[0].Length != matches[1].Length))
+                    return Bases[matches[0]];
+            }
+            return null;
         }
     }
 
-    public async Task<ImageSource?> GetAsync(string? baseType, string? uniqueName, CancellationToken cancellationToken)
+    public async Task<ImageSource?> GetAsync(string? baseType, string? uniqueName, CancellationToken cancellationToken, bool magicName = false)
     {
-        var url = await GetUrlAsync(baseType, uniqueName, cancellationToken);
-        if (url is null) return null;
+        var url = await GetUrlAsync(baseType, uniqueName, cancellationToken, magicName);
+        return url is null ? null : await GetImageAsync(url, cancellationToken);
+    }
+
+    internal Task<ImageSource?> GetListingImageAsync(string? icon, CancellationToken token)
+    {
+        if (icon?.StartsWith("/gen/image/",StringComparison.Ordinal) == true ||
+            icon?.StartsWith("/image/Art/",StringComparison.Ordinal) == true) icon = "https://web.poecdn.com" + icon;
+        return Uri.TryCreate(icon, UriKind.Absolute, out var url) && IsGameIcon(url)
+            ? GetImageAsync(url, token) : Task.FromResult<ImageSource?>(null);
+    }
+
+    private async Task<ImageSource?> GetImageAsync(Uri url, CancellationToken cancellationToken)
+    {
         if (!_images.TryGetValue(url, out var image))
         {
             if (_images.Count >= 128) _images.Clear();
@@ -52,7 +79,7 @@ internal sealed class ItemIconService
         return await image.WaitAsync(cancellationToken);
     }
 
-    internal async Task<Uri?> GetUrlAsync(string? baseType, string? uniqueName, CancellationToken cancellationToken)
+    internal async Task<Uri?> GetUrlAsync(string? baseType, string? uniqueName, CancellationToken cancellationToken, bool magicName = false)
     {
         if (baseType is null && uniqueName is null) return null;
         if (_catalog is null || (_catalog.IsCompletedSuccessfully && _catalog.Result is null &&
@@ -63,7 +90,7 @@ internal sealed class ItemIconService
         }
 
         var catalog = await _catalog.WaitAsync(cancellationToken);
-        return catalog?.Find(baseType, uniqueName);
+        return catalog?.Find(baseType, uniqueName, magicName);
     }
 
     private static async Task<Catalog?> LoadCatalogAsync()
@@ -147,9 +174,10 @@ internal sealed class ItemIconService
         value.ValueKind == JsonValueKind.Object && value.TryGetProperty(key, out var field) &&
         field.ValueKind == JsonValueKind.String ? field.GetString() : null;
 
-    private static bool IsGameIcon(Uri url) =>
+    internal static bool IsGameIcon(Uri url) =>
         url.Scheme == Uri.UriSchemeHttps && url.Host == "web.poecdn.com" && url.IsDefaultPort &&
-        url.UserInfo.Length == 0 && url.AbsolutePath.StartsWith("/gen/image/", StringComparison.Ordinal) &&
+        url.UserInfo.Length == 0 && (url.AbsolutePath.StartsWith("/gen/image/", StringComparison.Ordinal) ||
+            url.AbsolutePath.StartsWith("/image/Art/", StringComparison.Ordinal)) &&
         url.AbsolutePath.EndsWith(".png", StringComparison.OrdinalIgnoreCase);
 
     private static async Task<ImageSource?> LoadImageAsync(Uri url)

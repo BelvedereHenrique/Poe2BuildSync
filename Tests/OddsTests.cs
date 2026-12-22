@@ -254,12 +254,15 @@ public class OddsTests
         });
         var p = With(Project("Rare", ["ColdResist8", "MovementVelocity4"], "ColdResist8", "IncreasedLife9"), d => d with
             { AllowRemoval = true, Lab = new("League", null, "Exalted Orb", "Exalted Orb") });
-        var open = planner.Odds(p, Weights(), prices, null)!;
+        // Each forecast can take long enough to cross the real exchange hour boundary.
+        // This fixture represents fresh prices for every call.
+        OddsReport Report(decimal? budget) => planner.Odds(p, Weights(), prices with { Hour = ExchangeHour.LastHour }, budget)!;
+        var open = Report(null);
         Assert.Null(open.Budget);
         Assert.Contains(open.Strategies, s => s.Name.Contains("Fastest"));
         Assert.True(open.Even > 0 && open.Likely >= open.Even);
 
-        var report = planner.Odds(p, Weights(), prices, 40)!;
+        var report = Report(40);
         Assert.Equal(40, report.Budget);
         Assert.DoesNotContain(report.Strategies, s => s.Name.Contains("Fastest"));
         Assert.All(report.Strategies, s => Assert.InRange(s.WithinBudget!.Value, 0, 1));
@@ -267,10 +270,10 @@ public class OddsTests
         Assert.True(lead.WithinBudget > 0);
         Assert.All(report.Strategies, s => Assert.True(lead.WithinBudget >= s.WithinBudget || lead.Budgeted));
         // A richer budget can only help.
-        var rich = planner.Odds(p, Weights(), prices, 400)!;
+        var rich = Report(400);
         Assert.True(rich.Strategies[0].WithinBudget >= lead.WithinBudget - .02);
 
-        var broke = planner.Odds(p, Weights(), prices, 0.5m)!;
+        var broke = Report(0.5m);
         Assert.Empty(broke.Strategies);
         Assert.Contains(broke.Notes, n => n.StartsWith("Nothing affordable"));
     }

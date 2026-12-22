@@ -125,11 +125,12 @@ public partial class MainWindow : Window
         catch (Exception ex) { SetStatus($"Could not save preferences: {ex.Message}"); }
     }
 
-    private void Nav_Checked(object sender, RoutedEventArgs e)
+    private async void Nav_Checked(object sender, RoutedEventArgs e)
     {
         if (BuildsPage is null || SettingsPage is null || AnalysisPage is null) return;
         BuildsPage.Visibility = ReferenceEquals(sender, NavBuilds) ? Visibility.Visible : Visibility.Collapsed;
         SettingsPage.Visibility = ReferenceEquals(sender, NavSettings) ? Visibility.Visible : Visibility.Collapsed;
+        if (SettingsPage.Visibility == Visibility.Visible && !_loadingSettings) await LoadPriceLeaguesAsync();
         AnalysisPage.Visibility = ReferenceEquals(sender, NavAnalysis) ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -174,6 +175,7 @@ public partial class MainWindow : Window
         AutoResyncCheck.IsChecked = _settings.AutoResync;
         _loadingSettings = false;
         RegisterAnalysisHotkey();
+        BindShortcutEditors();
 
         VersionTextBlock.Text = $"PoE2 Build Sync {AppUpdater.CurrentVersion}";
         _appUpdateTimer.Start();
@@ -645,6 +647,7 @@ public partial class MainWindow : Window
         var overlay = new ItemAnalysisOverlay();
         overlay.Positions = _settings.OverlayPositions;
         overlay.PositionEdited += async () => await SaveAppearanceAsync();
+        overlay.SetShortcuts(Shortcut(OverlayAction.Analyze), Shortcut(OverlayAction.Crafting), Shortcut(OverlayAction.Gear));
         overlay.SetInterfaceSize(_settings.InterfaceSize);
         overlay.SetSaveProfile(ActiveProfile.Name);
         overlay.Crafting.Guides = () => _builds.SelectMany(build => build.Variants.SelectMany(variant =>
@@ -660,7 +663,7 @@ public partial class MainWindow : Window
             if (_capturingItem) return;
             _scan.Arm(overlay.Crafting.Session, Environment.TickCount64);
             overlay.Dismiss(forScan: true);
-            SetStatus("Hover your armour in PoE2 and press Ctrl+Shift+D within 45 seconds. F10 cancels.");
+            SetStatus($"Hover your armour in PoE2 and press {Shortcut(OverlayAction.Analyze)} within 45 seconds. {Shortcut(OverlayAction.Crafting)} cancels.");
         };
         overlay.DashboardView.ProfileSelected += async id => await SelectProfileAsync(overlay, id);
         overlay.DashboardView.ProfileSaved += async (name, rename) => await SaveProfileAsync(overlay, name, rename);
@@ -754,12 +757,20 @@ public partial class MainWindow : Window
 
     private void RegisterAnalysisHotkey()
     {
-        _analysisHotkey ??= new ItemAnalysisHotkey(Dispatcher, IsOverlayShortcutTarget, AnalyzeHoveredItem,
-            window => OpenFromShortcut(window, false), window => OpenFromShortcut(window, true));
-        var shortcut = ItemAnalysisHotkey.Shortcut;
-        var dashboardShortcut = ItemAnalysisHotkey.DashboardShortcut;
+        _analysisHotkey ??= new ItemAnalysisHotkey(Dispatcher, IsOverlayShortcutTarget, HandleOverlayShortcut);
+        var entries = OverlayShortcut.Defaults.Keys.ToDictionary(action => action, Shortcut);
+        if (!OverlayShortcut.TryBuild(entries, out var bindings, out _))
+        {
+            _settings.OverlayShortcuts = new();
+            OverlayShortcut.TryBuild(OverlayShortcut.Defaults, out bindings, out _);
+        }
+        _analysisHotkey.UpdateBindings(bindings);
+        var shortcut = Shortcut(OverlayAction.Analyze);
+        var crafting = Shortcut(OverlayAction.Crafting);
+        var dashboardShortcut = Shortcut(OverlayAction.Gear);
+        _analysisOverlay?.SetShortcuts(shortcut, crafting, dashboardShortcut);
         AnalysisShortcutHint.Text = _analysisHotkey.Register()
-            ? $"In PoE2, press {shortcut} over an item, F10 to toggle Crafting or {dashboardShortcut} for gear. Use Windowed or Windowed Fullscreen."
+            ? $"In PoE2, use {shortcut} to analyze, {Shortcut(OverlayAction.PriceCheck)} to check prices, {crafting} for Crafting or {dashboardShortcut} for gear. Use Windowed or Windowed Fullscreen."
             : $"Windows could not start the overlay shortcuts (error {_analysisHotkey.RegistrationError}).";
     }
 
@@ -788,7 +799,7 @@ public partial class MainWindow : Window
         SetStatus(positioned ? status : "Windows could not place the item analysis overlay above the game.");
     }
 
-    private async void AnalyzeHoveredItem(IntPtr foreground)
+    private async void AnalyzeHoveredItem(IntPtr foreground, OverlayAction action)
     {
         if (_exiting || _capturingItem || !ItemAnalysisHotkey.IsForeground(foreground)) return;
         var overlay = _analysisOverlay;
@@ -796,7 +807,7 @@ public partial class MainWindow : Window
         var gameWindow = fromOverlay ? overlay!.ResolveGameWindow() : foreground;
         if (!ItemAnalysisHotkey.IsGameWindow(gameWindow))
         {
-            const string message = "Focus your PoE2 window and press Ctrl+Shift+D again to scan.";
+            var message = $"Focus your PoE2 window and press {Shortcut(action)} again.";
             if (fromOverlay) overlay!.ShowShortcutWarning(message);
             SetStatus(message);
             return;
@@ -805,14 +816,15 @@ public partial class MainWindow : Window
         overlay ??= GetOverlay();
         var profileId = _settings.ActiveProfileId;
         var visible = overlay.IsVisible;
-        var request = _scan.Take(overlay.Crafting.Session, profileId, Environment.TickCount64, overlay.CraftingOpen);
+        var request = action == OverlayAction.Analyze
+            ? _scan.Take(overlay.Crafting.Session, profileId, Environment.TickCount64, overlay.CraftingOpen) : null;
 
         _capturingItem = true;
         try
         {
             if (fromOverlay && !await ItemAnalysisHotkey.FocusGameAsync(foreground, gameWindow, _overlayLifetime.Token))
             {
-                const string focusWarning = "Windows couldn't focus PoE2. Click the game and press Ctrl+Shift+D again.";
+                var focusWarning = $"Windows couldn't focus PoE2. Click the game and press {Shortcut(action)} again.";
                 if (overlay.IsVisible) overlay.ShowShortcutWarning(focusWarning);
                 SetStatus(focusWarning);
                 return;
@@ -829,6 +841,30 @@ public partial class MainWindow : Window
                     profileId != _settings.ActiveProfileId || !ItemAnalysisHotkey.IsForeground(gameWindow)) return;
             }
 
+            if (action is OverlayAction.PriceCheck or OverlayAction.CraftOfExile)
+            {
+                var raw = await ItemAnalysisHotkey.CopyItemTextAsync(gameWindow, _overlayLifetime.Token,
+                    advanced: action == OverlayAction.PriceCheck);
+                if (_exiting || _analysisOverlay != overlay || overlay.IsVisible || !ItemAnalysisHotkey.IsForeground(gameWindow)) return;
+                if (action == OverlayAction.PriceCheck)
+                    overlay.PresentPriceCheck(gameWindow, raw, _settings.PriceCheckLeagueOverride);
+                else if (raw != null && raw.Length <= 32768 && ItemAnalysis.ParseItem(raw) != null)
+                {
+                    try
+                    {
+                        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Crafting.PriceItem.CraftOfExileUrl(raw))
+                            { UseShellExecute = true });
+                    }
+                    catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+                    {
+                        PresentAnalysisOverlay(gameWindow, "Craft of Exile 2", null, "Windows couldn't open your browser.", ex.Message);
+                    }
+                }
+                else PresentAnalysisOverlay(gameWindow, "Craft of Exile 2", null,
+                    "No English item text was copied. Hover over the item and try again.", "No item imported.");
+                return;
+            }
+
             if (request is { } session)
             {
                 var raw = await ItemAnalysisHotkey.CopyItemTextAsync(gameWindow, _overlayLifetime.Token);
@@ -836,7 +872,7 @@ public partial class MainWindow : Window
                     session != overlay.Crafting.Session || overlay.IsVisible) return;
                 if (!ItemAnalysisHotkey.IsForeground(gameWindow))
                 {
-                    SetStatus("Craft scan cancelled after focus changed. F10 reopens the project.");
+                    SetStatus($"Craft scan cancelled after focus changed. {Shortcut(OverlayAction.Crafting)} reopens the project.");
                     return;
                 }
                 overlay.PresentScanResult(gameWindow);

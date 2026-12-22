@@ -11,6 +11,12 @@ namespace Poe2BuildSync.Crafting;
 internal sealed record MarketListing(decimal Amount, string Currency, DateTimeOffset Indexed, string Name, string Base, int Level)
 {
     internal string CurrencyName => TradeMarket.CurrencyName(Currency);
+    internal string? Icon { get; init; }
+    internal int FrameType { get; init; }
+    internal string? Rarity { get; init; }
+    internal string? BaseType { get; init; }
+    internal string? Seller { get; init; }
+    internal TradeItemDetails Details { get; init; } = TradeItemDetails.Empty;
 }
 
 // One search of the official trade site for items carrying every target at its tier or better.
@@ -41,6 +47,9 @@ internal static class TradeMarket
     private static readonly HttpClient Client = new(new HttpClientHandler { AutomaticDecompression = DecompressionMethods.All })
         { Timeout = TimeSpan.FromSeconds(30), MaxResponseContentBufferSize = 16 * 1024 * 1024 };
     private static Dictionary<string, string>? _stats;
+    private static Dictionary<string, string>? _priceStats;
+    private static (string[] Names, DateTimeOffset Fetched) _leagues;
+    private static readonly SemaphoreSlim SearchGate = new(1);
     private static DateTimeOffset _next;
 
     internal static string CurrencyName(string id) => id switch
@@ -98,13 +107,13 @@ internal static class TradeMarket
         });
     }
 
-    internal static (string Id, int Total, string[] Hashes) ParseSearch(string json)
+    internal static (string Id, int Total, string[] Hashes) ParseSearch(string json, int maximum = 3)
     {
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
         return (root.GetProperty("id").GetString() ?? throw new InvalidDataException("Search returned no identifier."),
             root.GetProperty("total").GetInt32(),
-            root.GetProperty("result").EnumerateArray().Select(h => h.GetString()!).Take(3).ToArray());
+            root.GetProperty("result").EnumerateArray().Select(h => h.GetString()!).Take(maximum).ToArray());
     }
 
     internal static MarketListing[] ParseListings(string json)
@@ -117,11 +126,20 @@ internal static class TradeMarket
                 !listing.TryGetProperty("price", out var price) || price.ValueKind != JsonValueKind.Object ||
                 !price.TryGetProperty("amount", out var amount) || !amount.TryGetDecimal(out var value) || value <= 0 ||
                 price.GetProperty("currency").GetString() is not { } currency) continue;
-            var item = row.GetProperty("item");
-            string Text(string name) => item.TryGetProperty(name, out var v) ? v.GetString() ?? "" : "";
+            if (!row.TryGetProperty("item", out var item) || item.ValueKind != JsonValueKind.Object) continue;
+            string? Text(string name) => item.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
             result.Add(new(value, currency,
                 listing.TryGetProperty("indexed", out var indexed) && indexed.TryGetDateTimeOffset(out var when) ? when : default,
-                Text("name"), Text("typeLine"), item.TryGetProperty("ilvl", out var level) && level.TryGetInt32(out var l) ? l : 0));
+                Text("name") ?? "", Text("typeLine") ?? Text("type") ?? Text("baseType") ?? "",
+                item.TryGetProperty("ilvl", out var level) && level.TryGetInt32(out var l) ? l : 0)
+            {
+                Icon = Text("icon"), Rarity = Text("rarity"), BaseType = Text("baseType"),
+                Details = TradeItemDetails.Parse(item),
+                FrameType = item.TryGetProperty("frameType", out var frame) && frame.TryGetInt32(out var type) ? type : 0,
+                Seller = listing.TryGetProperty("account", out var account) && account.ValueKind == JsonValueKind.Object &&
+                    account.TryGetProperty("name", out var seller) && seller.ValueKind == JsonValueKind.String
+                    ? seller.GetString() : null
+            });
         }
         return result.ToArray();
     }
@@ -158,10 +176,15 @@ internal static class TradeMarket
         using var response = await Client.SendAsync(request, token);
         var now = DateTimeOffset.UtcNow;
         string? Header(string name) => response.Headers.TryGetValues(name, out var values) ? string.Join(",", values) : null;
-        if (path.Contains("/search/") || path.Contains("/fetch/")) _next = Pause(Header, now);
+        if (path.Contains("/search/") || path.Contains("/fetch/"))
+        {
+            var until = Pause(Header, now);
+            if (until > _next) _next = until;
+        }
         if (response.StatusCode == HttpStatusCode.TooManyRequests)
         {
-            _next = response.Headers.RetryAfter?.Date ?? now.Add(response.Headers.RetryAfter?.Delta ?? TimeSpan.FromMinutes(1));
+            var until = response.Headers.RetryAfter?.Date ?? now.Add(response.Headers.RetryAfter?.Delta ?? TimeSpan.FromMinutes(1));
+            if (until > _next) _next = until;
             throw new MarketDelay(_next);
         }
         response.EnsureSuccessStatusCode();
@@ -170,17 +193,73 @@ internal static class TradeMarket
 
     // One search and one fetch per call. Never called in the background.
     internal static async Task<MarketCheck> Check(string league, Affix[] targets, CancellationToken token, ArmourSlot slot = ArmourSlot.Boots)
+        => await Search(league, string.Join("|", targets.Select(t => t.Id)), 3, async () =>
+        {
+            _stats ??= ParseStats(await Send(HttpMethod.Get, "/api/trade2/data/stats", null, token));
+            return Query(targets, _stats, slot);
+        }, token);
+
+    internal static async Task<string[]> Leagues(CancellationToken token)
+    {
+        if (_leagues.Names is { } cached && DateTimeOffset.UtcNow - _leagues.Fetched < TimeSpan.FromMinutes(5))
+            return cached;
+        using var doc = JsonDocument.Parse(await Send(HttpMethod.Get, "/api/trade2/data/leagues", null, token));
+        var names = doc.RootElement.GetProperty("result").EnumerateArray()
+            .Select(entry => entry.GetProperty("id").GetString()).OfType<string>()
+            .Where(name => !string.IsNullOrWhiteSpace(name)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        _leagues = (names, DateTimeOffset.UtcNow);
+        return names;
+    }
+
+    internal static string? DefaultLeague(IReadOnlyCollection<string> leagues)
+    {
+        var seasonal = leagues.Where(name => !name.Equals("Standard", StringComparison.OrdinalIgnoreCase) &&
+            !name.StartsWith("Hardcore", StringComparison.OrdinalIgnoreCase) &&
+            !name.StartsWith("SSF", StringComparison.OrdinalIgnoreCase) &&
+            !name.StartsWith("Solo Self-Found", StringComparison.OrdinalIgnoreCase) &&
+            !name.StartsWith("Ruthless", StringComparison.OrdinalIgnoreCase)).ToArray();
+        return seasonal.FirstOrDefault(name => leagues.Contains($"Hardcore {name}", StringComparer.OrdinalIgnoreCase))
+            ?? seasonal.FirstOrDefault()
+            ?? leagues.FirstOrDefault(name => name.Equals("Standard", StringComparison.OrdinalIgnoreCase));
+    }
+
+    internal static Dictionary<string,string> ParsePriceStats(string text)
+    {
+        using var doc = JsonDocument.Parse(text);
+        return doc.RootElement.GetProperty("result").EnumerateArray().SelectMany(group =>
+            group.GetProperty("entries").EnumerateArray().Select(entry =>
+                (Group: group.GetProperty("id").GetString(), Id: entry.GetProperty("id").GetString()!,
+                 Text: Normalize(entry.GetProperty("text").GetString() ?? ""))))
+            .GroupBy(entry => $"{entry.Group}:{entry.Text}")
+            .Where(group => group.Select(entry => entry.Id).Distinct().Count() == 1)
+            .ToDictionary(group => group.Key, group => group.First().Id);
+    }
+
+    internal static Task<MarketCheck> CheckItem(string league, PriceFilter[] selected, string seller, string? currency, CancellationToken token) =>
+        Search(league, "", 10, async () =>
+        {
+            if (selected.Any(filter => filter.Group.StartsWith("stat:", StringComparison.Ordinal)))
+                _priceStats ??= ParsePriceStats(await Send(HttpMethod.Get, "/api/trade2/data/stats", null, token));
+            return PriceItem.Query(selected, _priceStats ?? [], seller, currency);
+        }, token);
+
+    private static async Task<MarketCheck> Search(string league, string targets, int maximum,
+        Func<Task<string>> makeQuery, CancellationToken token)
     {
         if (league.Length == 0) throw new NotSupportedException("Choose a league first.");
-        if (DateTimeOffset.UtcNow < _next) throw new MarketDelay(_next);
-        _stats ??= ParseStats(await Send(HttpMethod.Get, "/api/trade2/data/stats", null, token));
-        var query = Query(targets, _stats, slot);
-        var (id, total, hashes) = ParseSearch(await Send(HttpMethod.Post,
-            $"/api/trade2/search/poe2/{Uri.EscapeDataString(league)}", query, token));
-        var listings = hashes.Length == 0 ? [] : ParseListings(await Send(HttpMethod.Get,
-            $"/api/trade2/fetch/{string.Join(",", hashes)}?query={Uri.EscapeDataString(id)}", null, token));
-        return new(league, string.Join("|", targets.Select(t => t.Id)),
-            $"{Site}/trade2/search/poe2/{Uri.EscapeDataString(league)}/{id}", total, listings, DateTimeOffset.UtcNow);
+        await SearchGate.WaitAsync(token);
+        try
+        {
+            if (DateTimeOffset.UtcNow < _next) throw new MarketDelay(_next);
+            var query = await makeQuery();
+            var (id, total, hashes) = ParseSearch(await Send(HttpMethod.Post,
+                $"/api/trade2/search/poe2/{Uri.EscapeDataString(league)}", query, token), maximum);
+            var listings = hashes.Length == 0 ? [] : ParseListings(await Send(HttpMethod.Get,
+                $"/api/trade2/fetch/{string.Join(",", hashes)}?query={Uri.EscapeDataString(id)}", null, token));
+            return new(league, targets,
+                $"{Site}/trade2/search/poe2/{Uri.EscapeDataString(league)}/{id}", total, listings, DateTimeOffset.UtcNow);
+        }
+        finally { SearchGate.Release(); }
     }
 
     internal static void Open(string link)

@@ -1,0 +1,252 @@
+using System.Text.Json;
+using Poe2BuildSync.Crafting;
+using Poe2BuildSync.Services;
+using Xunit;
+
+namespace Poe2BuildSync.Tests;
+
+public class PriceCheckTests
+{
+    internal const string DetailedListing = """
+        {"result":[{"listing":{"price":{"amount":1,"currency":"exalted"},"account":{"name":"MarketSeller"}},
+          "item":{"name":"Cataclysm Carapace","typeLine":"Runeforged Scoundrel Jacket","frameType":2,"ilvl":48,
+            "corrupted":true,
+            "properties":[{"name":"[Evasion Rating]","values":[["406",1]],"displayMode":0},
+              {"name":"Energy Shield","values":[["129",1]],"displayMode":0},{"name":"Runic Ward","values":[["102",1]],"displayMode":0}],
+            "requirements":[{"name":"[Intelligence|Int]","values":[["41",0]]}],
+            "implicitMods":["+5% to [Cold Resistance]"],
+            "runeMods":[{"description":"+18% to Lightning Resistance"},{"description":"Bonded: +20 to maximum Life"}],
+            "sockets":[{"type":"rune"},{"type":"rune","item":"rune"}],
+            "socketedItems":[{"socket":1,"typeLine":"Storm Rune","socketedIcon":"https://web.poecdn.com/gen/image/rune/Storm.png"}],
+            "explicitMods":[{"description":"+16% to Cold Resistance","flags":{"fractured":true},"mods":[{"tier":"S5"}]},
+              {"description":"+71 to maximum Life","mods":[{"tier":"P4"},{"tier":"P8"}]},
+              {"description":"+15% to Lightning Resistance","flags":["desecrated"],"mods":[{"tier":"S6"}]},
+              {"description":"Unrevealed modifier","domain":"forgemarked"}]}}]}
+        """;
+
+    [Fact]
+    public void ListingKeepsPropertiesAndSpecialAffixesSeparate()
+    {
+        var listing = Assert.Single(TradeMarket.ParseListings(DetailedListing));
+        var details = listing.Details;
+        Assert.Equal(new[]{ "Evasion Rating · 406", "Energy Shield · 129", "Runic Ward · 102" }, details.Properties);
+        Assert.Equal("Int · 41", Assert.Single(details.Requirements));
+        Assert.Contains("Corrupted",details.States);
+        Assert.Contains(new TradeModifier("Explicit","+71 to maximum Life","Prefix","P4 + P8"),details.Modifiers);
+        Assert.Contains(new TradeModifier("Implicit","+5% to Cold Resistance"),details.Modifiers);
+        Assert.Contains(new TradeModifier("Fractured","+16% to Cold Resistance","Suffix","S5"),details.Modifiers);
+        Assert.Contains(new TradeModifier("Desecrated","+15% to Lightning Resistance","Suffix","S6"),details.Modifiers);
+        Assert.Contains(new TradeModifier("Forgemarked","Unrevealed modifier"),details.Modifiers);
+        var card = new PriceListingCard(listing);
+        Assert.Equal(new[]{ "P4 + P8", "S5", "S6" },card.Modifiers.Where(mod=>mod.Tier.Length>0).Select(mod=>mod.Tier));
+        Assert.Equal(2,card.SocketEffects.Length);
+        Assert.DoesNotContain(card.Modifiers,mod=>mod.IsSocketEffect);
+        Assert.Equal(new TradeSocket(0,null,null),details.Sockets[0]);
+        Assert.Equal(new TradeSocket(1,"Storm Rune","https://web.poecdn.com/gen/image/rune/Storm.png",true),details.Sockets[1]);
+    }
+
+    [Fact]
+    public void ScannedForgemarkStaysVisibleWithoutInventingATradeFilter()
+    {
+        var raw = Ring + "\n--------\n{ Forgemark Prefix Modifier }\nUnrevealed modifier";
+        var price = PriceItem.Parse(raw)!;
+        Assert.Contains("Forgemarked",price.States);
+        Assert.Contains(new TradeModifier("Forgemarked","Unrevealed modifier"),price.Unsearchable);
+        Assert.DoesNotContain(price.Filters,filter=>filter.Label=="Unrevealed modifier");
+    }
+
+    [Fact]
+    public void ListingRollRangesAreSeparateFromTheAffixText()
+    {
+        var json = DetailedListing.Replace("""{"tier":"P4"},{"tier":"P8"}""",
+            """{"tier":"P4","magnitudes":[{"min":"60","max":"79"}]},{"tier":"P8","magnitudes":[{"min":10,"max":20},{"min":3,"max":3}]}""");
+        var details = Assert.Single(TradeMarket.ParseListings(json)).Details;
+        var life = Assert.Single(details.Modifiers, modifier => modifier.Text == "+71 to maximum Life");
+        Assert.Equal("P4 · 60–79\nP8 · 10–20  /  3",life.RollTooltip);
+        Assert.Null(Assert.Single(details.Modifiers, modifier => modifier.Source == "Fractured").RollTooltip);
+    }
+
+    [Fact]
+    public void PerfectRollRequiresEveryVariableValueInTheAffixToBeAtItsMaximum()
+    {
+        var item = PriceItem.Parse("""
+            Item Class: Body Armours
+            Rarity: Rare
+            Blight Suit
+            Scoundrel Jacket
+            --------
+            Item Level: 47
+            --------
+            { Prefix Modifier "Life" (Tier: 4) }
+            +79(60-79) to maximum Life
+            { Prefix Modifier "Hybrid" (Tier: 3) }
+            +30(20-30) to maximum Energy Shield
+            +24(20-30) to Stun Threshold
+            { Suffix Modifier "Fire Resistance" }
+            +25% to Fire Resistance
+            { Suffix Modifier "Cold Resistance" }
+            +25(25-25)% to Cold Resistance
+            """)!;
+        var perfect = Assert.Single(item.Filters, filter => filter.Perfect);
+        Assert.True(perfect.Default);
+        Assert.Equal("+79 to maximum Life",perfect.Label);
+        Assert.Equal(new PriceRange(79),perfect.Value);
+        Assert.DoesNotContain(item.Filters,filter => filter.Label.Contains("maximum Energy Shield") && filter.Default);
+        Assert.DoesNotContain(item.Filters,filter => filter.Label.Contains("Fire Resistance") && filter.Default);
+        Assert.DoesNotContain(item.Filters,filter => filter.Label.Contains("Cold Resistance") && filter.Default);
+    }
+
+    [Theory]
+    [InlineData(1, "Embroidered Gloves of the Philosopher", "Magic")]
+    [InlineData(2, "Embroidered Gloves", "Rare")]
+    [InlineData(3, "Ringmail Gauntlets", "Unique")]
+    [InlineData(2, "Runeforged Scoundrel Jacket", "Runeforged")]
+    public void ListingArtworkAndBannerFollowTradeData(int frame, string basis, string banner)
+    {
+        var price = Assert.Single(TradeMarket.ParseListings($$$"""
+            {"result":[{"listing":{"price":{"amount":1,"currency":"exalted"},"account":{"name":"Seller"}},
+            "item":{"typeLine":"{{{basis}}}","frameType":{{{frame}}},"ilvl":50,
+            "icon":"https://web.poecdn.com/gen/image/example/BodyDexInt07.png"}}]}
+            """));
+        Assert.Equal("Exalted Orb",price.CurrencyName);
+        Assert.Equal("Seller",price.Seller);
+        Assert.Equal(banner,PriceListingCard.BannerTreatment(price));
+        if (banner == "Runeforged") Assert.Equal("Rare",new PriceListingCard(price).RarityTreatment);
+        Assert.True(ItemIconService.IsGameIcon(new Uri(price.Icon!)));
+        Assert.False(ItemIconService.IsGameIcon(new Uri("https://example.com/gen/image/Item.png")));
+    }
+
+    [Fact]
+    public void LeagueDefaultFollowsTheSeasonAcrossResets()
+    {
+        Assert.Equal("New season", TradeMarket.DefaultLeague(["Standard", "Hardcore", "Hardcore New season", "New season"]));
+        Assert.Equal("Next season", TradeMarket.DefaultLeague(["Standard", "Next season", "Hardcore"]));
+        Assert.Equal("Main season", TradeMarket.DefaultLeague(["Bonus event", "Main season", "Hardcore Main season", "Standard"]));
+        Assert.Equal("Standard", TradeMarket.DefaultLeague(["Hardcore", "Standard"]));
+        Assert.Null(TradeMarket.DefaultLeague([]));
+        var migrated = JsonSerializer.Deserialize<Poe2BuildSync.Models.AppSettings>("""{"PriceCheckLeague":"Standard"}""");
+        Assert.Equal("", migrated!.PriceCheckLeagueOverride);
+    }
+
+    private const string Ring = """
+        Item Class: Rings
+        Rarity: Rare
+        Brood Grip
+        Topaz Ring
+        --------
+        Item Level: 79
+        --------
+        { Implicit Modifier — Elemental, Lightning, Resistance }
+        +22(20-30)% to Lightning Resistance
+        --------
+        { Suffix Modifier "of Legerdemain" (Tier: 1) — Caster, Speed }
+        20(19-20)% increased Cast Speed
+        { Prefix Modifier "Arcing" (Tier: 4) — Lightning, Attack }
+        Adds 2(1-2) to 36(33-40) Lightning damage to Attacks
+        """;
+
+    [Fact]
+    public void QueryUsesCopiedRollsAndPreservesStatSources()
+    {
+        var item = PriceItem.Parse(Ring)!;
+        Assert.Contains(item.Filters, filter => filter.Label == "Adds 2 to 36 Lightning damage to Attacks");
+        var stats = TradeMarket.ParsePriceStats("""
+            {"result":[
+              {"id":"implicit","entries":[{"id":"implicit.light","text":"+#% to Lightning Resistance"}]},
+              {"id":"explicit","entries":[{"id":"explicit.cast","text":"#% increased Cast Speed"},
+                {"id":"explicit.attack","text":"Adds # to # Lightning Damage to Attacks"}]}
+            ]}
+            """);
+        using var search = JsonDocument.Parse(PriceItem.Query(item.Filters.Where(f => f.Default || f.Group.StartsWith("stat:")), stats));
+        var query = search.RootElement.GetProperty("query");
+        Assert.Equal("Topaz Ring", query.GetProperty("type").GetString());
+        var modifiers = query.GetProperty("stats")[0].GetProperty("filters");
+        Assert.Equal("implicit.light", modifiers[0].GetProperty("id").GetString());
+        Assert.Equal(22, modifiers[0].GetProperty("value").GetProperty("min").GetInt32());
+        Assert.Equal(20, modifiers[1].GetProperty("value").GetProperty("min").GetInt32());
+        Assert.False(modifiers[2].TryGetProperty("value",out _));
+        Assert.Throws<NotSupportedException>(() => PriceItem.Query(item.Filters, new Dictionary<string,string>()));
+        var link = new Uri(PriceItem.CraftOfExileUrl(Ring));
+        Assert.Equal("beta.craftofexile.com", link.Host);
+        Assert.Equal("?game=poe2&eimport=" + Ring, Uri.UnescapeDataString(link.Query));
+    }
+
+    [Fact]
+    public void RuneforgedArmourOffersSidekickStyleFilters()
+    {
+        const string jacket = """
+            Item Class: Body Armours
+            Rarity: Rare
+            Blight Suit
+            Runeforged Scoundrel Jacket
+            --------
+            Evasion Rating: 406 (augmented)
+            Energy Shield: 129 (augmented)
+            Runic Ward: 102 (augmented)
+            --------
+            Requires: Level 45, 41 Dex, 41 Int
+            --------
+            Item Level: 47
+            --------
+            { Prefix Modifier }
+            +71(60-79) to maximum Life
+            { Suffix Modifier }
+            +15(11-15)% to Lightning Resistance
+            { Suffix Modifier }
+            +16(16-20)% to Cold Resistance
+            --------
+            Fractured Item
+            """;
+        var item = PriceItem.Parse(jacket)!;
+        PriceFilter Filter(string field) => Assert.Single(item.Filters, filter => filter.Field == field);
+        Assert.Equal("Runeforged Scoundrel Jacket", Filter("type").Value);
+        Assert.Equal(new PriceRange(102), Filter("ward").Value);
+        Assert.Equal(new PriceRange(Max: 41), Filter("dex").Value);
+        Assert.Equal(new PriceRange(0), Filter("quality").Value);
+        Assert.Equal(new PriceOption("true"), Filter("fractured_item").Value);
+        Assert.Equal(new PriceOption("false"), Filter("corrupted").Value);
+        Assert.Equal(new PriceRange(31), Filter("pseudo.pseudo_total_elemental_resistance").Value);
+        Assert.Equal(new PriceRange(71), Filter("pseudo.pseudo_total_life").Value);
+        using var search = JsonDocument.Parse(PriceItem.Query(
+            [Filter("type"), Filter("ward") with { Value = new PriceRange(90,110) }, Filter("dex"),
+             Filter("pseudo.pseudo_total_elemental_resistance"), Filter("corrupted")],
+            new Dictionary<string,string>(), "securable", "divine"));
+        var query = search.RootElement.GetProperty("query");
+        var groups = query.GetProperty("filters");
+        Assert.Equal(90,groups.GetProperty("equipment_filters").GetProperty("filters").GetProperty("ward").GetProperty("min").GetInt32());
+        Assert.Equal(110,groups.GetProperty("equipment_filters").GetProperty("filters").GetProperty("ward").GetProperty("max").GetInt32());
+        Assert.Equal(41,groups.GetProperty("req_filters").GetProperty("filters").GetProperty("dex").GetProperty("max").GetInt32());
+        Assert.Equal("false",groups.GetProperty("misc_filters").GetProperty("filters").GetProperty("corrupted").GetProperty("option").GetString());
+        Assert.Equal("divine",groups.GetProperty("trade_filters").GetProperty("filters").GetProperty("price").GetProperty("option").GetString());
+        Assert.Equal("securable",query.GetProperty("status").GetProperty("option").GetString());
+        Assert.Equal("pseudo.pseudo_total_elemental_resistance",query.GetProperty("stats")[0].GetProperty("filters")[0].GetProperty("id").GetString());
+    }
+
+    [Fact]
+    public void ExactModifiersDistinguishPriceCheckFromAnalysis()
+    {
+        var shortcuts = new ItemAnalysisHotkey.ShortcutState();
+        var actions = new List<OverlayAction>();
+        bool Run(OverlayAction action) { actions.Add(action); return true; }
+        Assert.False(shortcuts.Handle(0xA2,false,Run));
+        Assert.True(shortcuts.Handle('D',false,Run));
+        Assert.True(shortcuts.Handle('D',false,Run));
+        Assert.True(shortcuts.Handle('D',true,Run));
+        Assert.False(shortcuts.Handle(0xA0,false,Run));
+        Assert.True(shortcuts.Handle('D',false,Run));
+        Assert.True(shortcuts.Handle('D',true,Run));
+        Assert.True(shortcuts.Handle('E',false,Run));
+        Assert.Equal(new[] { OverlayAction.PriceCheck, OverlayAction.Analyze, OverlayAction.CraftOfExile },actions);
+        Assert.False(OverlayShortcut.TryBuild(new Dictionary<OverlayAction,string>
+            { [OverlayAction.PriceCheck] = "Shift+Ctrl+D" },out _,out var error));
+        Assert.Contains("Two actions", error);
+        Assert.True(OverlayShortcut.TryBuild(new Dictionary<OverlayAction,string>
+            { [OverlayAction.PriceCheck] = "Alt+P" },out var custom,out _));
+        shortcuts.Bindings = custom;
+        shortcuts.Handle(0xA2,true,Run);
+        shortcuts.Handle(0xA0,true,Run);
+        shortcuts.Handle(0xA4,false,Run);
+        Assert.True(shortcuts.Handle('P',false,Run));
+        Assert.Equal(OverlayAction.PriceCheck,actions[^1]);
+    }
+}

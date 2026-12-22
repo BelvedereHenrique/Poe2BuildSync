@@ -177,7 +177,7 @@ public class CraftingTests
     public void F10TracksFocusAndIgnoresModifiersAndRepeats()
     {
         var keys = new ItemAnalysisHotkey.ShortcutState();
-        var hits = new List<int>();
+        var hits = new List<OverlayAction>();
         bool Press(int key) => keys.Handle(key, false, k => { hits.Add(k); return true; });
         bool Release(int key) => keys.Handle(key, true, _ => throw new Exception());
         Assert.False(keys.Handle(0x79, false, _ => false));
@@ -204,7 +204,8 @@ public class CraftingTests
         Assert.True(Release('D'));
         Assert.True(Press('D'));
         Assert.True(Release('D'));
-        Assert.Equal(new[] {0x79, 0x79, 0x7A, 68, 68}, hits);
+        Assert.Equal(new[] {OverlayAction.Crafting, OverlayAction.Crafting, OverlayAction.Gear,
+            OverlayAction.Analyze, OverlayAction.Analyze}, hits);
     }
 
     private sealed class TemporaryStore : IDisposable
@@ -281,9 +282,19 @@ public class CraftingTests
                 app.InitializeComponent();
                 CheckWelcomeTour();
                 var primary = new Button { Content = "Open gear dashboard", Style = (Style)app.FindResource("PrimaryButton") };
-                primary.ApplyTemplate();
-                var primaryLabel = Assert.IsType<TextBlock>(VisualTreeHelper.GetChild(VisualTreeHelper.GetChild(primary,0),2));
+                primary.Measure(new Size(280,80));
+                primary.Arrange(new Rect(0,0,280,80));
+                primary.UpdateLayout();
+                var primaryLabel = Assert.IsType<TextBlock>(primary.Template.FindName("ButtonLabel",primary));
+                Assert.Equal(Visibility.Visible,primaryLabel.Visibility);
                 Assert.Equal(Color.FromRgb(0x24,0x19,0x06),Assert.IsType<SolidColorBrush>(primaryLabel.Foreground).Color);
+                var gearContent = new StackPanel();
+                gearContent.Children.Add(new Image { Width = 24, Height = 24 });
+                gearContent.Children.Add(new TextBlock { Text = "Helmet" });
+                var gearSlot = new Button { Content = gearContent, Style = (Style)app.FindResource("RichContentButton") };
+                gearSlot.Measure(new Size(100,100));
+                var gearPresenter = Assert.IsType<ContentPresenter>(gearSlot.Template.FindName("RichContent",gearSlot));
+                Assert.Same(gearContent,VisualTreeHelper.GetChild(gearPresenter,0));
                 using (var armourDir = new TemporaryStore())
                 {
                     var store = new ProjectStore(armourDir.Path);
@@ -332,6 +343,46 @@ public class CraftingTests
                     Assert.Contains("Runic Ward: 85", saved.Details.Current!.Item.Properties);
                 }
                 var overlay = new ItemAnalysisOverlay();
+                Assert.True(overlay.PriceCheck.BindItem(InspectionTests.Boots,"Standard"));
+                Assert.Equal("League · Standard",overlay.PriceCheck.LeagueName.Text);
+                Assert.True(overlay.PriceCheck.BindItem(InspectionTests.Boots,""));
+                Assert.False(overlay.PriceCheck.SearchButton.IsEnabled);
+                Assert.True(overlay.PriceCheck.BindItem(InspectionTests.Boots,"Standard"));
+                Assert.True(overlay.PriceCheck.SearchButton.IsEnabled);
+                Assert.Contains(overlay.PriceCheck.Filters.Children.OfType<CheckBox>(),
+                    filter => filter.IsChecked == true && filter.Tag is PriceFilter { Field: "type" });
+                Assert.Equal(new[] { "Requirements", "Miscellaneous", "Modifiers", "Trade filters" },
+                    overlay.PriceCheck.Filters.Children.OfType<System.Windows.Controls.Expander>().Select(group => group.Header));
+                var modifierGroup = overlay.PriceCheck.Filters.Children.OfType<System.Windows.Controls.Expander>()
+                    .Single(group => Equals(group.Header,"Modifiers"));
+                var modifier = Assert.IsType<StackPanel>(modifierGroup.Content).Children.OfType<DockPanel>().First();
+                Assert.IsType<CheckBox>(modifier.Children[1]);
+                var inputs = Assert.IsType<System.Windows.Controls.Primitives.UniformGrid>(modifier.Children[0]);
+                Assert.Equal(Dock.Right,DockPanel.GetDock(inputs));
+                Assert.Equal(2,inputs.Children.OfType<TextBox>().Count());
+                if (Environment.GetEnvironmentVariable("REVIEW_DIR") is { } previewDir)
+                {
+                    overlay.PriceCheck.Results.ItemsSource = new[]
+                    {
+                        new PriceListingCard(Assert.Single(TradeMarket.ParseListings(PriceCheckTests.DetailedListing))),
+                        new PriceListingCard(new(2,"chaos",default,"Oblivion Claw","Embroidered Gloves",58) { FrameType = 2 }),
+                        new PriceListingCard(new(1,"divine",default,"Jarngreipr","Ringmail Gauntlets",75) { FrameType = 3 }),
+                        new PriceListingCard(new(1,"exalted",default,"","Embroidered Gloves of the Philosopher",58) { FrameType = 1 })
+                    };
+                    var priceView = overlay.PriceCheck;
+                    priceView.Visibility = Visibility.Visible;
+                    priceView.Measure(new Size(870,600));
+                    priceView.Arrange(new Rect(0,0,870,600));
+                    priceView.UpdateLayout();
+                    var render = new RenderTargetBitmap(870,600,96,96,PixelFormats.Pbgra32);
+                    render.Render(priceView);
+                    var encoder = new PngBitmapEncoder();
+                    encoder.Frames.Add(BitmapFrame.Create(render));
+                    using var stream = File.Create(Path.Combine(previewDir,"price-check.png"));
+                    encoder.Save(stream);
+                }
+                Assert.False(overlay.PriceCheck.BindItem("Not an item","Standard"));
+                Assert.False(overlay.PriceCheck.SearchButton.IsEnabled);
                 overlay.SetInterfaceSize(130);
                 overlay.SizeForViewport(1920, 1080, false);
                 Assert.Equal(884, overlay.Width);

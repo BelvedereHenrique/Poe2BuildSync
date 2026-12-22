@@ -1,0 +1,280 @@
+<UserControl x:Class="Poe2BuildSync.PriceCheckView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <UserControl.Resources>
+    <SolidColorBrush x:Key="SocketText" Color="#A8DCD5"/>
+    <LinearGradientBrush x:Key="SocketDivider" StartPoint="0,0" EndPoint="1,0">
+      <GradientStop Color="#0076A89D" Offset="0"/>
+      <GradientStop Color="#729F96" Offset=".5"/>
+      <GradientStop Color="#0076A89D" Offset="1"/>
+    </LinearGradientBrush>
+    <Style x:Key="PriceFilterCheck" TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="CheckBox">
+            <Grid Background="Transparent">
+              <Grid.ColumnDefinitions><ColumnDefinition Width="25"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+              <Border x:Name="Box" Width="16" Height="16" HorizontalAlignment="Left" VerticalAlignment="Center"
+                      CornerRadius="2" Background="{StaticResource InputBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
+                <Path x:Name="Tick" Data="M0,4 L3,7 L9,0" Stroke="{StaticResource GoldBrush}" StrokeThickness="1.7"
+                      HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+              </Border>
+              <ContentPresenter Grid.Column="1" VerticalAlignment="Center"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
+                <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource GoldBrush}"/>
+              </Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource GoldBrush}"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource TextBrush}"/>
+                <Setter TargetName="Box" Property="BorderThickness" Value="2"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="PriceSection" TargetType="Expander">
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Expander">
+            <StackPanel>
+              <ToggleButton IsChecked="{Binding IsExpanded,RelativeSource={RelativeSource TemplatedParent},Mode=TwoWay}"
+                            Content="{TemplateBinding Header}" Foreground="{TemplateBinding Foreground}">
+                <ToggleButton.Template>
+                  <ControlTemplate TargetType="ToggleButton">
+                    <Border x:Name="HeaderPlate" Background="{StaticResource SidebarBrush}" BorderBrush="{StaticResource LineBrush}"
+                            BorderThickness="0,1,0,0" Padding="6,7">
+                      <DockPanel>
+                        <Path x:Name="Chevron" DockPanel.Dock="Right" Data="M0,0 L4,4 L0,8" Stroke="{StaticResource GoldBrush}"
+                              StrokeThickness="1.5" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="10,0,4,0"/>
+                        <TextBlock Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"
+                                   FontWeight="SemiBold" VerticalAlignment="Center"/>
+                      </DockPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsChecked" Value="True">
+                        <Setter TargetName="Chevron" Property="LayoutTransform"><Setter.Value><RotateTransform Angle="90"/></Setter.Value></Setter>
+                      </Trigger>
+                      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="HeaderPlate" Property="Background" Value="{StaticResource PanelBrush}"/></Trigger>
+                      <Trigger Property="IsKeyboardFocused" Value="True">
+                        <Setter TargetName="HeaderPlate" Property="BorderBrush" Value="{StaticResource GoldBrush}"/>
+                        <Setter TargetName="HeaderPlate" Property="BorderThickness" Value="1"/>
+                      </Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </ToggleButton.Template>
+              </ToggleButton>
+              <ContentPresenter x:Name="SectionBody" ContentSource="Content" Visibility="Collapsed"/>
+            </StackPanel>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsExpanded" Value="True"><Setter TargetName="SectionBody" Property="Visibility" Value="Visible"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <DataTemplate x:Key="ListingBanner">
+      <Border x:Name="Banner" Background="#22252A" BorderBrush="#808795" BorderThickness="3,0,0,1" Padding="11,6">
+        <Grid>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock x:Name="BannerTitle" Text="{Binding Name}" FontFamily="{StaticResource SerifFont}"
+                       FontSize="17" TextWrapping="Wrap" Foreground="#ECECF1"/>
+            <TextBlock x:Name="Subtitle" Text="{Binding Subtitle}" TextWrapping="Wrap"
+                       Foreground="#D6D5DD" Margin="0,2,0,0"/>
+          </StackPanel>
+        </Grid>
+      </Border>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding Subtitle}" Value="{x:Null}">
+          <Setter TargetName="Subtitle" Property="Visibility" Value="Collapsed"/>
+        </DataTrigger>
+        <DataTrigger Binding="{Binding RarityTreatment}" Value="Magic">
+          <Setter TargetName="Banner" Property="Background" Value="#242239"/>
+          <Setter TargetName="Banner" Property="BorderBrush" Value="#9595EA"/>
+          <Setter TargetName="BannerTitle" Property="Foreground" Value="#C8C5FF"/>
+        </DataTrigger>
+        <DataTrigger Binding="{Binding RarityTreatment}" Value="Rare">
+          <Setter TargetName="Banner" Property="Background" Value="#342A1D"/>
+          <Setter TargetName="Banner" Property="BorderBrush" Value="#D2AC6E"/>
+          <Setter TargetName="BannerTitle" Property="Foreground" Value="#FFE4AA"/>
+        </DataTrigger>
+        <DataTrigger Binding="{Binding RarityTreatment}" Value="Unique">
+          <Setter TargetName="Banner" Property="Background" Value="#39261F"/>
+          <Setter TargetName="Banner" Property="BorderBrush" Value="#D98D63"/>
+          <Setter TargetName="BannerTitle" Property="Foreground" Value="#FFC5A3"/>
+        </DataTrigger>
+        <DataTrigger Binding="{Binding Treatment}" Value="Runeforged">
+          <Setter TargetName="Banner" Property="Background" Value="#1B2F3E"/>
+          <Setter TargetName="Banner" Property="BorderBrush" Value="#79BEDC"/>
+        </DataTrigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+  </UserControl.Resources>
+  <DockPanel Margin="4">
+    <Grid>
+      <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
+      <DockPanel Margin="0,0,14,0">
+        <Border DockPanel.Dock="Top" Background="{StaticResource PanelBrush}" Padding="9" Margin="0,0,0,6">
+          <DockPanel>
+            <Image x:Name="ScannedIcon" DockPanel.Dock="Right" Width="45" Height="58" Stretch="Uniform" Margin="8,0,0,0"
+                   Visibility="Collapsed" RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="Scanned item artwork"/>
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock x:Name="ItemName" Foreground="{StaticResource GoldBrush}" FontFamily="{StaticResource SerifFont}" FontSize="18" TextWrapping="Wrap"/>
+              <TextBlock x:Name="ItemBase" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+              <TextBlock x:Name="ItemStates" Foreground="{StaticResource PendingBrush}" FontSize="12" TextWrapping="Wrap"/>
+            </StackPanel>
+          </DockPanel>
+        </Border>
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+          <TextBlock x:Name="LeagueName" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+          <Button x:Name="SearchButton" Content="Search listings" Style="{StaticResource PrimaryButton}" Click="Search_Click"/>
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel x:Name="Filters"/>
+        </ScrollViewer>
+      </DockPanel>
+      <Border Grid.Column="1" Background="{StaticResource PanelBrush}" Padding="10">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+            <TextBlock Text="Market listings" FontSize="18"/>
+            <TextBlock x:Name="Status" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,0"
+                       AutomationProperties.LiveSetting="Polite"/>
+          </StackPanel>
+          <Button x:Name="OpenTrade" DockPanel.Dock="Bottom" Content="Open on official trade" Click="OpenTrade_Click"
+                  Visibility="Collapsed" HorizontalAlignment="Left"/>
+          <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <ItemsControl x:Name="Results">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border Background="{StaticResource SidebarBrush}" CornerRadius="3" Margin="0,0,0,10">
+                    <StackPanel>
+                      <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ListingBanner}"/>
+                      <Grid Margin="10,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="104"/></Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <TextBlock Text="{Binding Price}" Foreground="{StaticResource GoldBrush}" FontSize="17"
+                                       FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <Image Source="{Binding CurrencyImage}" Width="26" Height="26" Margin="6,0,0,0"
+                                   Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" ToolTip="{Binding Currency}"/>
+                          </StackPanel>
+                          <TextBlock Text="{Binding Currency}" TextAlignment="Right" Foreground="{StaticResource TextBrush}" FontSize="12" TextWrapping="Wrap"/>
+                          <TextBlock Text="{Binding Seller}" TextAlignment="Right" Foreground="{StaticResource MutedBrush}" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
+                          <Grid Width="72" Height="86" Margin="0,6,0,0" HorizontalAlignment="Right">
+                            <Image Source="{Binding ItemImage}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+                            <ItemsControl ItemsSource="{Binding Sockets}" HorizontalAlignment="Center" VerticalAlignment="Center">
+                              <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><WrapPanel MaxWidth="52" HorizontalAlignment="Center"/></ItemsPanelTemplate>
+                              </ItemsControl.ItemsPanel>
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                  <Border Width="23" Height="23" Margin="1" CornerRadius="11"
+                                          BorderThickness="1" ToolTip="{Binding Label}"
+                                          AutomationProperties.Name="{Binding Label}">
+                                    <Border.Style>
+                                      <Style TargetType="Border">
+                                        <Setter Property="Background" Value="#B0192429"/>
+                                        <Setter Property="BorderBrush" Value="#698783"/>
+                                        <Style.Triggers>
+                                          <DataTrigger Binding="{Binding Occupied}" Value="True">
+                                            <Setter Property="Background" Value="#D01F4D59"/>
+                                            <Setter Property="BorderBrush" Value="#A7DED8"/>
+                                          </DataTrigger>
+                                        </Style.Triggers>
+                                      </Style>
+                                    </Border.Style>
+                                    <Image Source="{Binding Image}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                  </Border>
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                          </Grid>
+                        </StackPanel>
+                        <StackPanel>
+                          <ItemsControl ItemsSource="{Binding Properties}">
+                            <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/></DataTemplate></ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                          <TextBlock Text="{Binding ItemLevel}" Foreground="{StaticResource MutedBrush}" FontSize="12"/>
+                          <TextBlock Text="{Binding Requirements}" Foreground="{StaticResource MutedBrush}" FontSize="12" TextWrapping="Wrap"/>
+                          <TextBlock Text="{Binding States}" Foreground="{StaticResource PendingBrush}" FontWeight="SemiBold" FontSize="12" TextWrapping="Wrap"/>
+                          <Border Margin="0,5,0,1" Padding="4,4" BorderThickness="0,1,0,1" BorderBrush="{StaticResource SocketDivider}">
+                            <Border.Style>
+                              <Style TargetType="Border">
+                                <Style.Triggers><DataTrigger Binding="{Binding HasSocketEffects}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+                              </Style>
+                            </Border.Style>
+                            <ItemsControl ItemsSource="{Binding SocketEffects}" AutomationProperties.Name="Socket effects">
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                  <TextBlock Text="{Binding Text}" Foreground="{StaticResource SocketText}" TextWrapping="Wrap" Margin="0,1"/>
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                          </Border>
+                          <Border Margin="0,6,0,0" Padding="0,5,0,0" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0">
+                            <Border.Style>
+                              <Style TargetType="Border">
+                                <Style.Triggers><DataTrigger Binding="{Binding HasModifiers}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+                              </Style>
+                            </Border.Style>
+                            <StackPanel>
+                            <TextBlock Text="Affixes" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,3"/>
+                            <ItemsControl ItemsSource="{Binding Modifiers}">
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                  <StackPanel Margin="0,1,0,4">
+                                    <TextBlock Text="{Binding Source}" FontSize="11" Foreground="{StaticResource PendingBrush}">
+                                      <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                          <Style.Triggers><DataTrigger Binding="{Binding Source}" Value="Explicit"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+                                        </Style>
+                                      </TextBlock.Style>
+                                    </TextBlock>
+                                    <DockPanel Background="Transparent" ToolTip="{Binding RollTooltip}">
+                                      <TextBlock DockPanel.Dock="Right" Text="{Binding Tier}" FontSize="12" FontWeight="SemiBold" Margin="8,0,0,0">
+                                        <TextBlock.Style>
+                                          <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                            <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+                                            <Style.Triggers>
+                                              <DataTrigger Binding="{Binding Tier}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                              <DataTrigger Binding="{Binding Side}" Value="Prefix"><Setter Property="Foreground" Value="#F1AD9F"/></DataTrigger>
+                                              <DataTrigger Binding="{Binding Side}" Value="Suffix"><Setter Property="Foreground" Value="#A7CBF4"/></DataTrigger>
+                                            </Style.Triggers>
+                                          </Style>
+                                        </TextBlock.Style>
+                                      </TextBlock>
+                                      <TextBlock Text="{Binding Text}" TextWrapping="Wrap">
+                                        <TextBlock.Style>
+                                          <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                            <Setter Property="Foreground" Value="#CFCADE"/>
+                                            <Style.Triggers>
+                                              <DataTrigger Binding="{Binding Side}" Value="Prefix"><Setter Property="Foreground" Value="#EDD1C6"/></DataTrigger>
+                                              <DataTrigger Binding="{Binding Side}" Value="Suffix"><Setter Property="Foreground" Value="#BCCFE9"/></DataTrigger>
+                                            </Style.Triggers>
+                                          </Style>
+                                        </TextBlock.Style>
+                                      </TextBlock>
+                                    </DockPanel>
+                                  </StackPanel>
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            </StackPanel>
+                          </Border>
+                        </StackPanel>
+                      </Grid>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Grid>
+  </DockPanel>
+</UserControl>
