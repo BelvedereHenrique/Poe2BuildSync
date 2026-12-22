@@ -7,7 +7,7 @@ namespace Poe2BuildSync.Crafting;
 internal sealed record GuideSnapshot(Guid Build, string Variant, string Label, string? Revision, GuideEquipment Item)
 {
     internal static GuideSnapshot From(BuildRegistration build, BuildVariant variant, GuideEquipment item, int set) =>
-        new(build.Id, variant.Id, $"{build.Name} · {variant.Name} · {item.Name}", build.RemoteStamp ?? build.LastSyncedUtc,
+        new(build.Id, variant.Id, $"{Armour.GuideSlot(item.Slot)?.Name()} · {build.Name} · {variant.Name} · {item.Name}", build.RemoteStamp ?? build.LastSyncedUtc,
             item with { WeaponSet = item.WeaponSet ?? set });
 }
 
@@ -98,18 +98,26 @@ internal static class InspectionReader
         guide.Sources?.Select(s => new Evidence(s.Kind, s.Text)).ToArray()
         ?? guide.Modifiers.Select(text => new Evidence("Legacy", text)).ToArray();
 
-    internal static Inspection Parse(string raw)
+    internal static ArmourSlot DetectSlot(string raw)
+    {
+        var header = raw.TrimStart().Split('\n', 2)[0].Trim();
+        foreach (var slot in Enum.GetValues<ArmourSlot>())
+            if (header == $"Item Class: {slot.ItemClass()}") return slot;
+        throw new InvalidDataException("Copy body armour, a helmet, gloves or boots in English.");
+    }
+
+    internal static Inspection Parse(string raw, ArmourSlot slot = ArmourSlot.Boots)
     {
         if (raw.Length > 32768) throw new InvalidDataException("Copy just one item.");
         var blocks = Regex.Split(raw.Replace("\r", "").Trim(), @"(?m)^-{6,}[ \t]*$")
             .Select(block => block.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
             .Where(block => block.Length > 0).ToArray();
-        if (blocks.Length < 2 || blocks[0].Length < 3 || blocks[0][0] != "Item Class: Boots" ||
+        if (blocks.Length < 2 || blocks[0].Length < 3 || blocks[0][0] != $"Item Class: {slot.ItemClass()}" ||
             !blocks[0][1].StartsWith("Rarity: ") || blocks.SelectMany(b => b).Count(s => s.StartsWith("Item Class:")) != 1)
-            throw new InvalidDataException("Copy one complete English boots item, including class and item level.");
+            throw new InvalidDataException($"Copy one complete English {slot.Name()} item, including class and item level.");
         var rarity = blocks[0][1][8..];
         if (rarity is not ("Normal" or "Magic" or "Rare"))
-            throw new InvalidDataException("Use normal, magic or rare boots. Unique items have separate modifiers.");
+            throw new InvalidDataException("Use normal, magic or rare armour. Unique items have separate modifiers.");
         var level = 0;
         var properties = new List<string>();
         var requirements = new List<string>();
@@ -154,7 +162,8 @@ internal static class InspectionReader
                 var source = Regex.Match(line, @"^\{\s*(Prefix|Suffix|Implicit|Rune|Enchant) Modifier\b").Groups[1].Value;
                 if (Regex.IsMatch(line, @"^\{\s*Fractured (Prefix|Suffix) Modifier\b"))
                     source = line.Contains("Fractured Prefix") ? "Prefix" : "Suffix";
-                if (Regex.IsMatch(line, @"^\{\s*Desecrated Suffix Modifier\b")) source = "Suffix";
+                if (Regex.IsMatch(line, @"^\{\s*Desecrated (Prefix|Suffix) Modifier\b"))
+                    source = line.Contains("Desecrated Prefix") ? "Prefix" : "Suffix";
                 if (source.Length == 0 || Regex.IsMatch(line, "Corrupted|Veiled|Unrevealed|Forgemark", RegexOptions.IgnoreCase) ||
                     line.Contains("Fractured") && line.Contains("Desecrated"))
                     source = "Special";

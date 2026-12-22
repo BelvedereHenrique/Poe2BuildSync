@@ -16,8 +16,9 @@ internal static class RouteChoices
     {
         var m = route.Steps[0].Method;
         if (route.Fresh && hasItem) return "Start fresh";
+        if (m.MarkedId != null) return "Reforge one roll";
         if (route.Steps.Any(s=>s.Method.Removes)) return "Risk replacement";
-        if (m.Reveals) return "Reveal a suffix";
+        if (m.Reveals) return $"Reveal a {m.Side}";
         if (m.Grants != null) return "Use an essence";
         if (m.Side != null) return $"Focus on a {m.Side}";
         if (m.Floor > 0) return "Raise the floor";
@@ -28,8 +29,9 @@ internal static class RouteChoices
     internal static string Reason(CraftRoute route, bool hasItem)
     {
         var step = route.Steps[0];
+        if (step.Method.MarkedId != null) return "The selected roll is lost. The replacement is random and permanent.";
         if (route.Steps.Any(s=>s.Method.Removes)) return "A modifier can be lost permanently.";
-        if (route.Fresh && hasItem) return "Use a separate base. This pair stays untouched.";
+        if (route.Fresh && hasItem) return "Use a separate base. This item stays untouched.";
         if (step.Method.Reveals) return "The target may be absent from the choices.";
         if (Policy.Certain(step)) return "This step secures its modeled goal.";
         if (step.Method.Draws > 1) return "Multiple rolls share one action. Each changes the remaining pool.";

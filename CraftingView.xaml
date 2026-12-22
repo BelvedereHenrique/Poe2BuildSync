@@ -234,8 +234,8 @@
           <WrapPanel DockPanel.Dock="Right" Margin="0,0,0,6">
             <Button x:Name="ImportExisting" Content="Build" Click="Import_Click"/>
             <Button x:Name="PasteExisting" Content="Paste" Click="Paste_Click"/>
-            <Button x:Name="ScanExisting" Content="Scan boots" Click="Scan_Click" Style="{StaticResource PrimaryButton}"
-                    ToolTip="Hover boots and press Ctrl+Shift+D within 45 seconds. F10 cancels."/>
+            <Button x:Name="ScanExisting" Content="Scan item" Click="Scan_Click" Style="{StaticResource PrimaryButton}"
+                    ToolTip="Hover an item and press Ctrl+Shift+D within 45 seconds. F10 cancels."/>
           </WrapPanel>
           <StackPanel Orientation="Horizontal">
             <Button x:Name="WorkbenchTab" Content="Goals" Click="Workbench_Click" Style="{StaticResource NavActive}"/>
@@ -259,9 +259,14 @@
             <StackPanel><TextBlock x:Name="ResumeName" Style="{StaticResource Heading}"/><TextBlock x:Name="ResumeStatus" Foreground="{StaticResource MutedBrush}"/></StackPanel>
           </DockPanel>
         </Border>
-        <Button Content="Scan my boots" Style="{StaticResource StartChoice}" Click="Scan_Click" Tag="Hover over your boots and press Ctrl+Shift+D. F10 cancels."/>
-        <Button x:Name="Scratch" Content="Plan from scratch" Style="{StaticResource StartChoice}" Click="Scratch_Click" Tag="Choose exact tiers and find a suitable base."/>
-        <Button Content="Use my build’s boots" Style="{StaticResource StartChoice}" Click="Import_Click" Tag="Review the recommended tiers from a build variant."/>
+        <Button Content="Scan my armour" Style="{StaticResource StartChoice}" Click="Scan_Click" Tag="Hover over your armour and press Ctrl+Shift+D. F10 cancels."/>
+        <DockPanel Margin="0,6">
+          <ComboBox x:Name="SlotPicker" DockPanel.Dock="Right" Width="220" Margin="12,0,0,0"
+                    DisplayMemberPath="Label" SelectedValuePath="Slot" Style="{StaticResource Picker}"
+                    AutomationProperties.Name="Item type for new plan" VerticalAlignment="Center"/>
+          <Button x:Name="Scratch" Content="Plan from scratch" Style="{StaticResource StartChoice}" Click="Scratch_Click" Tag="Choose exact tiers and find a suitable base."/>
+        </DockPanel>
+        <Button Content="Use my build’s armour" Style="{StaticResource StartChoice}" Click="Import_Click" Tag="Review the recommended tiers from a build variant."/>
         <Button Content="Paste item text" Click="Paste_Click" HorizontalAlignment="Left" Style="{StaticResource Nav}" Margin="0,12"/>
       </StackPanel>
     </ScrollViewer>
@@ -436,7 +441,7 @@
             <Expander Header="Craft vs Buy" Margin="0,12">
               <StackPanel>
                 <TextBlock x:Name="BuyHelp" Style="{StaticResource Hint}"/>
-                <TextBox x:Name="Candidate" Tag="Paste advanced boots text" AcceptsReturn="True" Height="108"
+                <TextBox x:Name="Candidate" Tag="Paste advanced item text" AcceptsReturn="True" Height="108"
                          MaxLength="32768" VerticalScrollBarVisibility="Auto" TextWrapping="Wrap" TextChanged="Quote_Changed"/>
                 <TextBox x:Name="BuyPrice" Tag="Asking price" MaxLength="18" TextChanged="Quote_Changed"/>
                 <Button Content="Check listing" Click="CheckBuy_Click" HorizontalAlignment="Left"/>
@@ -502,8 +507,8 @@
             </StackPanel>
             <WrapPanel Margin="0,10,0,0">
               <Button Content="Edit goals" Click="Workbench_Click" Margin="0,0,6,6"/>
-              <Button x:Name="Restart" Content="Start on new boots" Click="Restart_Click" Margin="0,0,0,6"
-                      ToolTip="Create a separate project with the same target. Keep your original boots and locks."/>
+              <Button x:Name="Restart" Content="Start on a new item" Click="Restart_Click" Margin="0,0,0,6"
+                      ToolTip="Create a separate project with the same target. Keep your original item and locks."/>
             </WrapPanel>
           </StackPanel>
         </ScrollViewer>
@@ -595,7 +600,7 @@
           </WrapPanel>
           <TextBlock x:Name="BudgetHint" TextWrapping="Wrap" Style="{StaticResource Hint}"/>
           <WrapPanel Margin="0,2,0,0">
-            <Button x:Name="CheckMarket" Content="Check the market" ToolTip="Search the official trade site once for boots with every target at these tiers or better" Click="CheckMarket_Click"/>
+            <Button x:Name="CheckMarket" Content="Check the market" ToolTip="Search the official trade site once for armour with every target at these tiers or better" Click="CheckMarket_Click"/>
             <TextBlock x:Name="MarketLine" Margin="10,0" VerticalAlignment="Center" TextWrapping="Wrap"/>
             <Button x:Name="OpenTrade" Content="Open trade site" Style="{StaticResource Nav}" Click="OpenTrade_Click" Visibility="Collapsed"/>
           </WrapPanel>
@@ -624,7 +629,7 @@
               <UniformGrid x:Name="Cards" Rows="1"/>
               <TextBlock Text="These totals assume every roll hits. The plan above counts the misses." Style="{StaticResource Hint}"/>
               <Expander Header="More routes" x:Name="Alternatives"><StackPanel x:Name="OtherRoutes"/></Expander>
-              <Button x:Name="FreshPair" Content="Start on another pair" HorizontalAlignment="Left" Click="Restart_Click"/>
+              <Button x:Name="FreshPair" Content="Start on another item" HorizontalAlignment="Left" Click="Restart_Click"/>
             </StackPanel>
           </Expander>
           <WrapPanel Margin="0,10,0,0">
@@ -639,7 +644,7 @@
           <DockPanel><Button Content="Back to routes" DockPanel.Dock="Right" Click="Guided_Click"/><TextBlock Text="Crafting methods" Style="{StaticResource Question}"/></DockPanel>
                       <Expander x:Name="Methods" Header="Route options" IsExpanded="True" Margin="0,4">
               <StackPanel>
-                <CheckBox x:Name="Tiered" Content="Greater and Perfect orbs" Click="Methods_Click" Margin="0,3"/>
+                <CheckBox x:Name="Tiered" Content="Greater and Perfect orbs and Forgemarks" Click="Methods_Click" Margin="0,3"/>
                 <CheckBox x:Name="Omens" Content="Include reviewed omens" Click="Methods_Click" Margin="0,3"/>
                 <CheckBox x:Name="Reveals" Content="Desecration with Abyss bones" Click="Methods_Click" Margin="0,3"/>
                 <CheckBox x:Name="Batch" Content="Multiple rolls per action" Click="Methods_Click" Margin="0,3"/>
@@ -683,11 +688,11 @@
               <TextBox x:Name="DraftName" Width="285" MaxLength="48" AutomationProperties.Name="Project name"/>
             </WrapPanel>
             <ComboBox x:Name="GuidePicker" Style="{StaticResource Picker}" ItemTemplate="{StaticResource BaseTemplate}"
-                      AutomationProperties.Name="Guide boots" SelectionChanged="Guide_Changed"/>
+                      AutomationProperties.Name="Guide item" SelectionChanged="Guide_Changed"/>
             <StackPanel x:Name="PastePanel">
-              <TextBlock Style="{StaticResource Hint}" Text="Paste complete English boots text with advanced modifier headers when available."/>
+              <TextBlock Style="{StaticResource Hint}" Text="Paste complete English item text with advanced modifier headers when available."/>
               <TextBox x:Name="RawItem" Height="140" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
-                       TextChanged="Raw_Changed" VerticalContentAlignment="Top" AutomationProperties.Name="Copied boots"/>
+                       TextChanged="Raw_Changed" VerticalContentAlignment="Top" AutomationProperties.Name="Copied item"/>
               <Button Content="Review item" HorizontalAlignment="Left" Click="Parse_Click"/>
             </StackPanel>
             <TextBlock x:Name="EvidenceInfo" Style="{StaticResource Hint}"/>
@@ -729,8 +734,8 @@
             <TextBlock Text="Crafting rules" Style="{StaticResource Heading}"/>
           </DockPanel>
           <TextBlock x:Name="RuleSummary" Margin="0,10"/>
-          <TextBlock Text="Signed updates apply across characters. Existing projects pause until reviewed. The original items and spending history stay available." Style="{StaticResource Hint}"/>
-          <WrapPanel Margin="0,10">
+          <TextBlock x:Name="BundleHint" Text="Signed updates apply across characters. Existing projects pause until reviewed. The original items and spending history stay available." Style="{StaticResource Hint}"/>
+          <WrapPanel x:Name="BundleActions" Margin="0,10">
             <Button Content="Check for update" Click="DownloadRules_Click" x:Name="CheckRules"/>
             <Button Content="Open bundle" Click="ImportRules_Click"/>
             <Button Content="Roll back" Click="RollbackRules_Click"/>

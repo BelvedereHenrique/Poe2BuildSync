@@ -30,7 +30,7 @@ SOFTWARE.
 
 ## RePoE PoE2 crafting data
 
-The embedded boots catalog is derived from base_items.json, mods.json and augments.json.
+The embedded body armour, helmet, glove and boot catalogs are derived from base_items.json, mods.json and augments.json.
 These files match the [MIT-licensed RePoE revision](https://github.com/repoe-fork/poe2/tree/6e752dda80a771424015c815def302642758bf30/data).
 Game content remains the property of Grinding Gear Games. The upstream license follows verbatim.
 

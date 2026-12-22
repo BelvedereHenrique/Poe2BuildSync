@@ -5,6 +5,8 @@ internal sealed record CraftMethod(string Currency, string From, string To, stri
 {
     // The modifier the player chooses to mark, for methods where the player picks what to replace.
     public string? Mark { get; init; }
+    // Only a validated single-mark route can identify an exact roll on a scanned item.
+    public string? MarkedId { get; init; }
     // What the player must do beyond using the currency, such as choosing at the Well of Souls.
     public string? Hint { get; init; }
     public string Label => (Omen == null ? Currency : $"{Currency} + {Omen}") + (Mark == null ? "" : $" · mark {Mark}") +
@@ -55,11 +57,11 @@ internal sealed partial class RoutePlanner(BootCatalog catalog)
     {
         if (state.Rarity != action.From) return [];
         if (action.Reveals && (state.Mods.Any(a=>a.Desecrated) || state.Mods.Length >= 6 ||
-            action.Omen == null && state.Mods.Count(a=>a.Side == "prefix") != 3)) return [];
+            action.Omen == null && state.Mods.Count(a => a.Side != action.Side) != 3)) return [];
         if (action.Removes)
         {
             if (action.Omen == "Omen of Whittling" && state.Mods.Any(a=>a.Fractured || a.Desecrated)) return [];
-            return state.Mods.Where(a => !a.Fractured && (action.Side == null || a.Side == action.Side))
+            return state.Mods.Where(a => !a.Fractured && (action.MarkedId == null || a.Id == action.MarkedId) && (action.Side == null || a.Side == action.Side))
                 .Where(a => action.Omen != "Omen of Light" || a.Desecrated)
                 .Where(a => action.Omen != "Omen of Whittling" || a.Level == state.Mods.Min(m => m.Level)).ToArray();
         }
@@ -128,6 +130,16 @@ internal sealed partial class RoutePlanner(BootCatalog catalog)
         return WitnessSearch.Shortest<State, string, RouteStep>(start, s => s.Key, s => Done(s, targets), ExpandState);
     }
 
+    // Reconstruct an already replay-checked favorable sequence for a final reveal.
+    private static State ApplyWitness(State state, RouteStep step)
+    {
+        state = state.Apply(step.Method,step.Roll);
+        if (step.Gain != null) state = state.Apply(BootActions.Exalt,step.Gain);
+        foreach (var extra in step.Extra ?? [])
+            state = state.Apply(step.Method.Removes ? BootActions.Annul : BootActions.Exalt,extra);
+        return state;
+    }
+
     private bool Replay(State state, RouteStep[] steps, Affix[] pool, string[] targets, Evidence[] locks)
     {
         foreach (var step in steps)
@@ -165,13 +177,13 @@ internal sealed partial class RoutePlanner(BootCatalog catalog)
     {
         (Setup?, string?) Pause(string reason) => (null, reason);
         var target = project.Target;
-        if (target.Version != catalog.Version || catalog.Rules.Version != BootActions.Version)
+        if (target.Slot != catalog.Slot || target.Version != catalog.Version || catalog.Rules.Version != BootActions.Version)
             return Pause("Rules changed. Revalidate this project before continuing.");
         if (project.Details.ReviewRequired is { } warning) return Pause(warning);
         var observed = project.Details.Current?.Item;
         var reveals = target.Mods.Where(id=>catalog.Mods.TryGetValue(id,out var a) && a.Special == "Desecration" &&
             observed?.Rows.Any(r=>r.Desecrated && r.Mod == id) != true).ToArray();
-        if (reveals.Length > 0 && (!project.Details.AllowReveals || observed == null))
+        if (reveals.Length > 0 && !project.Details.AllowReveals)
             return Pause(catalog.RevealStatus(target,observed));
         var result = catalog.Evaluate(target,observed,reveals.Length > 0);
         if (result.Status != PoolStatus.Eligible) return Pause(result.Reason);
@@ -195,10 +207,8 @@ internal sealed partial class RoutePlanner(BootCatalog catalog)
             if (item.Properties.Any(s => s.StartsWith("Sockets:") && s[8..].Trim().Any(c => c != 'S' && !char.IsWhiteSpace(c))))
                 return Pause("Unverified socket state. Inspect the item and check for special effects.");
             var runes = item.Rows.Where(r=>r.Source=="Rune").ToArray();
-            if (runes.Length > 0 && (runes.Length != 1 || runes[0].Header == null || runes[0].Mod != null ||
-                runes[0].Text != "5% increased Movement Speed" ||
-                !item.Properties.Any(s=>s.StartsWith("Sockets:") && s[8..].Contains('S')) ||
-                !catalog.Rules.Sockets.Any(s=>s.Name=="Farrul's Rune of the Chase" && s.Text==runes[0].Text)))
+            var sockets = item.Properties.Where(p => p.StartsWith("Sockets:")).Sum(p => p[8..].Count(c => c == 'S'));
+            if (runes.Length > sockets || runes.Any(row => !catalog.KnownRune(row)))
                 return Pause("Unverified socket effect. Socket bonuses are separate from exact affix tiers.");
             if (item.Rows.Any(r => r.Source is not ("Implicit" or "Prefix" or "Suffix" or "Rune")))
                 return Pause("Use advanced English item text. Special sources, socket effects and unclassified lines need review.");
@@ -219,6 +229,34 @@ internal sealed partial class RoutePlanner(BootCatalog catalog)
             state = new(item.Rarity, mods.ToArray());
         }
         return (new(basis, level, pool, state, reveals), null);
+    }
+
+    // An exclusive Abyss suffix is a conditional final choice. Never put it in the
+    // ordinary Exalt pool or infer its chance from ordinary modifier weights.
+    private IEnumerable<RouteStep> FinalReveals(Setup setup, State state, Affix desired, CraftDetails details)
+    {
+        if (!details.AllowReveals || state.Rarity != "Rare" || state.Mods.Any(a => a.Desecrated || a.Fractured) ||
+            state.Mods.Count(a => a.Side == desired.Side) >= 3) yield break;
+        var needsOmen = state.Mods.Count(a => a.Side != desired.Side) < 3;
+        if (needsOmen && !details.AllowOmens) yield break;
+        var omen = !needsOmen ? null : desired.Side == "prefix" ? "Omen of Sinistral Necromancy" : "Omen of Dextral Necromancy";
+        var pool = setup.Pool.Concat(catalog.Rules.Sources.Where(a => a.Special == "Desecration" &&
+            a.Level <= setup.Level && a.Tags.Contains(setup.Basis.Tags[0]))).ToArray();
+        foreach (var bone in AllowedBones(setup.Level))
+        {
+            if (bone.Floor > desired.Level) continue;
+            var rib = bone with { Side = desired.Side, Omen = omen };
+            if (!catalog.Enabled(rib)) continue;
+            var candidates = Outcomes(state, rib, pool);
+            if (candidates.Contains(desired)) yield return new(rib, desired, candidates, false);
+        }
+    }
+
+    private IEnumerable<CraftMethod> AllowedBones(int level)
+    {
+        yield return OddsModel.PreservedRib;
+        if (level <= OddsModel.ForgeLevel) yield return OddsModel.GnawedRib;
+        if (level >= OddsModel.AncientRib.Floor) yield return OddsModel.AncientRib;
     }
 
     internal CraftPlan Plan(CraftProject project)
@@ -244,24 +282,52 @@ internal sealed partial class RoutePlanner(BootCatalog catalog)
 
         if (reveals.Length > 0)
         {
-            if (reveals.Length != 1 || state.Rarity != "Rare" || state.Mods.Any(a=>a.Desecrated || a.Fractured) ||
-                state.Mods.Count(a=>a.Side == "suffix") >= 3 || state.Mods.Any(a=>a.Special != null))
+            if (reveals.Length != 1 || state.Mods.Any(a => a.Desecrated || a.Fractured) ||
+                state.Mods.Count(a => a.Side == "suffix") >= 3)
                 return Pause(catalog.RevealStatus(target,observed));
-            if (target.Mods.Except(reveals).Any(id=>!state.Mods.Any(a=>a.Id==id)))
-                return Pause("Finish the ordinary target tiers before planning the final reveal.");
-            bool needsOmen = state.Mods.Count(a=>a.Side == "prefix") < 3;
-            if (needsOmen && !project.Details.AllowOmens)
-                return Pause("Both sides are open. Enable omens to constrain desecration to a suffix.");
-            var rib = BootActions.All.Single(m=>m.Reveals && (m.Omen!=null)==needsOmen);
-            var revealPool = pool.Concat(catalog.Rules.Sources.Where(a=>a.Special=="Desecration" &&
-                a.Level<=level && a.Tags.Contains(basis.Tags[0]))).ToArray();
-            var candidates = Outcomes(state,rib,revealPool);
             var desired = catalog.Mods[reveals[0]];
-            RouteStep[] path = [new(rib,desired,candidates,false)];
-            if (!catalog.Enabled(rib) || !Replay(state,path,revealPool,target.Mods,locks))
-                return Pause("No reviewed reveal path. Check groups and rule restrictions.");
-            return new("Conditional reveal · the target may not be offered.",BaseText(),
-                [new("Well of Souls · choose if offered",path,false)]);
+            void Finish(State rare, CraftRoute? prior)
+            {
+                foreach (var reveal in FinalReveals(setup,rare,desired,project.Details))
+                {
+                    if (!Done(rare.Apply(reveal.Method, desired), target.Mods)) continue;
+                    var name = $"Well of Souls · {reveal.Method.Label}";
+                    routes.Add(prior == null ? new(name,[reveal],false) :
+                        new($"{prior.Name} then {name}",[..prior.Steps,reveal],prior.Fresh));
+                }
+            }
+            var other = target.Mods.Except(reveals).ToArray();
+            if (Done(state,other)) Finish(state,null);
+            else if (other.Length == 0)
+            {
+                // With a reveal as the only goal, promote first. "Any roll" is only
+                // appropriate when no ordinary outcome can block the desired group.
+                if (pool.Any(a => a.Groups.Intersect(desired.Groups).Any()))
+                    return Pause("Start with rare armour with an open suffix and no conflicting modifier. Scan it before using a Rib.");
+                var promote = Find(state,pool,[],false,null);
+                if (promote != null && Replay(state,promote,pool,[],locks))
+                    Finish(promote.Aggregate(state,ApplyWitness),new("Promote to rare",promote,current == null));
+            }
+            else
+            {
+                // Pin the chosen base and level. The final reveal can have a higher
+                // minimum level than any of the preceding ordinary steps.
+                var prior = Plan(project with
+                {
+                    Target = target with { Mods = other, BaseId = basis.Id, Level = level },
+                    Details = project.Details with { AllowReveals = false }
+                });
+                foreach (var route in prior.Routes.Where(r => r.Steps.All(s => s.Method.MarkedId == null)))
+                {
+                    var rare = route.Fresh ? fresh : state;
+                    foreach (var step in route.Steps) rare = ApplyWitness(rare,step);
+                    Finish(rare,route);
+                }
+            }
+            return routes.Count > 0
+                ? new("Conditional reveal · the target may not be offered.",BaseText(),routes.ToArray())
+                : new(!project.Details.AllowOmens ? "Enable omens to constrain desecration when both sides are open." :
+                    catalog.RevealStatus(target,observed),BaseText(),[]);
         }
         var standard = Find(state, pool, target.Mods, false, null);
         Add(current == null ? "Start from normal" : "Keep existing rolls", state, standard, current == null);
@@ -289,17 +355,22 @@ internal sealed partial class RoutePlanner(BootCatalog catalog)
             }
         }
         Expand(state, project, pool, level, routes, Add);
+        OfferForgemarks(state, project, pool, level, Add);
+        var remaining = target.Mods.Except(state.Mods.Select(a => a.Id)).ToArray();
+        if (remaining.Length == 1 && catalog.Mods[remaining[0]] is { Natural: true } last)
+            foreach (var step in FinalReveals(setup,state,last,project.Details))
+                routes.Add(new($"Well of Souls · {step.Method.Label}",[step],false));
         if (state.Rarity == "Rare" && project.Details.AllowRemoval && locks.Length == 0 &&
             routes.Count == 0 && target.Mods.All(id => state.Mods.Any(a => a.Id == id) || pool.Any(a => a.Id == id)))
             Add("Clear blockers and rebuild · random removal", state, Find(state, pool, target.Mods, false, null, recover: true), false);
         if (current != null && state.Rarity != "Normal")
-            Add("Start over on separate boots", fresh, Find(fresh, pool, target.Mods, false, null), true);
-        var status = current == null ? "Preview · inspect the starting boots first."
+            Add("Start over on a separate item", fresh, Find(fresh, pool, target.Mods, false, null), true);
+        var status = current == null ? "Preview · inspect the starting item first."
             : standard != null ? "You can keep every existing roll on this path."
             : routes.Any(r => !r.Fresh && r.Steps.All(s => !s.Method.Removes)) ? "An additive route was found. Review its conditions before spending."
             : locks.Length > 0 ? $"No additive path found. Random removal blocked by locks · {string.Join(", ", locks.Select(l => l.Text))}."
             : routes.Any(r => !r.Fresh) ? "Only risky paths found. Review every possible loss before spending."
-            : target.Mods.Any(id => catalog.Mods[id].Special != null) ? "Special replacement needs rare boots, an open slot and removal enabled. No reviewed path found."
+            : target.Mods.Any(id => catalog.Mods[id].Special != null) ? "Special replacement needs a rare item, an open slot and removal enabled. No reviewed path found."
             : "No reviewed route found on this item. This does not prove the target is impossible.";
         if (catalog.Changes != null && !routes.Any(r=>!r.Fresh))
             status = $"Limited by rule revision {catalog.Changes.Revision}. {catalog.Changes.Note}";
@@ -319,7 +390,7 @@ internal sealed partial class RoutePlanner(BootCatalog catalog)
             return ("A permanent fractured modifier changed. Verify this is the same item.",null);
         if (planned == null) return (null, null);
         if (before.Rarity != planned.Method.From || after.Flags.Any(f=>!Explained(f,after)) ||
-            after.Rows.Except(before.Rows).Any(r=>r.Fractured || r.Desecrated != planned.Method.Reveals) ||
+            after.Rows.Except(before.Rows).Any(r=>r.Fractured != (planned.Method.MarkedId != null) || r.Desecrated != planned.Method.Reveals) ||
             before.Level != after.Level ||
             !before.Properties.Where(IsFixed).SequenceEqual(after.Properties.Where(IsFixed)))
             return ("Unexpected item state. Verify rarity, flags and sockets before continuing.", null);

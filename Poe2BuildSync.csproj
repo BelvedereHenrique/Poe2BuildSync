@@ -15,6 +15,9 @@
     <Compile Remove="Tests/**/*.cs" />
     <InternalsVisibleTo Include="Crafting.Tests" />
     <EmbeddedResource Include="Crafting/Boots.json" />
+    <EmbeddedResource Include="Crafting/BodyArmour.json" />
+    <EmbeddedResource Include="Crafting/Helmet.json" />
+    <EmbeddedResource Include="Crafting/Gloves.json" />
     <EmbeddedResource Include="Crafting/Mechanics.json" />
     <EmbeddedResource Include="Crafting/RulesPublic.txt" />
     <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="10.0.16" />

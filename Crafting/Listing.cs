@@ -4,7 +4,7 @@ internal static class Listing
 {
     internal static string Verify(BootCatalog catalog, CraftProject project, string text)
     {
-        var item = InspectionReader.Parse(text);
+        var item = InspectionReader.Parse(text, catalog.Slot);
         var target = project.Target;
         var bases = InspectionReader.Bases(catalog,item.Base);
         if (item.Rarity != "Rare" || item.Flags.Length != 0 || bases.Length != 1 ||

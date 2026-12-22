@@ -640,7 +640,7 @@ public partial class MainWindow : Window
         overlay.SetInterfaceSize(_settings.InterfaceSize);
         overlay.SetSaveProfile(ActiveProfile.Name);
         overlay.Crafting.Guides = () => _builds.SelectMany(build => build.Variants.SelectMany(variant =>
-            variant.ReferenceGear.Where(item => item.Slot == "Boots1").Select(item =>
+            variant.ReferenceGear.Where(item => Crafting.Armour.GuideSlot(item.Slot) != null).Select(item =>
                 Crafting.GuideSnapshot.From(build, variant, item, 1)))).ToArray();
         overlay.DashboardView.CraftRequested += guide =>
         {
@@ -652,7 +652,7 @@ public partial class MainWindow : Window
             if (_capturingItem) return;
             _scan.Arm(overlay.Crafting.Session, Environment.TickCount64);
             overlay.Dismiss();
-            SetStatus("Hover boots in PoE2 and press Ctrl+Shift+D within 45 seconds. F10 cancels.");
+            SetStatus("Hover your armour in PoE2 and press Ctrl+Shift+D within 45 seconds. F10 cancels.");
         };
         overlay.DashboardView.ProfileSelected += async id => await SelectProfileAsync(overlay, id);
         overlay.DashboardView.ProfileSaved += async (name, rename) => await SaveProfileAsync(overlay, name, rename);

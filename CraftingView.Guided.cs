@@ -62,7 +62,7 @@ public partial class CraftingView
         GuidedTab.IsEnabled = _project != null;
         GuidedTab.Style = (Style)FindResource(active ? "NavActive" : "Nav");
         WorkbenchTab.Style = (Style)FindResource(active || lab ? "Nav" : "NavActive");
-        ScanExisting.Content = active && _project?.Details.Current != null ? "Scan result" : "Scan boots";
+        ScanExisting.Content = active && _project?.Details.Current != null ? "Scan result" : "Scan item";
         ScanExisting.Style = (Style)FindResource("PrimaryButton");
         Workbench.Visibility = active || lab ? Visibility.Collapsed : Visibility.Visible;
         Guided.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
@@ -107,7 +107,7 @@ public partial class CraftingView
         Removal.IsEnabled = project.Details.Locks?.Length is not > 0;
         Removal.IsChecked = Removal.IsEnabled && project.Details.AllowRemoval;
         MethodNote.Text = (Removal.IsEnabled ? "Removal can lose any roll. With multiple rolls and omens, two can be lost. " : "Locks block removal. ") +
-            "Matching upgrade essences appear automatically. Enable removal for Chaos, rare essences and alloys.";
+            "Matching upgrade essences appear automatically. Enable removal for Chaos, rare essences, alloys and Forgemarks.";
         TargetList.Text = string.Join("\n", project.Target.Mods.Select(id =>
             (project.Details.Current?.Item.Rows.Any(r => r.Mod == id) == true ? "✓ " : "○ ") +
             (_catalog.Mods.TryGetValue(id, out var mod) ? mod.Label : "Unknown tier")));
@@ -147,7 +147,7 @@ public partial class CraftingView
     {
         if (_project == null) return;
         _compare = true;
-        var name = $"Fresh boots {DateTime.Now:HH-mm-ss}";
+        var name = $"Fresh {_catalog.Slot.Name()} {DateTime.Now:HH-mm-ss}";
         var target = _project.Target with { Level = null };
         if (Save(NewCraft(name, target)))
             Message.Text = "Separate project created. Inspect a fresh base here. Your original item and locks are unchanged.";
@@ -211,7 +211,7 @@ public partial class CraftingView
             StepRisk.Text += " A later replacement risks existing rolls. Recheck after each scan.";
         Preflight.Text = route.Fresh
             ? "Inspect a normal base matching the example above before using any materials."
-            : $"For this step, have {string.Join(" and ", method.Materials.Select(m => "1 × " + m))}. Verify the same {method.From.ToLowerInvariant()} boots, standard rules matching {BootActions.Version} and no active omens or special effects. Stop if unsure.";
+            : $"For this step, have {string.Join(" and ", method.Materials.Select(m => "1 × " + m))}. Verify the same {method.From.ToLowerInvariant()} item, standard rules matching {BootActions.Version} and no active omens or special effects. Stop if unsure.";
         Ready.Visibility = route.Fresh ? Visibility.Collapsed : Visibility.Visible;
         Recovery.Text = method.Removes
             ? "Stop after one attempt and rescan. If a desired roll disappears, review the revised target gaps before proceeding."
@@ -220,10 +220,18 @@ public partial class CraftingView
         if (Policy.Certain(step)) Outcomes.Header = "Modeled goal guaranteed · review outcomes";
         if (method.Reveals)
         {
-            StepEffect.Text = "Adds an unrevealed suffix. At the Well of Souls, look for the exact target in the offered choices.";
-            StepRisk.Text = "The target may be absent. The suffix slot is consumed. Never repeat the Rib on a desecrated item.";
+            StepEffect.Text = $"Adds an unrevealed {method.Side}. At the Well of Souls, look for the exact target in the offered choices.";
+            StepRisk.Text = $"The target may be absent. The {method.Side} slot is consumed. Never repeat the Rib on a desecrated item.";
             Recovery.Text = "If absent, stop and inspect the choices. Rescan after selecting. Do not spend another currency on an unrevealed result.";
-            Outcomes.Header = "Candidate suffixes · actual choices unknown";
+            Outcomes.Header = "Candidate modifiers · actual choices unknown";
+        }
+        if (method.MarkedId != null)
+        {
+            StepEffect.Text = $"Replace only {method.Mark} with one random fractured {method.Side}.";
+            StepRisk.Text = "The replacement is permanent, even on a miss. You cannot reforge this item again.";
+            Preflight.Text += " Confirm that your league supports Forgemarks and the item has no other marks.";
+            Recovery.Text = "Check that only the chosen roll is marked. Reforge once and scan the result.";
+            Outcomes.Header = "Marked roll and possible permanent replacements";
         }
         if (method.Omen == "Omen of Light")
             StepRisk.Text = "This removes the desecrated modifier permanently. Check the listed loss.";
@@ -237,8 +245,8 @@ public partial class CraftingView
                 string.Join("\n", step.AfterLoss[a.Id].Select(g => "  + " + g.Label)))).ToArray();
         if (route.Fresh && _project.Details.Current != null)
         {
-            Preflight.Text = "Preview for a different pair. Create a separate project below to keep your current boots and locks.";
-            ScanExisting.Content = "Scan current boots";
+            Preflight.Text = "Preview for a different item. Create a separate project below to keep your current item and locks.";
+            ScanExisting.Content = "Scan current item";
         }
     }
 
@@ -269,7 +277,7 @@ public partial class CraftingView
             _chosen is not CraftRoute { Fresh: false } route) return;
         try
         {
-            if (_ruleError != null || _store.LoadRules().Version != _catalog.Version)
+            if (ActiveRuleError != null || (_catalog.Slot == ArmourSlot.Boots && _store.LoadRules().Version != _catalog.Version))
             {
                 Ready.IsChecked = false;
                 Instruction.Text = "Rules changed or unavailable. Reopen Crafting and review Rules.";
@@ -292,8 +300,10 @@ public partial class CraftingView
                 return;
             }
             _prepared = new(Session, replay.Steps[0]);
-            Instruction.Text = (method.Omen != null ? $"Activate only {method.Omen}. " : "") +
-                $"Right-click one {method.Currency}, then left-click these boots once. " +
+            Instruction.Text = method.MarkedId != null
+                ? $"Use one {method.Currency} and mark only {method.Mark}. Verify that single mark at the Reforging Bench. Reforge once and rescan."
+                : (method.Omen != null ? $"Activate only {method.Omen}. " : "") +
+                $"Right-click one {method.Currency}, then left-click this item once. " +
                 (method.Reveals ? "Reveal at the Well of Souls. Choose the exact target only if offered. Rescan." : "Rescan before continuing.");
         }
         catch (Exception ex) when (RuleFailure(ex))
@@ -347,10 +357,15 @@ public partial class CraftingView
         SpendEditor.Visibility = Visibility.Visible;
         ScanExisting.Style = (Style)FindResource(typeof(Button));
         SpendScroll.ScrollToTop();
-        var proposal = attempt.Confirmation == null ? BootActions.All.FirstOrDefault(m => m.Label == attempt.Proposed) : null;
+        var ribs = new[] { OddsModel.GnawedRib, OddsModel.PreservedRib, OddsModel.AncientRib }
+            .SelectMany(m => new[] { m, m with { Omen = "Omen of Sinistral Necromancy" }, m with { Omen = "Omen of Dextral Necromancy" } });
+        var proposal = attempt.Confirmation == null ? _catalog.Methods.Concat(ribs).FirstOrDefault(m => m.Label == attempt.Proposed) : null;
         var first = attempt.Lines.FirstOrDefault(l => !l.Material.StartsWith("Omen of ")) ?? attempt.Lines.FirstOrDefault();
         var currency = first?.Material ?? proposal?.Currency;
-        var names = BootActions.All.Select(a => a.Currency)
+        var hides = new[] { OddsModel.ScarletHide, OddsModel.IncurableHide, OddsModel.UndyingHide };
+        if (attempt.Confirmation == null && proposal == null)
+            currency ??= hides.FirstOrDefault(h => attempt.Proposed?.StartsWith(h.Currency + " · mark ",StringComparison.Ordinal) == true)?.Currency;
+        var names = _catalog.Methods.Concat(hides).Select(a => a.Currency)
             .Concat(_catalog.Rules.Materials.Where(n => !n.StartsWith("Omen of ")))
             .Concat(_catalog.Rules.Sockets.Select(s => s.Name)).Distinct().Order().Prepend("Choose currency").Append("Other").ToArray();
         SpentMethod.ItemsSource = names;

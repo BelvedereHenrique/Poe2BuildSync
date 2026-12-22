@@ -76,7 +76,7 @@ public class SolverAuditTests
         details = details with { AllowTiered = true };
         Assert.Equal(2,planner.AllowedForges(details,40).Length);
         Assert.Equal(3,planner.AllowedForges(details,60).Length);
-        Assert.Empty(planner.AllowedForges(details,65));
+        Assert.Equal(new[] { OddsModel.IncurableHide, OddsModel.UndyingHide },planner.AllowedForges(details,65));
         Assert.Empty(planner.AllowedForges(details with { Locks = [new Evidence("Prefix","Keep")] },60));
     }
 

@@ -126,7 +126,7 @@ internal sealed partial class ProjectStore(string path)
         while (reader.Read())
         {
             var target = JsonSerializer.Deserialize<Target>(reader.GetString(2));
-            if (target?.Mods == null || target.Mods.Any(string.IsNullOrEmpty))
+            if (target?.Mods == null || !Enum.IsDefined(target.Slot) || target.Mods.Any(string.IsNullOrEmpty))
                 throw new InvalidDataException("Unreadable crafting target.");
             result.Add(new(reader.GetGuid(0), profile, reader.GetString(1), target, reader.GetInt64(3))
             {

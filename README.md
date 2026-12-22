@@ -24,6 +24,18 @@ For manual analysis, copy the item with **Ctrl+C** in PoE2, paste it into **Anal
 
 The comparison prefers the equipment shown in the selected Mobalytics variant. It lists the example item's published properties, implicit and explicit modifiers, and requirements, including rows with no equivalent on your item. Numeric differences are shown where the values can be compared directly. Slots without an example item use the exported Build Planner notes. Resync an older registration to load the full Mobalytics item data.
 
+## Plan an armour craft
+
+Press **F10** to open Crafting. Choose **Body Armour**, **Helmet**, **Gloves** or **Boots** beside **Plan from scratch**. You can also scan an item with **Ctrl+Shift+D** after choosing **Scan my armour**, paste English item text, or import equipment from a synced build. Scans and imports detect the slot automatically.
+
+Choose exact affix tiers, mark rolls to keep and compare routes. After each action, scan again and confirm spending. Use **Rules** to review coverage for that slot. Odds use community estimates. Check the game version and the proposed action before spending currency.
+
+Open **Crafting methods** to include more options. Compatible magic-to-rare essences appear automatically. Enable **Risk losing modifiers** for rare essence replacements, alloys and Forgemarks. To target a different tier of an existing roll, clear **Only compatible affixes** in the target picker. Higher-grade hides also need **Greater and Perfect orbs and Forgemarks**. A reforged roll is permanent, even on a miss.
+
+Enable **Desecration with Abyss bones** for Well of Souls routes. Keep **Include reviewed omens** on when both prefixes and suffixes are open. A desired reveal may be absent. Scan the result before continuing.
+
+See [crafting coverage](docs/crafting-solver.md#armour-model) for supported methods and exclusions.
+
 ## Gear dashboard
 
 Press **F11** while PoE2 or the overlay has focus to open the gear dashboard. You can also select **Home** on the right of the item overlay or **Analyze → Open gear dashboard** in the desktop app. Use the back arrow to return to the item comparison, **Settings** to open the desktop settings, or **Space** to close the overlay.

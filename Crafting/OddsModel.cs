@@ -72,6 +72,7 @@ internal sealed class OddsModel : ICraftModel<ulong, CraftMethod>
     private readonly int _goal;
     private ulong? _root;
     private int[] _lowest = [];
+    private readonly Dictionary<int, Affix?> _observed = [];
 
     internal ulong Fresh => 0;
     internal int Kinds => _rare.Side.Length;
@@ -99,7 +100,9 @@ internal sealed class OddsModel : ICraftModel<ulong, CraftMethod>
         }
         var all = pool.Concat(grantMods.Values.SelectMany(g => g ?? [])).Concat(extras?.Known ?? [])
             .DistinctBy(a => a.Id).ToArray();
-        static string ClassKey(Affix a) => a.Side + "|" + string.Join("+", a.Groups.Order(StringComparer.Ordinal));
+        // An exclusive modifier can share a group with an ordinary one without sharing its types.
+        static string ClassKey(Affix a) => a.Side + "|" + string.Join("+", a.Groups.Order(StringComparer.Ordinal)) +
+            (a.Natural ? "" : "|special");
         var classes = all.GroupBy(ClassKey).Select(g => g.ToArray()).ToArray();
         if (classes.Any(c => c.Count(a => _targets.Contains(a.Id)) > 1))
             throw new NotSupportedException("Two targets share a modifier group.");
@@ -188,6 +191,7 @@ internal sealed class OddsModel : ICraftModel<ulong, CraftMethod>
         if (index < 0) throw new NotSupportedException("Unsupported rarity.");
         var tokens = new List<int>();
         var levels = new List<(int Token, int Level)>();
+        if (root) _observed.Clear();
         foreach (var mod in mods)
         {
             if (!For(index).KindOf.TryGetValue(mod.Id, out var kind)) throw new NotSupportedException($"{mod.Text} has no odds model yet.");
@@ -195,6 +199,7 @@ internal sealed class OddsModel : ICraftModel<ulong, CraftMethod>
                 (mod.Fractured ? FractureFlag : 0) | (mod.Desecrated ? DesecratedFlag : 0));
             tokens.Add(token);
             levels.Add((token, mod.Level));
+            if (root && !_observed.TryAdd(token, mod)) _observed[token] = null;
         }
         if (tokens.Count > 6) throw new NotSupportedException("Unsupported item layout.");
         var state = Pack(index, tokens);
@@ -306,7 +311,17 @@ internal sealed class OddsModel : ICraftModel<ulong, CraftMethod>
     }
 
     private static int SideOf(CraftMethod method) => method.Side switch { "prefix" => 0, "suffix" => 1, _ => -1 };
-    private static ulong TypesOn(Layout layout, List<int> tokens) => tokens.Aggregate(0UL, (mask, t) => mask | layout.Types[KindOf(t)]);
+    private static ulong TypesOn(Layout layout, List<int> tokens)
+    {
+        ulong mask = 0;
+        foreach (var token in tokens)
+        {
+            var types = layout.Types[KindOf(token)];
+            if (types == 0) return 0; // An unknown type could change the entire draw pool.
+            mask |= types;
+        }
+        return mask;
+    }
 
     // Every outcome of one action with its chance. Null when the action is illegal or unmodeled here.
     // Whittle lists the positions of the lowest-level modifiers, known only for the scanned item.
@@ -432,7 +447,7 @@ internal sealed class OddsModel : ICraftModel<ulong, CraftMethod>
                 result.Known ? o.Chance : null)).ToArray(), _cost(method));
         }
         if (rarity == 2 && _extras != null)
-            foreach (var move in Extras(layout, tokens, _extras)) yield return move;
+            foreach (var move in Extras(layout, tokens, _extras, state == _root ? _observed : null)) yield return move;
         if (_restart is { } price && (state & ~Scanned) != Fresh && tokens.All(t => (t & LockFlag) == 0))
             yield return new(Restart, [new(Fresh, 1)], price);
     }
@@ -442,7 +457,8 @@ internal sealed class OddsModel : ICraftModel<ulong, CraftMethod>
         new(action, outcomes.Select(o => new Branch<ulong>(Pack(2, o.Tokens), known ? o.Chance : null)).ToArray(), cost);
 
     // Fracturing, forging and desecration on a rare item.
-    private static IEnumerable<Move<ulong, CraftMethod>> Extras(Layout layout, List<int> tokens, OddsExtras extras)
+    private static IEnumerable<Move<ulong, CraftMethod>> Extras(Layout layout, List<int> tokens, OddsExtras extras,
+        Dictionary<int, Affix?>? observed)
     {
         bool fractured = tokens.Any(t => (t & FractureFlag) != 0);
         bool desecrated = tokens.Any(t => (t & DesecratedFlag) != 0);
@@ -491,14 +507,16 @@ internal sealed class OddsModel : ICraftModel<ulong, CraftMethod>
                 }
                 if (stuck || current.Count == 0) continue;
                 var sides = marks.Select(i => layout.Side[KindOf(tokens[i])]).Distinct().ToArray();
+                var exact = marks.Length == 1 ? observed?.GetValueOrDefault(tokens[marks[0]]) : null;
                 yield return RareMove(forge with
                 {
-                    Mark = string.Join(" and ", marks.Select(i => layout.Display[KindOf(tokens[i])])),
+                    MarkedId = exact?.Id,
+                    Mark = exact?.Label ?? string.Join(" and ", marks.Select(i => layout.Display[KindOf(tokens[i])])),
                     Side = sides.Length == 1 ? sides[0] == 0 ? "prefix" : "suffix" : null
                 }, current, table.Weighted, extras.Price(forge.Currency) * marks.Length);
             }
         }
-        if (desecrated || tokens.Count >= 6) yield break;
+        if (fractured || desecrated || tokens.Count >= 6) yield break;
         int prefixes = tokens.Count(t => layout.Side[KindOf(t)] == 0), suffixes = tokens.Count - prefixes;
         foreach (var bone in extras.Bones)
         for (int side = 0; side < 2; side++)

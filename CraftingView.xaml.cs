@@ -10,7 +10,15 @@ namespace Poe2BuildSync;
 
 public partial class CraftingView : System.Windows.Controls.UserControl
 {
-    private BootCatalog _catalog = new();
+    private BootCatalog _catalog;
+    private BootCatalog _boots = new();
+    private BootCatalog CatalogFor(ArmourSlot slot) => slot == ArmourSlot.Boots ? _boots :
+        slot == _catalog.Slot ? _catalog : new(slot: slot);
+    private void BindBases()
+    {
+        BasePicker.ItemsSource = _catalog.Craftable.Prepend(new BootBase("", $"Any standard {_catalog.Slot.Name()}", 0, []))
+            .Select(b => new { b.Id, Label = b.Id.Length == 0 ? b.Name : b.Label }).ToArray();
+    }
     private readonly ProjectStore _store;
     private Guid _profile;
     private CraftProject? _project;
@@ -22,20 +30,22 @@ public partial class CraftingView : System.Windows.Controls.UserControl
 
     internal CraftingView(ProjectStore store)
     {
+        _catalog = _boots;
         _store = store;
         InitializeComponent();
         Priority.ItemsSource = new[] { "Fewer materials", "Narrower roll pool" };
         Priority.SelectedIndex = 0;
         Filter.ItemsSource = new[] { "All sources", "Prefixes", "Suffixes", "Special sources" };
         Filter.SelectedIndex = 0;
-        BasePicker.ItemsSource = _catalog.Craftable.Prepend(new BootBase("", "Any standard boots", 0, [])
-            ).Select(b => new { b.Id, Label = b.Id.Length == 0 ? b.Name : b.Label }).ToArray();
+        SlotPicker.ItemsSource = Enum.GetValues<ArmourSlot>().Select(slot => new { Slot = slot, Label = slot.Name() }).ToArray();
+        SlotPicker.SelectedIndex = 0;
+        BindBases();
         BasePicker.SelectedValuePath = "Id";
         Level.ItemsSource = Enumerable.Range(1, 100).Select(n => n.ToString()).Prepend("Any item level").ToArray();
         RuleLabel(null);
     }
 
-    private Target Blank => new(_catalog.Version, null, null, []);
+    private Target Blank => new(_catalog.Version, null, null, [], _catalog.Slot);
 
     internal void Open(CharacterProfile profile)
     {
@@ -45,8 +55,8 @@ public partial class CraftingView : System.Windows.Controls.UserControl
         _family = null;
         _lab = _guided = _compare = false;
         CloseRulePanel();
-        try { _catalog = _store.LoadRules(); _ruleError = null; }
-        catch (Exception ex) when (RuleFailure(ex)) { _ruleError = ex.Message; _catalog = new(); }
+        try { _boots = _store.LoadRules(); _ruleError = null; }
+        catch (Exception ex) when (RuleFailure(ex)) { _ruleError = ex.Message; _boots = new(); }
         CloseDelete();
         CloseReview();
         _profile = profile.Id;
@@ -83,6 +93,21 @@ public partial class CraftingView : System.Windows.Controls.UserControl
     {
         _loading = true;
         if (_project?.Id != project?.Id) _family = null;
+        var catalog = CatalogFor(project?.Target.Slot ?? ArmourSlot.Boots);
+        if (_catalog != catalog)
+        {
+            _analysisCancel?.Cancel();
+            _analyzed = null;
+            _analysis = null;
+            _odds = null;
+            _weights = null;
+            _market = null;
+            _marketNote = null;
+            _prepared = null;
+            _catalog = catalog;
+            BindBases();
+        }
+        SlotPicker.SelectedValue = _catalog.Slot;
         _project = project;
         RuleLabel(project);
         Projects.Visibility = project == null ? Visibility.Collapsed : Visibility.Visible;
@@ -102,7 +127,7 @@ public partial class CraftingView : System.Windows.Controls.UserControl
 
     private void RefreshTarget(Target target)
     {
-        var result = WithLocks(target);
+        var result = WithLocks(target, checkingReveal: true);
         var rows = target.Mods.Where(_catalog.Mods.ContainsKey).Select(id => _catalog.Mods[id]).ToArray();
         var editable = _project != null && target.Version == _catalog.Version &&
             rows.Length == target.Mods.Length && BasePicker.SelectedIndex >= 0 && Level.SelectedIndex >= 0;
@@ -110,8 +135,11 @@ public partial class CraftingView : System.Windows.Controls.UserControl
         Selected.ItemsSource = rows;
         ShowCurrent(_project, editable);
         Slots.Text = $"Prefixes  {rows.Count(a => a.Side == "prefix")} / 3     Suffixes  {rows.Count(a => a.Side == "suffix")} / 3";
+        var reveal = result.Status == PoolStatus.Eligible && rows.Any(a => a.Special == "Desecration" &&
+            _project?.Details.Current?.Item.Rows.Any(r => r.Desecrated && r.Mod == a.Id) != true);
         var (label, brush) = result.Status switch
         {
+            PoolStatus.Eligible when reveal => ("Conditional · Well of Souls", "PendingBrush"),
             PoolStatus.Eligible when rows.Any(a => a.Special != null) => ("Special source · check Guided Craft", "PendingBrush"),
             PoolStatus.Eligible => ("✓ Eligible in natural pool", "SuccessBrush"),
             PoolStatus.Conflict => ("× Natural pool blocked", "DangerBrush"),
@@ -120,9 +148,10 @@ public partial class CraftingView : System.Windows.Controls.UserControl
         };
         Verdict.Text = label;
         Verdict.Foreground = (Brush)FindResource(brush);
-        Reason.Text = result.Status != PoolStatus.Empty ? result.Reason :
-            _project?.Details.Current == null ? "Add an exact tier from the list. Scan boots to filter by their current rolls." :
-            "Choose the exact tiers you want on these boots.";
+        Reason.Text = reveal ? "The exact suffix may be absent from the choices. Check Crafting methods for Abyss bones." :
+            result.Status != PoolStatus.Empty ? result.Reason :
+            _project?.Details.Current == null ? "Add an exact tier from the list. Scan an item to filter by its current rolls." :
+            "Choose the exact tiers you want on this item.";
         if (result.Status == PoolStatus.Empty && _project?.Details.Current?.Item is { Rarity: "Rare" } item &&
             item.Flags.Length == 0 && item.Rows.All(r => r.Source == "Implicit" || r.Mod != null && _catalog.Mods.ContainsKey(r.Mod)))
         {
@@ -159,7 +188,7 @@ public partial class CraftingView : System.Windows.Controls.UserControl
           {
               var target = _project?.Target ?? Blank;
               var proposed = target with { Mods = [..target.Mods, a.Id] };
-              var preview = WithLocks(proposed);
+              var preview = WithLocks(proposed, checkingReveal: true);
               var reason = preview.Status == PoolStatus.Eligible
                   ? _catalog.AdditionBlock(proposed, a, _project?.Details.Current?.Item)
                   : preview.Reason;

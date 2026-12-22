@@ -14,8 +14,8 @@ public partial class WelcomeTour : System.Windows.Controls.UserControl
         ("Compare an item",
          "Run PoE2 in Windowed or Windowed Fullscreen. Hover over an item and use the shortcut below to compare it with your active build.",
          "Ctrl + Shift + D", "Use Save as equipped to update your dashboard. Press Space to close the overlay when you’re done."),
-        ("Plan a pair of boots",
-         "Name a project in the Workbench, then add exact prefixes and suffixes. Change the item level to see which bases match. Projects save automatically.",
+        ("Plan an armour craft",
+         "Choose body armour, a helmet, gloves or boots, then add exact prefixes and suffixes. Change the item level to see which bases match. Projects save automatically.",
          "F10", "Choose your goals, compare routes and scan after each roll. Check the rules before spending.")
     ];
 

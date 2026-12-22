@@ -226,7 +226,7 @@ public partial class CraftingView
         VirtualRoll.ItemsSource = null;
         VirtualRoll.Visibility = TryStep.Visibility = canTry ? Visibility.Visible : Visibility.Collapsed;
         VirtualGain.Visibility = Visibility.Collapsed;
-        VirtualStatus.Text = "Scan boots and select a current-item route to try a virtual action.";
+        VirtualStatus.Text = "Scan an item and select a current-item route to try a virtual action.";
         CompareStrategies(branch);
         if (route == null) return;
         var step = route.Steps[0];
@@ -302,7 +302,7 @@ public partial class CraftingView
         var item = _sandbox!.Current.Details.Current!.Item;
         var pool = new RoutePlanner(_catalog).NextDraw(item,step,_draws);
         VirtualStatus.Text = step.Method.Label + " · " + (step.Method.Removes ? "Choose a loss." : "Choose an outcome.") +
-            " Real boots and spend stay unchanged." +
+            " Real gear and spend stay unchanged." +
             (_draws.Count == 0 ? "" : "\nSelected · " + string.Join(", ",_draws.Select(a=>a.Text)));
         var preferred = (step.Extra ?? []).Prepend(step.Roll);
         VirtualRoll.ItemsSource = pool.OrderByDescending(a=>a == step.Roll).ThenByDescending(preferred.Contains).ToArray();

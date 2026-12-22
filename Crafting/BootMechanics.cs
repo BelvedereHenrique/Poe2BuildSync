@@ -2,8 +2,17 @@ namespace Poe2BuildSync.Crafting;
 
 internal static partial class BootActions
 {
+    internal static CraftMethod[] ForSlot(ArmourSlot slot, Affix[] sources)
+    {
+        if (slot == ArmourSlot.Boots) return All;
+        var grants = sources.Where(a => a.Supported).Select(a => (a.Special!, a.Id)).ToList();
+        if (slot == ArmourSlot.Helmet) grants.Add(("Essence of Hysteria", "GlobalMinionSpellSkillGemLevel1"));
+        if (slot == ArmourSlot.BodyArmour) grants.Add(("Essence of Hysteria", "AttackerTakesDamage6"));
+        return BuildMethods(slot, grants);
+    }
+
     // Match exact ranges, not translated stat labels. See docs/crafting-mechanics.md.
-    private static CraftMethod[] BuildMethods()
+    private static CraftMethod[] BuildMethods(ArmourSlot slot = ArmourSlot.Boots, IEnumerable<(string, string)>? grants = null)
     {
         List<CraftMethod> actions = [Transmute, Augment, Regal, Exalt, Prefix, Suffix, Annul];
         void Pair(CraftMethod action, string type)
@@ -21,7 +30,7 @@ internal static partial class BootActions
         actions.Add(chaos);
         Pair(chaos, "Erasure");
         actions.Add(chaos with { Omen = "Omen of Whittling" });
-        foreach (var (currency, id) in new[] {
+        foreach (var (currency, id) in grants ?? new[] {
             ("Essence of Hysteria", "MovementVelocity5"), ("Essence of Horror", "EssenceLocalRuneAndSoulCoreEffect1"),
             ("Mystic Alloy", "AlloySpiritOnBoots1"), ("Cyclonic Alloy", "AlloySkillEffectDuration1"),
             ("Sovereign Alloy", "AlloyLocalWardIncreasePercent1"),
@@ -53,13 +62,19 @@ internal static partial class BootActions
                 actions.Add(Regal with { Currency = $"{grade}Essence of {name}", Grants = ids });
             }
         }
-        Essence("the Body", "IncreasedLife", 3, 6, 7);
-        Essence("the Mind", "IncreasedMana", 3, 6, 7);
+        if (slot is ArmourSlot.BodyArmour or ArmourSlot.Helmet) Essence("the Body", "IncreasedLife", 3, 7, 8);
+        else Essence("the Body", "IncreasedLife", 3, 6, 7);
+        if (slot != ArmourSlot.BodyArmour)
+        {
+            Essence("the Mind", "IncreasedMana", 3, 6, 7);
+            Essence("Opulence", "ItemFoundRarityIncrease", 1, 2, 3);
+        }
+        if (slot == ArmourSlot.Gloves)
+            actions.Add(Regal with { Currency = "Greater Essence of Battle", Grants = "IncreasedAccuracy7" });
         Essence("Ruin", "ChaosResist", 1, 2, 4);
         Essence("Insulation", "FireResist", 2, 4, 6);
         Essence("Thawing", "ColdResist", 2, 4, 6);
         Essence("Grounding", "LightningResist", 2, 4, 6);
-        Essence("Opulence", "ItemFoundRarityIncrease", 1, 2, 3);
         // Enhancement grants the defence roll of the base's own type. Only one of these is ever in a base's pool.
         Essence("Enhancement", "LocalIncreasedPhysicalDamageReductionRatingPercent|LocalIncreasedEvasionRatingPercent|" +
             "LocalIncreasedEnergyShieldPercent|LocalIncreasedArmourAndEvasion|LocalIncreasedArmourAndEnergyShield|" +
@@ -72,10 +87,31 @@ internal static partial class BootActions
 
 internal sealed partial class RoutePlanner
 {
+    // The odds model can explore multiple marks. Guidance names one exact roll and
+    // stops at the bench result, since every revealed replacement is permanent.
+    private void OfferForgemarks(State state, CraftProject project, Affix[] pool, int level, Offer offer)
+    {
+        if (state.Rarity != "Rare" || state.Mods.Length < 2 ||
+            state.Mods.Any(a => a.Fractured || a.Desecrated || !a.Natural)) return;
+        var goals = project.Target.Mods;
+        var remaining = goals.Except(state.Mods.Select(a => a.Id)).ToArray();
+        if (remaining.Length != 1 || catalog.Mods[remaining[0]] is not { Natural: true } desired) return;
+        foreach (var hide in AllowedForges(project.Details, level))
+        foreach (var loss in state.Mods.Where(a => a.Side == desired.Side && !goals.Contains(a.Id)))
+        {
+            if (desired.Level < hide.Floor) continue;
+            var mark = hide with { Mark = loss.Label, MarkedId = loss.Id, Side = loss.Side };
+            var branches = ReplacementPools(state, mark, pool);
+            if (branches == null || !branches.TryGetValue(loss.Id, out var gains) || !gains.Contains(desired)) continue;
+            offer(mark.Label, state, [new(mark,loss,[loss],false,desired,branches)], false);
+        }
+    }
+
     private Dictionary<string, Affix[]>? ReplacementPools(State state, CraftMethod method, Affix[] pool)
     {
         // Do not infer that a forced mod can bypass an occupied group or a full side.
-        var addition = BootActions.Exalt with { Grants = method.Grants, Floor = method.Floor };
+        var addition = BootActions.Exalt with { Grants = method.Grants, Floor = method.Floor,
+            Side = method.MarkedId == null ? null : method.Side };
         if (method.Grants != null && catalog.Mods[method.Grants] is { Special: not null } forced)
         {
             if (!forced.Supported || forced.Special != method.Currency) return null;
@@ -108,7 +144,7 @@ internal sealed partial class RoutePlanner
         // speculative filler to an existing rare just to make a replacement possible.
         if (start.Rarity != "Rare" && details.AllowRemoval && details.Locks is not { Length: > 0 })
         {
-            foreach (var method in BootActions.All.Where(m => m.Replaces && m.Omen == null &&
+            foreach (var method in catalog.Methods.Where(m => m.Replaces && m.Omen == null &&
                          m.Grants != null && missing.Contains(m.Grants) && !catalog.Mods[m.Grants].Natural))
             {
                 var required = targets.Where(t => t != method.Grants).ToArray();
@@ -128,7 +164,7 @@ internal sealed partial class RoutePlanner
         }
 
         // Reserve the desired essence tier for promotion, even when it is the only target.
-        foreach (var method in BootActions.All.Where(m => m.From == "Magic" && m.Grants != null &&
+        foreach (var method in catalog.Methods.Where(m => m.From == "Magic" && m.Grants != null &&
                      m.Grants.Split('|').Any(missing.Contains) && start.Rarity != "Rare"))
         {
             var magic = start;
@@ -163,7 +199,7 @@ internal sealed partial class RoutePlanner
             }
         }
 
-        foreach (var method in BootActions.All.Where(m => !m.Reveals && m.From == start.Rarity && Allowed(m)))
+        foreach (var method in catalog.Methods.Where(m => !m.Reveals && m.From == start.Rarity && Allowed(m)))
         {
             if (method.Removes)
             {

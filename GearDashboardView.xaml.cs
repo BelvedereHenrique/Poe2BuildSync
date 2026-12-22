@@ -52,7 +52,7 @@ public partial class GearDashboardView : UserControl
     private sealed class Card(GuideEquipment guide, SavedItem? saved)
     {
         public GuideEquipment Item { get; } = guide;
-        public Visibility CraftVisibility { get; } = guide.Slot == "Boots1" ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility CraftVisibility { get; } = Poe2BuildSync.Crafting.Armour.GuideSlot(guide.Slot) != null ? Visibility.Visible : Visibility.Collapsed;
         public string Slot { get; } = EquippedGear.Label(guide.Slot);
         public string Guide { get; } = guide.Name;
         public string Equipped { get; } = saved is null ? "Your item · Uninspected" : $"Your item · {saved.Item.Name}";

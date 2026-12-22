@@ -5,8 +5,8 @@ internal sealed record CraftAnalysis(Reach Current, Reach? Fresh, bool Complete,
     IReadOnlySet<CraftMethod> Losses, CraftMethod? Next, (string Setting, Reach Reach)[] Unlocks)
 {
     internal static readonly string[] Unmodeled =
-        ["Omen of Whittling (depends on hidden item levels)", "Preserved Rib reveals (offered choices are unknown)",
-         "Corruption, fracturing, quality, sockets and other bases"];
+        ["Omen of Whittling (depends on hidden item levels)", "Abyss reveals (offered choices are unknown)",
+         "Corruption, Forgemarks, fracturing, quality, sockets and other bases"];
 
     internal MoveSafety Safety(CraftRoute route, bool hasItem) =>
         (route.Fresh && hasItem ? FreshMoves : Moves).GetValueOrDefault(route.Steps[0].Method, MoveSafety.Unknown);
@@ -40,7 +40,7 @@ internal sealed record CraftAnalysis(Reach Current, Reach? Fresh, bool Complete,
             if (Next != null)
                 lines.Add($"Suggested next · {Next.Label}. {Note(Moves[Next])}");
             if (Fresh is { } fresh && fresh > Current)
-                lines.Add($"On separate boots: {Short(fresh)}.");
+                lines.Add($"On a separate item: {Short(fresh)}.");
             foreach (var (setting, reach) in Unlocks)
                 lines.Add($"With “{setting}” on: {Short(reach)}.");
             lines.Add($"Checked {States:N0} distinct item states{(Complete ? "" : " before stopping")}. " +
@@ -197,7 +197,7 @@ internal sealed partial class RoutePlanner
 
     private BootModel Model(Setup setup, CraftDetails details, string[] targets, string[] locked) =>
         new(this, catalog, setup.Pool, targets, locked,
-            BootActions.All.Where(m => catalog.Enabled(m) && Allowed(m, details, setup.Level)).ToArray());
+            catalog.MethodsFor(setup.Basis, setup.Level).Where(m => Allowed(m, details, setup.Level)).ToArray());
 
     private CraftGraph<State, CraftMethod> Explore(Setup setup, CraftDetails details, State start, string[] targets,
         string[] locked, CancellationToken token)

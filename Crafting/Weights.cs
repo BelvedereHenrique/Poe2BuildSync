@@ -14,7 +14,7 @@ internal sealed record RollWeights(string Source, DateTimeOffset Fetched, Dictio
 {
     internal static string Fingerprint(BootCatalog catalog) => Hash(JsonSerializer.Serialize(new
     {
-        catalog.Version, catalog.Bases, catalog.Mods, catalog.Changes
+        WeightFormat = 2, catalog.Version, catalog.Bases, catalog.Mods, catalog.Changes
     }));
 
     private static string Hash(string data) => Convert.ToHexString(
@@ -43,12 +43,12 @@ internal sealed record RollWeights(string Source, DateTimeOffset Fetched, Dictio
     }
 
     private static string Shape(string text) => Regex.Replace(
-        Regex.Replace(text, @"\(?[+-]?\d+(\.\d+)?(\s*[-–—]\s*\d+(\.\d+)?)?\)?", "#"), @"\s+", " ").Trim().ToLowerInvariant();
+        Regex.Replace(text.Replace(" · ", ", "), @"\(?[+]?\d+(\.\d+)?(\s*[-–—]\s*\d+(\.\d+)?)?\)?", "#"), @"\s+", " ").Replace("+#", "#").Trim().ToLowerInvariant();
 
-    private static string? BaseName(string tag) => tag switch
+    private static string? BaseName(ArmourSlot slot, string tag) => tag switch
     {
-        "str_armour" => "Boots (STR)", "dex_armour" => "Boots (DEX)", "int_armour" => "Boots (INT)",
-        "str_dex_armour" => "Boots (STR/DEX)", "str_int_armour" => "Boots (STR/INT)", "dex_int_armour" => "Boots (DEX/INT)",
+        "str_armour" => $"{slot.Name()} (STR)", "dex_armour" => $"{slot.Name()} (DEX)", "int_armour" => $"{slot.Name()} (INT)",
+        "str_dex_armour" => $"{slot.Name()} (STR/DEX)", "str_int_armour" => $"{slot.Name()} (STR/INT)", "dex_int_armour" => $"{slot.Name()} (DEX/INT)",
         _ => null
     };
 
@@ -67,7 +67,7 @@ internal sealed record RollWeights(string Source, DateTimeOffset Fetched, Dictio
         var kinds = new Dictionary<string, Dictionary<string, int[]>>();
         foreach (var tag in catalog.Bases.Select(b => b.Tags[0]).Distinct())
         {
-            if (BaseName(tag) is not { } name || !bases.TryGetValue(name, out var baseId)) continue;
+            if (BaseName(catalog.Slot, tag) is not { } name || !bases.TryGetValue(name, out var baseId)) continue;
             var found = new Dictionary<string, (string Shape, int Weight, int[] Types)[]>();
             foreach (var mod in root.GetProperty("modifiers").GetProperty("seq").EnumerateArray())
             {
@@ -101,26 +101,30 @@ internal sealed record RollWeights(string Source, DateTimeOffset Fetched, Dictio
             }
             if (weights.Count > 0) { result[tag] = weights; kinds[tag] = typed; }
         }
-        if (result.Count == 0) throw new InvalidDataException("No boot weights matched this catalog.");
+        if (result.Count == 0) throw new InvalidDataException("No armour weights matched this catalog.");
         return new("Craft of Exile", fetched, result, kinds, Fingerprint(catalog), Hash(text));
     }
 }
 
 internal sealed partial class ProjectStore
 {
-    internal RollWeights? Weights()
+    internal RollWeights? Weights(ArmourSlot slot = ArmourSlot.Boots)
     {
         using var db = Open();
         using var cmd = db.CreateCommand();
-        cmd.CommandText = "SELECT data FROM RollWeights WHERE id=1";
+        cmd.CommandText = slot == ArmourSlot.Boots ? "SELECT data FROM RollWeights WHERE id=1" :
+            "CREATE TABLE IF NOT EXISTS ArmourWeights(slot TEXT PRIMARY KEY, data TEXT NOT NULL); SELECT data FROM ArmourWeights WHERE slot=$slot";
+        if (slot != ArmourSlot.Boots) cmd.Parameters.AddWithValue("$slot", slot.ToString());
         return cmd.ExecuteScalar() is string json ? JsonSerializer.Deserialize<RollWeights>(json) : null;
     }
 
-    internal void CacheWeights(RollWeights weights)
+    internal void CacheWeights(RollWeights weights, ArmourSlot slot = ArmourSlot.Boots)
     {
         using var db = Open();
         using var cmd = db.CreateCommand();
-        cmd.CommandText = "INSERT OR REPLACE INTO RollWeights VALUES(1,$data)";
+        cmd.CommandText = slot == ArmourSlot.Boots ? "INSERT OR REPLACE INTO RollWeights VALUES(1,$data)" :
+            "CREATE TABLE IF NOT EXISTS ArmourWeights(slot TEXT PRIMARY KEY, data TEXT NOT NULL); INSERT OR REPLACE INTO ArmourWeights VALUES($slot,$data)";
+        if (slot != ArmourSlot.Boots) cmd.Parameters.AddWithValue("$slot", slot.ToString());
         cmd.Parameters.AddWithValue("$data", JsonSerializer.Serialize(weights));
         cmd.ExecuteNonQuery();
     }

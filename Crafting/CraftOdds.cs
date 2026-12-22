@@ -32,7 +32,7 @@ internal sealed partial class RoutePlanner
     internal Dictionary<string, (string[]? Expected, string[]? Actual)> OddsProbe(CraftProject project, string rarity, string[] mods)
     {
         var setup = Prepare(project).Setup ?? throw new InvalidOperationException("Project is paused.");
-        var methods = BootActions.All.Where(m => catalog.Enabled(m) && Allowed(m, project.Details, setup.Level) && m.Draws == 1).ToArray();
+        var methods = catalog.MethodsFor(setup.Basis, setup.Level).Where(m => Allowed(m, project.Details, setup.Level) && m.Draws == 1).ToArray();
         var model = new OddsModel(setup.Pool, catalog.Mods, project.Target.Mods, methods, null, _ => 1, null, merge: false);
         var state = new State(rarity, mods.Select(id => catalog.Mods[id]).ToArray());
         var none = new HashSet<string>();
@@ -60,9 +60,9 @@ internal sealed partial class RoutePlanner
 
     internal CraftMethod[] AllowedForges(CraftDetails details, int level)
     {
-        if (level > OddsModel.ForgeLevel || details.Locks is { Length: > 0 }) return [];
+        if (details.Locks is { Length: > 0 }) return [];
         return new[] { OddsModel.ScarletHide, OddsModel.IncurableHide, OddsModel.UndyingHide }
-            .Where(m => catalog.Enabled(m) && Permitted(m, details, level)).ToArray();
+            .Where(m => (m != OddsModel.ScarletHide || level <= OddsModel.ForgeLevel) && catalog.Enabled(m) && Permitted(m, details, level)).ToArray();
     }
 
     // Optimal adaptive strategies under the odds model. Null when the plan is paused, a target needs a reveal,
@@ -73,6 +73,7 @@ internal sealed partial class RoutePlanner
     {
         var (setup, _) = Prepare(project);
         if (setup == null || setup.Reveals.Length > 0 || weights == null ||
+            weights.CatalogKey != null && weights.CatalogKey != RollWeights.Fingerprint(catalog) ||
             !weights.ByTag.TryGetValue(setup.Basis.Tags[0], out var table)) return null;
         var details = project.Details;
         var lab = details.Lab;
@@ -110,7 +111,7 @@ internal sealed partial class RoutePlanner
             return (double)value;
         }
         // Whittling needs modifier levels, which are only known for the scanned item. The model offers it there.
-        var methods = BootActions.All.Where(m => catalog.Enabled(m) && (Allowed(m, details, setup.Level) ||
+        var methods = catalog.MethodsFor(setup.Basis, setup.Level).Where(m => (Allowed(m, details, setup.Level) ||
             m.Omen == "Omen of Whittling" && details.AllowOmens && details.AllowRemoval)).ToList();
         var types = weights.Types?.GetValueOrDefault(setup.Basis.Tags[0]);
         if (types != null && (setup.Pool.Any(a => !types.TryGetValue(a.Id, out var tags) || tags.Length == 0) ||
@@ -120,15 +121,14 @@ internal sealed partial class RoutePlanner
         if (details.AllowOmens && types != null)
             methods.AddRange(new[] { OddsModel.HomogenisingExalt, OddsModel.HomogenisingRegal }.Where(catalog.Enabled));
         var cost = methods.ToDictionary(m => m, Price);
-        // Forgemark hides and the Gnawed Rib only work up to item level 64.
+        // Scarlet Hide and the Gnawed Rib only work up to item level 64.
         bool young = setup.Level <= OddsModel.ForgeLevel;
         var extras = new OddsExtras(setup.Level, Material,
             AllowedForges(details, setup.Level),
             catalog.Enabled(OddsModel.FracturingOrb),
-            details.AllowReveals ? new[] { young ? OddsModel.GnawedRib : null, OddsModel.PreservedRib, OddsModel.AncientRib }
-                .OfType<CraftMethod>().Where(catalog.Enabled).ToArray() : [],
+            details.AllowReveals ? AllowedBones(setup.Level).Where(catalog.Enabled).ToArray() : [],
             details.AllowOmens, details.AllowOmens && catalog.Enabled(OddsModel.Echo), types,
-            setup.State.Mods.Where(a => a.Special == "Desecration").ToArray(), details.AllowBatch,
+            setup.State.Mods.Where(a => a.Special != null).ToArray(), details.AllowBatch,
             name => catalog.Enabled(new CraftMethod(name, "Rare", "Rare")));
         double? restart = lab.BaseCost is decimal baseCost ? priced ? Math.Max((double)baseCost, 1e-9) : 1 : null;
         if (restart > limit) restart = null;
@@ -140,6 +140,9 @@ internal sealed partial class RoutePlanner
         if (extras.Bones.Length > 0) attempts.Add(("desecration", extras with { Bones = [] }));
         if (extras.Fracture) attempts.Add((extras.Bones.Length > 0 ? "desecration and the Fracturing Orb" : "the Fracturing Orb",
             extras with { Bones = [], Fracture = false }));
+        if (extras.Forges.Length > 0)
+            attempts.Add((extras.Bones.Length > 0 ? "desecration, fracturing and Forgemarks" : "fracturing and Forgemarks",
+                extras with { Bones = [], Fracture = false, Forges = [] }));
         OddsModel model = null!;
         CraftGraph<ulong, CraftMethod> graph = null!;
         string? dropped = null;
@@ -184,7 +187,7 @@ internal sealed partial class RoutePlanner
         var skipped = new List<string> { "Vaal Orb and other corruption (it ends the craft and cannot add a target tier)",
             "Bloodvials and exclusive abyssal modifiers (their weights are unpublished)", "recombination", "Hinekora's Lock" };
         if (setup.Level >= OddsModel.ExclusiveLevel) skipped.Add("suffix desecration from item level 65 (an exclusive modifier takes an option)");
-        if (!young) skipped.Add("Forgemark hides and the Gnawed Rib (item level 64 or lower only)");
+        if (!young) skipped.Add("Scarlet Hide and the Gnawed Rib (item level 64 or lower only)");
         notes.Add("Not evaluated · " + string.Join(", ", skipped) + ".");
         notes.Add("Forgemark, fracturing and desecration follow community guides. A desecration miss assumes one random option of the three.");
 

@@ -1,0 +1,1439 @@
+{"Version":"1.0.0.5.3","Bases":[
+  {"Id":"FourHelmetStr1","Name":"Rusted Greathelm","Drop":1,"Tags":["str_armour","ezomyte_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetStr2","Name":"Soldier Greathelm","Drop":12,"Tags":["str_armour","ezomyte_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetStr3","Name":"Wrapped Greathelm","Drop":16,"Tags":["str_armour","maraketh_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetStr4","Name":"Spired Greathelm","Drop":27,"Tags":["str_armour","maraketh_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetStr5","Name":"Elite Greathelm","Drop":33,"Tags":["str_armour","vaal_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetStr6","Name":"Warrior Greathelm","Drop":36,"Tags":["str_armour","vaal_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetStr7","Name":"Commander Greathelm","Drop":45,"Tags":["str_armour","karui_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetStr8","Name":"Fierce Greathelm","Drop":51,"Tags":["str_armour","karui_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetStr9","Name":"Sentinel Greathelm","Drop":54,"Tags":["str_armour","oriath_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetStr10","Name":"Goliath Greathelm","Drop":58,"Tags":["str_armour","oriath_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetStr11","Name":"Guardian Greathelm","Drop":61,"Tags":["str_armour","thebeast_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetDex1","Name":"Shabby Hood","Drop":1,"Tags":["dex_armour","ezomyte_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetDex2","Name":"Felt Cap","Drop":10,"Tags":["dex_armour","ezomyte_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetDex3","Name":"Lace Hood","Drop":16,"Tags":["dex_armour","maraketh_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetDex4","Name":"Swathed Cap","Drop":26,"Tags":["dex_armour","maraketh_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetDex5","Name":"Hunter Hood","Drop":33,"Tags":["dex_armour","vaal_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetDex6","Name":"Viper Cap","Drop":38,"Tags":["dex_armour","vaal_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetDex7","Name":"Corsair Cap","Drop":45,"Tags":["dex_armour","karui_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetDex8","Name":"Leatherbound Hood","Drop":50,"Tags":["dex_armour","karui_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetDex9","Name":"Velvet Cap","Drop":54,"Tags":["dex_armour","thebeast_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetDex10","Name":"Covert Hood","Drop":57,"Tags":["dex_armour","thebeast_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetDex11","Name":"Plumed Cap","Drop":61,"Tags":["dex_armour","thebeast_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetInt1","Name":"Twig Circlet","Drop":1,"Tags":["int_armour","ezomyte_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetInt2","Name":"Wicker Tiara","Drop":10,"Tags":["int_armour","ezomyte_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetInt3","Name":"Beaded Circlet","Drop":16,"Tags":["int_armour","maraketh_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetInt4","Name":"Chain Tiara","Drop":26,"Tags":["int_armour","maraketh_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetInt5","Name":"Feathered Tiara","Drop":33,"Tags":["int_armour","vaal_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetInt6","Name":"Gold Circlet","Drop":40,"Tags":["int_armour","vaal_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetInt7","Name":"Vermeil Circlet","Drop":45,"Tags":["int_armour","karui_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetInt8","Name":"Jade Tiara","Drop":50,"Tags":["int_armour","karui_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetInt9","Name":"Noble Circlet","Drop":54,"Tags":["int_armour","oriath_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetInt10","Name":"Twilight Tiara","Drop":59,"Tags":["int_armour","oriath_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetInt11","Name":"Magus Tiara","Drop":61,"Tags":["int_armour","thebeast_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetStrDex1","Name":"Brimmed Helm","Drop":5,"Tags":["str_dex_armour","ezomyte_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetStrDex2","Name":"Guarded Helm","Drop":11,"Tags":["str_dex_armour","ezomyte_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetStrDex3","Name":"Visored Helm","Drop":16,"Tags":["str_dex_armour","maraketh_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetStrDex4","Name":"Cowled Helm","Drop":26,"Tags":["str_dex_armour","maraketh_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetStrDex5","Name":"Shielded Helm","Drop":33,"Tags":["str_dex_armour","vaal_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetStrDex6","Name":"Closed Helm","Drop":45,"Tags":["str_dex_armour","karui_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetStrDex7","Name":"Decorated Helm","Drop":54,"Tags":["str_dex_armour","oriath_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetStrDex8","Name":"Gallant Helm","Drop":61,"Tags":["str_dex_armour","thebeast_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetStrDexUnique1","Name":"Ancient Visor","Drop":65,"Tags":["str_dex_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetStrInt1","Name":"Iron Crown","Drop":5,"Tags":["str_int_armour","ezomyte_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetStrInt2","Name":"Horned Crown","Drop":10,"Tags":["str_int_armour","ezomyte_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetStrInt3","Name":"Cultist Crown","Drop":16,"Tags":["str_int_armour","maraketh_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetStrInt4","Name":"Martyr Crown","Drop":28,"Tags":["str_int_armour","maraketh_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetStrInt5","Name":"Heavy Crown","Drop":33,"Tags":["str_int_armour","vaal_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetStrInt6","Name":"Spiritbone Crown","Drop":45,"Tags":["str_int_armour","karui_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetStrInt7","Name":"Lavish Crown","Drop":54,"Tags":["str_int_armour","oriath_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetStrInt8","Name":"Archon Crown","Drop":61,"Tags":["str_int_armour","thebeast_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetStrIntUnique1","Name":"Tenebrous Crown","Drop":65,"Tags":["str_int_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetDexInt1","Name":"Hewn Mask","Drop":5,"Tags":["dex_int_armour","ezomyte_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetDexInt2","Name":"Face Mask","Drop":10,"Tags":["dex_int_armour","ezomyte_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetDexInt3","Name":"Hooded Mask","Drop":16,"Tags":["dex_int_armour","maraketh_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetDexInt4","Name":"Veiled Mask","Drop":28,"Tags":["dex_int_armour","maraketh_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetDexInt5","Name":"Tribal Mask","Drop":33,"Tags":["dex_int_armour","vaal_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetDexInt6","Name":"Solid Mask","Drop":45,"Tags":["dex_int_armour","karui_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetDexInt7","Name":"Shaded Mask","Drop":54,"Tags":["dex_int_armour","oriath_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetDexInt8","Name":"Death Mask","Drop":61,"Tags":["dex_int_armour","thebeast_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetStrDexInt1","Name":"Grand Visage","Drop":65,"Tags":["str_dex_int_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetStr1Cruel","Name":"Corroded Greathelm","Drop":45,"Tags":["str_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetStr2Cruel","Name":"Mercenary Greathelm","Drop":48,"Tags":["str_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetStr3Cruel","Name":"Homeguard Greathelm","Drop":51,"Tags":["str_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetStr4Cruel","Name":"Elegant Greathelm","Drop":54,"Tags":["str_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetStr5Cruel","Name":"Noble Greathelm","Drop":59,"Tags":["str_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetDex1Cruel","Name":"Rotted Hood","Drop":45,"Tags":["dex_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetDex2Cruel","Name":"Wool Cap","Drop":48,"Tags":["dex_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetDex3Cruel","Name":"Narrow Hood","Drop":51,"Tags":["dex_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetDex4Cruel","Name":"Wrapped Cap","Drop":54,"Tags":["dex_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetDex5Cruel","Name":"Deerstalker Hood","Drop":59,"Tags":["dex_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetInt1Cruel","Name":"Druidic Circlet","Drop":45,"Tags":["int_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetInt2Cruel","Name":"Avian Tiara","Drop":48,"Tags":["int_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetInt3Cruel","Name":"Desert Circlet","Drop":51,"Tags":["int_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetInt4Cruel","Name":"Sandsworn Tiara","Drop":54,"Tags":["int_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetInt5Cruel","Name":"Jungle Tiara","Drop":59,"Tags":["int_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetStrDex1Cruel","Name":"Domed Helm","Drop":45,"Tags":["str_dex_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetStrDex2Cruel","Name":"Engraved Helm","Drop":48,"Tags":["str_dex_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetStrDex3Cruel","Name":"Soldier Helm","Drop":51,"Tags":["str_dex_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetStrDex4Cruel","Name":"Cabalist Helm","Drop":54,"Tags":["str_dex_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetStrDex5Cruel","Name":"Cassis Helm","Drop":59,"Tags":["str_dex_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetStrInt1Cruel","Name":"Mailed Crown","Drop":45,"Tags":["str_int_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetStrInt2Cruel","Name":"Forest Crown","Drop":48,"Tags":["str_int_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetStrInt3Cruel","Name":"Zealot Crown","Drop":51,"Tags":["str_int_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetStrInt4Cruel","Name":"Hallowed Crown","Drop":54,"Tags":["str_int_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetStrInt5Cruel","Name":"Inquisitor Crown","Drop":59,"Tags":["str_int_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetDexInt1Cruel","Name":"Oak Mask","Drop":45,"Tags":["dex_int_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetDexInt2Cruel","Name":"Bandit Mask","Drop":48,"Tags":["dex_int_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetDexInt3Cruel","Name":"Skulking Mask","Drop":51,"Tags":["dex_int_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetDexInt4Cruel","Name":"Pariah Mask","Drop":54,"Tags":["dex_int_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetDexInt5Cruel","Name":"Avian Mask","Drop":59,"Tags":["dex_int_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetStr2Endgame","Name":"Warmonger Greathelm","Drop":65,"Tags":["str_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetStr4Endgame","Name":"Masked Greathelm","Drop":70,"Tags":["str_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetStr5Endgame","Name":"Paragon Greathelm","Drop":75,"Tags":["str_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetStr7Endgame","Name":"Imperial Greathelm","Drop":80,"Tags":["str_armour","karui_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetDex2Endgame","Name":"Woven Cap","Drop":65,"Tags":["dex_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetDex4Endgame","Name":"Desert Cap","Drop":70,"Tags":["dex_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetDex5Endgame","Name":"Trapper Hood","Drop":75,"Tags":["dex_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetDex7Endgame","Name":"Freebooter Cap","Drop":80,"Tags":["dex_armour","karui_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetInt2Endgame","Name":"Skycrown Tiara","Drop":65,"Tags":["int_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetInt4Endgame","Name":"Sorcerous Tiara","Drop":70,"Tags":["int_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetInt5Endgame","Name":"Kamasan Tiara","Drop":75,"Tags":["int_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetInt8Endgame","Name":"Ancestral Tiara","Drop":80,"Tags":["int_armour","karui_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetStrDex2Endgame","Name":"Warded Helm","Drop":65,"Tags":["str_dex_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetStrDex4Endgame","Name":"Cryptic Helm","Drop":70,"Tags":["str_dex_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetStrDex5Endgame","Name":"Champion Helm","Drop":75,"Tags":["str_dex_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetStrDex6Endgame","Name":"Gladiatorial Helm","Drop":80,"Tags":["str_dex_armour","karui_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetStrInt2Endgame","Name":"Druidic Crown","Drop":65,"Tags":["str_int_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetStrInt4Endgame","Name":"Saintly Crown","Drop":70,"Tags":["str_int_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetStrInt5Endgame","Name":"Divine Crown","Drop":75,"Tags":["str_int_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetStrInt6Endgame","Name":"Cryptic Crown","Drop":80,"Tags":["str_int_armour","karui_basetype","helmet","armour","default"]},
+  {"Id":"FourHelmetDexInt2Endgame","Name":"Brigand Mask","Drop":65,"Tags":["dex_int_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetDexInt4Endgame","Name":"Faridun Mask","Drop":70,"Tags":["dex_int_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetDexInt5Endgame","Name":"Soaring Mask","Drop":75,"Tags":["dex_int_armour","helmet","armour","default"]},
+  {"Id":"FourHelmetDexInt6Endgame","Name":"Grinning Mask","Drop":80,"Tags":["dex_int_armour","karui_basetype","helmet","armour","default"]}
+],"Affixes":[
+  {"Id":"Strength1","Family":"Strength","Groups":["Strength"],"Side":"suffix","Level":1,"Tags":["str_armour","str_dex_armour","str_int_armour","str_dex_int_armour"],"Stats":["additional_strength"],"Text":"+(5-8) to Strength","Tier":8},
+  {"Id":"Strength2","Family":"Strength","Groups":["Strength"],"Side":"suffix","Level":11,"Tags":["str_armour","str_dex_armour","str_int_armour","str_dex_int_armour"],"Stats":["additional_strength"],"Text":"+(9-12) to Strength","Tier":7},
+  {"Id":"Strength3","Family":"Strength","Groups":["Strength"],"Side":"suffix","Level":22,"Tags":["str_armour","str_dex_armour","str_int_armour","str_dex_int_armour"],"Stats":["additional_strength"],"Text":"+(13-16) to Strength","Tier":6},
+  {"Id":"Strength4","Family":"Strength","Groups":["Strength"],"Side":"suffix","Level":33,"Tags":["str_armour","str_dex_armour","str_int_armour","str_dex_int_armour"],"Stats":["additional_strength"],"Text":"+(17-20) to Strength","Tier":5},
+  {"Id":"Strength5","Family":"Strength","Groups":["Strength"],"Side":"suffix","Level":44,"Tags":["str_armour","str_dex_armour","str_int_armour","str_dex_int_armour"],"Stats":["additional_strength"],"Text":"+(21-24) to Strength","Tier":4},
+  {"Id":"Strength6","Family":"Strength","Groups":["Strength"],"Side":"suffix","Level":55,"Tags":["str_armour","str_dex_armour","str_int_armour","str_dex_int_armour"],"Stats":["additional_strength"],"Text":"+(25-27) to Strength","Tier":3},
+  {"Id":"Strength7","Family":"Strength","Groups":["Strength"],"Side":"suffix","Level":66,"Tags":["str_armour","str_dex_armour","str_int_armour","str_dex_int_armour"],"Stats":["additional_strength"],"Text":"+(28-30) to Strength","Tier":2},
+  {"Id":"Strength8","Family":"Strength","Groups":["Strength"],"Side":"suffix","Level":74,"Tags":["str_armour","str_dex_armour","str_int_armour","str_dex_int_armour"],"Stats":["additional_strength"],"Text":"+(31-33) to Strength","Tier":1},
+  {"Id":"Dexterity1","Family":"Dexterity","Groups":["Dexterity"],"Side":"suffix","Level":1,"Tags":["dex_armour","str_dex_armour","dex_int_armour","str_dex_int_armour"],"Stats":["additional_dexterity"],"Text":"+(5-8) to Dexterity","Tier":8},
+  {"Id":"Dexterity2","Family":"Dexterity","Groups":["Dexterity"],"Side":"suffix","Level":11,"Tags":["dex_armour","str_dex_armour","dex_int_armour","str_dex_int_armour"],"Stats":["additional_dexterity"],"Text":"+(9-12) to Dexterity","Tier":7},
+  {"Id":"Dexterity3","Family":"Dexterity","Groups":["Dexterity"],"Side":"suffix","Level":22,"Tags":["dex_armour","str_dex_armour","dex_int_armour","str_dex_int_armour"],"Stats":["additional_dexterity"],"Text":"+(13-16) to Dexterity","Tier":6},
+  {"Id":"Dexterity4","Family":"Dexterity","Groups":["Dexterity"],"Side":"suffix","Level":33,"Tags":["dex_armour","str_dex_armour","dex_int_armour","str_dex_int_armour"],"Stats":["additional_dexterity"],"Text":"+(17-20) to Dexterity","Tier":5},
+  {"Id":"Dexterity5","Family":"Dexterity","Groups":["Dexterity"],"Side":"suffix","Level":44,"Tags":["dex_armour","str_dex_armour","dex_int_armour","str_dex_int_armour"],"Stats":["additional_dexterity"],"Text":"+(21-24) to Dexterity","Tier":4},
+  {"Id":"Dexterity6","Family":"Dexterity","Groups":["Dexterity"],"Side":"suffix","Level":55,"Tags":["dex_armour","str_dex_armour","dex_int_armour","str_dex_int_armour"],"Stats":["additional_dexterity"],"Text":"+(25-27) to Dexterity","Tier":3},
+  {"Id":"Dexterity7","Family":"Dexterity","Groups":["Dexterity"],"Side":"suffix","Level":66,"Tags":["dex_armour","str_dex_armour","dex_int_armour","str_dex_int_armour"],"Stats":["additional_dexterity"],"Text":"+(28-30) to Dexterity","Tier":2},
+  {"Id":"Dexterity8","Family":"Dexterity","Groups":["Dexterity"],"Side":"suffix","Level":74,"Tags":["dex_armour","str_dex_armour","dex_int_armour","str_dex_int_armour"],"Stats":["additional_dexterity"],"Text":"+(31-33) to Dexterity","Tier":1},
+  {"Id":"Intelligence1","Family":"Intelligence","Groups":["Intelligence"],"Side":"suffix","Level":1,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["additional_intelligence"],"Text":"+(5-8) to Intelligence","Tier":9},
+  {"Id":"Intelligence2","Family":"Intelligence","Groups":["Intelligence"],"Side":"suffix","Level":11,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["additional_intelligence"],"Text":"+(9-12) to Intelligence","Tier":8},
+  {"Id":"Intelligence3","Family":"Intelligence","Groups":["Intelligence"],"Side":"suffix","Level":22,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["additional_intelligence"],"Text":"+(13-16) to Intelligence","Tier":7},
+  {"Id":"Intelligence4","Family":"Intelligence","Groups":["Intelligence"],"Side":"suffix","Level":33,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["additional_intelligence"],"Text":"+(17-20) to Intelligence","Tier":6},
+  {"Id":"Intelligence5","Family":"Intelligence","Groups":["Intelligence"],"Side":"suffix","Level":44,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["additional_intelligence"],"Text":"+(21-24) to Intelligence","Tier":5},
+  {"Id":"Intelligence6","Family":"Intelligence","Groups":["Intelligence"],"Side":"suffix","Level":55,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["additional_intelligence"],"Text":"+(25-27) to Intelligence","Tier":4},
+  {"Id":"Intelligence7","Family":"Intelligence","Groups":["Intelligence"],"Side":"suffix","Level":66,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["additional_intelligence"],"Text":"+(28-30) to Intelligence","Tier":3},
+  {"Id":"Intelligence8","Family":"Intelligence","Groups":["Intelligence"],"Side":"suffix","Level":74,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["additional_intelligence"],"Text":"+(31-33) to Intelligence","Tier":2},
+  {"Id":"Intelligence9","Family":"Intelligence","Groups":["Intelligence"],"Side":"suffix","Level":81,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["additional_intelligence"],"Text":"+(34-36) to Intelligence","Tier":1},
+  {"Id":"FireResist1","Family":"FireResistance","Groups":["FireResistance"],"Side":"suffix","Level":1,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_fire_damage_resistance_%"],"Text":"+(6-10)% to Fire Resistance","Tier":8},
+  {"Id":"FireResist2","Family":"FireResistance","Groups":["FireResistance"],"Side":"suffix","Level":12,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_fire_damage_resistance_%"],"Text":"+(11-15)% to Fire Resistance","Tier":7},
+  {"Id":"FireResist3","Family":"FireResistance","Groups":["FireResistance"],"Side":"suffix","Level":24,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_fire_damage_resistance_%"],"Text":"+(16-20)% to Fire Resistance","Tier":6},
+  {"Id":"FireResist4","Family":"FireResistance","Groups":["FireResistance"],"Side":"suffix","Level":36,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_fire_damage_resistance_%"],"Text":"+(21-25)% to Fire Resistance","Tier":5},
+  {"Id":"FireResist5","Family":"FireResistance","Groups":["FireResistance"],"Side":"suffix","Level":48,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_fire_damage_resistance_%"],"Text":"+(26-30)% to Fire Resistance","Tier":4},
+  {"Id":"FireResist6","Family":"FireResistance","Groups":["FireResistance"],"Side":"suffix","Level":60,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_fire_damage_resistance_%"],"Text":"+(31-35)% to Fire Resistance","Tier":3},
+  {"Id":"FireResist7","Family":"FireResistance","Groups":["FireResistance"],"Side":"suffix","Level":71,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_fire_damage_resistance_%"],"Text":"+(36-40)% to Fire Resistance","Tier":2},
+  {"Id":"FireResist8","Family":"FireResistance","Groups":["FireResistance"],"Side":"suffix","Level":82,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_fire_damage_resistance_%"],"Text":"+(41-45)% to Fire Resistance","Tier":1},
+  {"Id":"ColdResist1","Family":"ColdResistance","Groups":["ColdResistance"],"Side":"suffix","Level":1,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_cold_damage_resistance_%"],"Text":"+(6-10)% to Cold Resistance","Tier":8},
+  {"Id":"ColdResist2","Family":"ColdResistance","Groups":["ColdResistance"],"Side":"suffix","Level":14,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_cold_damage_resistance_%"],"Text":"+(11-15)% to Cold Resistance","Tier":7},
+  {"Id":"ColdResist3","Family":"ColdResistance","Groups":["ColdResistance"],"Side":"suffix","Level":26,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_cold_damage_resistance_%"],"Text":"+(16-20)% to Cold Resistance","Tier":6},
+  {"Id":"ColdResist4","Family":"ColdResistance","Groups":["ColdResistance"],"Side":"suffix","Level":38,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_cold_damage_resistance_%"],"Text":"+(21-25)% to Cold Resistance","Tier":5},
+  {"Id":"ColdResist5","Family":"ColdResistance","Groups":["ColdResistance"],"Side":"suffix","Level":50,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_cold_damage_resistance_%"],"Text":"+(26-30)% to Cold Resistance","Tier":4},
+  {"Id":"ColdResist6","Family":"ColdResistance","Groups":["ColdResistance"],"Side":"suffix","Level":60,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_cold_damage_resistance_%"],"Text":"+(31-35)% to Cold Resistance","Tier":3},
+  {"Id":"ColdResist7","Family":"ColdResistance","Groups":["ColdResistance"],"Side":"suffix","Level":71,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_cold_damage_resistance_%"],"Text":"+(36-40)% to Cold Resistance","Tier":2},
+  {"Id":"ColdResist8","Family":"ColdResistance","Groups":["ColdResistance"],"Side":"suffix","Level":82,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_cold_damage_resistance_%"],"Text":"+(41-45)% to Cold Resistance","Tier":1},
+  {"Id":"LightningResist1","Family":"LightningResistance","Groups":["LightningResistance"],"Side":"suffix","Level":1,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_lightning_damage_resistance_%"],"Text":"+(6-10)% to Lightning Resistance","Tier":8},
+  {"Id":"LightningResist2","Family":"LightningResistance","Groups":["LightningResistance"],"Side":"suffix","Level":13,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_lightning_damage_resistance_%"],"Text":"+(11-15)% to Lightning Resistance","Tier":7},
+  {"Id":"LightningResist3","Family":"LightningResistance","Groups":["LightningResistance"],"Side":"suffix","Level":25,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_lightning_damage_resistance_%"],"Text":"+(16-20)% to Lightning Resistance","Tier":6},
+  {"Id":"LightningResist4","Family":"LightningResistance","Groups":["LightningResistance"],"Side":"suffix","Level":37,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_lightning_damage_resistance_%"],"Text":"+(21-25)% to Lightning Resistance","Tier":5},
+  {"Id":"LightningResist5","Family":"LightningResistance","Groups":["LightningResistance"],"Side":"suffix","Level":49,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_lightning_damage_resistance_%"],"Text":"+(26-30)% to Lightning Resistance","Tier":4},
+  {"Id":"LightningResist6","Family":"LightningResistance","Groups":["LightningResistance"],"Side":"suffix","Level":60,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_lightning_damage_resistance_%"],"Text":"+(31-35)% to Lightning Resistance","Tier":3},
+  {"Id":"LightningResist7","Family":"LightningResistance","Groups":["LightningResistance"],"Side":"suffix","Level":71,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_lightning_damage_resistance_%"],"Text":"+(36-40)% to Lightning Resistance","Tier":2},
+  {"Id":"LightningResist8","Family":"LightningResistance","Groups":["LightningResistance"],"Side":"suffix","Level":82,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_lightning_damage_resistance_%"],"Text":"+(41-45)% to Lightning Resistance","Tier":1},
+  {"Id":"ChaosResist1","Family":"ChaosResistance","Groups":["ChaosResistance"],"Side":"suffix","Level":16,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_chaos_damage_resistance_%"],"Text":"+(4-7)% to Chaos Resistance","Tier":6},
+  {"Id":"ChaosResist2","Family":"ChaosResistance","Groups":["ChaosResistance"],"Side":"suffix","Level":30,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_chaos_damage_resistance_%"],"Text":"+(8-11)% to Chaos Resistance","Tier":5},
+  {"Id":"ChaosResist3","Family":"ChaosResistance","Groups":["ChaosResistance"],"Side":"suffix","Level":44,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_chaos_damage_resistance_%"],"Text":"+(12-15)% to Chaos Resistance","Tier":4},
+  {"Id":"ChaosResist4","Family":"ChaosResistance","Groups":["ChaosResistance"],"Side":"suffix","Level":56,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_chaos_damage_resistance_%"],"Text":"+(16-19)% to Chaos Resistance","Tier":3},
+  {"Id":"ChaosResist5","Family":"ChaosResistance","Groups":["ChaosResistance"],"Side":"suffix","Level":68,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_chaos_damage_resistance_%"],"Text":"+(20-23)% to Chaos Resistance","Tier":2},
+  {"Id":"ChaosResist6","Family":"ChaosResistance","Groups":["ChaosResistance"],"Side":"suffix","Level":81,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_chaos_damage_resistance_%"],"Text":"+(24-27)% to Chaos Resistance","Tier":1},
+  {"Id":"IncreasedLife1","Family":"IncreasedLife","Groups":["IncreasedLife"],"Side":"prefix","Level":1,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_maximum_life"],"Text":"+(10-19) to maximum Life","Tier":10},
+  {"Id":"IncreasedLife2","Family":"IncreasedLife","Groups":["IncreasedLife"],"Side":"prefix","Level":6,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_maximum_life"],"Text":"+(20-29) to maximum Life","Tier":9},
+  {"Id":"IncreasedLife3","Family":"IncreasedLife","Groups":["IncreasedLife"],"Side":"prefix","Level":16,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_maximum_life"],"Text":"+(30-39) to maximum Life","Tier":8},
+  {"Id":"IncreasedLife4","Family":"IncreasedLife","Groups":["IncreasedLife"],"Side":"prefix","Level":24,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_maximum_life"],"Text":"+(40-59) to maximum Life","Tier":7},
+  {"Id":"IncreasedLife5","Family":"IncreasedLife","Groups":["IncreasedLife"],"Side":"prefix","Level":33,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_maximum_life"],"Text":"+(60-79) to maximum Life","Tier":6},
+  {"Id":"IncreasedLife6","Family":"IncreasedLife","Groups":["IncreasedLife"],"Side":"prefix","Level":38,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_maximum_life"],"Text":"+(80-99) to maximum Life","Tier":5},
+  {"Id":"IncreasedLife7","Family":"IncreasedLife","Groups":["IncreasedLife"],"Side":"prefix","Level":46,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_maximum_life"],"Text":"+(100-119) to maximum Life","Tier":4},
+  {"Id":"IncreasedLife8","Family":"IncreasedLife","Groups":["IncreasedLife"],"Side":"prefix","Level":54,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_maximum_life"],"Text":"+(120-139) to maximum Life","Tier":3},
+  {"Id":"IncreasedLife9","Family":"IncreasedLife","Groups":["IncreasedLife"],"Side":"prefix","Level":60,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_maximum_life"],"Text":"+(140-159) to maximum Life","Tier":2},
+  {"Id":"IncreasedLife10","Family":"IncreasedLife","Groups":["IncreasedLife"],"Side":"prefix","Level":65,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_maximum_life"],"Text":"+(160-179) to maximum Life","Tier":1},
+  {"Id":"IncreasedMana1","Family":"IncreasedMana","Groups":["IncreasedMana"],"Side":"prefix","Level":1,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_maximum_mana"],"Text":"+(10-14) to maximum Mana","Tier":10},
+  {"Id":"IncreasedMana2","Family":"IncreasedMana","Groups":["IncreasedMana"],"Side":"prefix","Level":6,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_maximum_mana"],"Text":"+(15-24) to maximum Mana","Tier":9},
+  {"Id":"IncreasedMana3","Family":"IncreasedMana","Groups":["IncreasedMana"],"Side":"prefix","Level":16,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_maximum_mana"],"Text":"+(25-34) to maximum Mana","Tier":8},
+  {"Id":"IncreasedMana4","Family":"IncreasedMana","Groups":["IncreasedMana"],"Side":"prefix","Level":25,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_maximum_mana"],"Text":"+(35-54) to maximum Mana","Tier":7},
+  {"Id":"IncreasedMana5","Family":"IncreasedMana","Groups":["IncreasedMana"],"Side":"prefix","Level":33,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_maximum_mana"],"Text":"+(55-64) to maximum Mana","Tier":6},
+  {"Id":"IncreasedMana6","Family":"IncreasedMana","Groups":["IncreasedMana"],"Side":"prefix","Level":38,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_maximum_mana"],"Text":"+(65-79) to maximum Mana","Tier":5},
+  {"Id":"IncreasedMana7","Family":"IncreasedMana","Groups":["IncreasedMana"],"Side":"prefix","Level":46,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_maximum_mana"],"Text":"+(80-89) to maximum Mana","Tier":4},
+  {"Id":"IncreasedMana8","Family":"IncreasedMana","Groups":["IncreasedMana"],"Side":"prefix","Level":54,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_maximum_mana"],"Text":"+(90-104) to maximum Mana","Tier":3},
+  {"Id":"IncreasedMana9","Family":"IncreasedMana","Groups":["IncreasedMana"],"Side":"prefix","Level":60,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_maximum_mana"],"Text":"+(105-124) to maximum Mana","Tier":2},
+  {"Id":"IncreasedMana10","Family":"IncreasedMana","Groups":["IncreasedMana"],"Side":"prefix","Level":65,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_maximum_mana"],"Text":"+(125-149) to maximum Mana","Tier":1},
+  {"Id":"LocalIncreasedPhysicalDamageReductionRating1","Family":"LocalPhysicalDamageReductionRating","Groups":["BaseLocalDefences"],"Side":"prefix","Level":1,"Tags":["str_armour","str_dex_int_armour"],"Stats":["local_base_physical_damage_reduction_rating"],"Text":"+(16-27) to Armour","Tier":8},
+  {"Id":"LocalIncreasedPhysicalDamageReductionRating2","Family":"LocalPhysicalDamageReductionRating","Groups":["BaseLocalDefences"],"Side":"prefix","Level":8,"Tags":["str_armour","str_dex_int_armour"],"Stats":["local_base_physical_damage_reduction_rating"],"Text":"+(28-56) to Armour","Tier":7},
+  {"Id":"LocalIncreasedPhysicalDamageReductionRating3","Family":"LocalPhysicalDamageReductionRating","Groups":["BaseLocalDefences"],"Side":"prefix","Level":16,"Tags":["str_armour","str_dex_int_armour"],"Stats":["local_base_physical_damage_reduction_rating"],"Text":"+(57-77) to Armour","Tier":6},
+  {"Id":"LocalIncreasedPhysicalDamageReductionRating4","Family":"LocalPhysicalDamageReductionRating","Groups":["BaseLocalDefences"],"Side":"prefix","Level":25,"Tags":["str_armour","str_dex_int_armour"],"Stats":["local_base_physical_damage_reduction_rating"],"Text":"+(78-98) to Armour","Tier":5},
+  {"Id":"LocalIncreasedPhysicalDamageReductionRating5","Family":"LocalPhysicalDamageReductionRating","Groups":["BaseLocalDefences"],"Side":"prefix","Level":33,"Tags":["str_armour","str_dex_int_armour"],"Stats":["local_base_physical_damage_reduction_rating"],"Text":"+(99-127) to Armour","Tier":4},
+  {"Id":"LocalIncreasedPhysicalDamageReductionRating6","Family":"LocalPhysicalDamageReductionRating","Groups":["BaseLocalDefences"],"Side":"prefix","Level":46,"Tags":["str_armour","str_dex_int_armour"],"Stats":["local_base_physical_damage_reduction_rating"],"Text":"+(128-159) to Armour","Tier":3},
+  {"Id":"LocalIncreasedPhysicalDamageReductionRating7__","Family":"LocalPhysicalDamageReductionRating","Groups":["BaseLocalDefences"],"Side":"prefix","Level":54,"Tags":["str_armour","str_dex_int_armour"],"Stats":["local_base_physical_damage_reduction_rating"],"Text":"+(160-190) to Armour","Tier":2},
+  {"Id":"LocalIncreasedPhysicalDamageReductionRating8","Family":"LocalPhysicalDamageReductionRating","Groups":["BaseLocalDefences"],"Side":"prefix","Level":60,"Tags":["str_armour","str_dex_int_armour"],"Stats":["local_base_physical_damage_reduction_rating"],"Text":"+(191-221) to Armour","Tier":1},
+  {"Id":"LocalIncreasedEvasionRating1","Family":"LocalEvasionRating","Groups":["BaseLocalDefences"],"Side":"prefix","Level":1,"Tags":["dex_armour","str_dex_int_armour"],"Stats":["local_base_evasion_rating"],"Text":"+(11-18) to Evasion Rating","Tier":8},
+  {"Id":"LocalIncreasedEvasionRating2","Family":"LocalEvasionRating","Groups":["BaseLocalDefences"],"Side":"prefix","Level":8,"Tags":["dex_armour","str_dex_int_armour"],"Stats":["local_base_evasion_rating"],"Text":"+(19-46) to Evasion Rating","Tier":7},
+  {"Id":"LocalIncreasedEvasionRating3","Family":"LocalEvasionRating","Groups":["BaseLocalDefences"],"Side":"prefix","Level":16,"Tags":["dex_armour","str_dex_int_armour"],"Stats":["local_base_evasion_rating"],"Text":"+(47-66) to Evasion Rating","Tier":6},
+  {"Id":"LocalIncreasedEvasionRating4","Family":"LocalEvasionRating","Groups":["BaseLocalDefences"],"Side":"prefix","Level":25,"Tags":["dex_armour","str_dex_int_armour"],"Stats":["local_base_evasion_rating"],"Text":"+(67-87) to Evasion Rating","Tier":5},
+  {"Id":"LocalIncreasedEvasionRating5","Family":"LocalEvasionRating","Groups":["BaseLocalDefences"],"Side":"prefix","Level":33,"Tags":["dex_armour","str_dex_int_armour"],"Stats":["local_base_evasion_rating"],"Text":"+(88-116) to Evasion Rating","Tier":4},
+  {"Id":"LocalIncreasedEvasionRating6","Family":"LocalEvasionRating","Groups":["BaseLocalDefences"],"Side":"prefix","Level":46,"Tags":["dex_armour","str_dex_int_armour"],"Stats":["local_base_evasion_rating"],"Text":"+(117-146) to Evasion Rating","Tier":3},
+  {"Id":"LocalIncreasedEvasionRating7_","Family":"LocalEvasionRating","Groups":["BaseLocalDefences"],"Side":"prefix","Level":54,"Tags":["dex_armour","str_dex_int_armour"],"Stats":["local_base_evasion_rating"],"Text":"+(147-176) to Evasion Rating","Tier":2},
+  {"Id":"LocalIncreasedEvasionRating8","Family":"LocalEvasionRating","Groups":["BaseLocalDefences"],"Side":"prefix","Level":60,"Tags":["dex_armour","str_dex_int_armour"],"Stats":["local_base_evasion_rating"],"Text":"+(177-207) to Evasion Rating","Tier":1},
+  {"Id":"LocalIncreasedEnergyShield1","Family":"LocalEnergyShield","Groups":["BaseLocalDefences"],"Side":"prefix","Level":1,"Tags":["int_armour","str_dex_int_armour"],"Stats":["local_energy_shield"],"Text":"+(10-17) to maximum Energy Shield","Tier":8},
+  {"Id":"LocalIncreasedEnergyShield2","Family":"LocalEnergyShield","Groups":["BaseLocalDefences"],"Side":"prefix","Level":8,"Tags":["int_armour","str_dex_int_armour"],"Stats":["local_energy_shield"],"Text":"+(18-24) to maximum Energy Shield","Tier":7},
+  {"Id":"LocalIncreasedEnergyShield3","Family":"LocalEnergyShield","Groups":["BaseLocalDefences"],"Side":"prefix","Level":16,"Tags":["int_armour","str_dex_int_armour"],"Stats":["local_energy_shield"],"Text":"+(25-30) to maximum Energy Shield","Tier":6},
+  {"Id":"LocalIncreasedEnergyShield4","Family":"LocalEnergyShield","Groups":["BaseLocalDefences"],"Side":"prefix","Level":25,"Tags":["int_armour","str_dex_int_armour"],"Stats":["local_energy_shield"],"Text":"+(31-35) to maximum Energy Shield","Tier":5},
+  {"Id":"LocalIncreasedEnergyShield5","Family":"LocalEnergyShield","Groups":["BaseLocalDefences"],"Side":"prefix","Level":33,"Tags":["int_armour","str_dex_int_armour"],"Stats":["local_energy_shield"],"Text":"+(36-41) to maximum Energy Shield","Tier":4},
+  {"Id":"LocalIncreasedEnergyShield6","Family":"LocalEnergyShield","Groups":["BaseLocalDefences"],"Side":"prefix","Level":46,"Tags":["int_armour","str_dex_int_armour"],"Stats":["local_energy_shield"],"Text":"+(42-47) to maximum Energy Shield","Tier":3},
+  {"Id":"LocalIncreasedEnergyShield7","Family":"LocalEnergyShield","Groups":["BaseLocalDefences"],"Side":"prefix","Level":54,"Tags":["int_armour","str_dex_int_armour"],"Stats":["local_energy_shield"],"Text":"+(48-60) to maximum Energy Shield","Tier":2},
+  {"Id":"LocalIncreasedEnergyShield8","Family":"LocalEnergyShield","Groups":["BaseLocalDefences"],"Side":"prefix","Level":60,"Tags":["int_armour","str_dex_int_armour"],"Stats":["local_energy_shield"],"Text":"+(61-73) to maximum Energy Shield","Tier":1},
+  {"Id":"LocalBaseArmourAndEvasionRating1","Family":"LocalBaseArmourAndEvasionRating","Groups":["BaseLocalDefences"],"Side":"prefix","Level":1,"Tags":["str_dex_armour","str_dex_int_armour"],"Stats":["local_base_physical_damage_reduction_rating","local_base_evasion_rating"],"Text":"+(9-16) to Armour · +(6-10) to Evasion Rating","Tier":5},
+  {"Id":"LocalBaseArmourAndEvasionRating2","Family":"LocalBaseArmourAndEvasionRating","Groups":["BaseLocalDefences"],"Side":"prefix","Level":16,"Tags":["str_dex_armour","str_dex_int_armour"],"Stats":["local_base_physical_damage_reduction_rating","local_base_evasion_rating"],"Text":"+(17-46) to Armour · +(11-41) to Evasion Rating","Tier":4},
+  {"Id":"LocalBaseArmourAndEvasionRating3","Family":"LocalBaseArmourAndEvasionRating","Groups":["BaseLocalDefences"],"Side":"prefix","Level":33,"Tags":["str_dex_armour","str_dex_int_armour"],"Stats":["local_base_physical_damage_reduction_rating","local_base_evasion_rating"],"Text":"+(47-71) to Armour · +(42-64) to Evasion Rating","Tier":3},
+  {"Id":"LocalBaseArmourAndEvasionRating4","Family":"LocalBaseArmourAndEvasionRating","Groups":["BaseLocalDefences"],"Side":"prefix","Level":46,"Tags":["str_dex_armour","str_dex_int_armour"],"Stats":["local_base_physical_damage_reduction_rating","local_base_evasion_rating"],"Text":"+(72-85) to Armour · +(65-78) to Evasion Rating","Tier":2},
+  {"Id":"LocalBaseArmourAndEvasionRating5","Family":"LocalBaseArmourAndEvasionRating","Groups":["BaseLocalDefences"],"Side":"prefix","Level":54,"Tags":["str_dex_armour","str_dex_int_armour"],"Stats":["local_base_physical_damage_reduction_rating","local_base_evasion_rating"],"Text":"+(86-102) to Armour · +(79-94) to Evasion Rating","Tier":1},
+  {"Id":"LocalBaseArmourAndEnergyShield1","Family":"LocalBaseArmourAndEnergyShield","Groups":["BaseLocalDefences"],"Side":"prefix","Level":1,"Tags":["str_int_armour","str_dex_int_armour"],"Stats":["local_base_physical_damage_reduction_rating","local_energy_shield"],"Text":"+(9-16) to Armour · +(5-8) to maximum Energy Shield","Tier":5},
+  {"Id":"LocalBaseArmourAndEnergyShield2_","Family":"LocalBaseArmourAndEnergyShield","Groups":["BaseLocalDefences"],"Side":"prefix","Level":16,"Tags":["str_int_armour","str_dex_int_armour"],"Stats":["local_base_physical_damage_reduction_rating","local_energy_shield"],"Text":"+(17-46) to Armour · +(9-15) to maximum Energy Shield","Tier":4},
+  {"Id":"LocalBaseArmourAndEnergyShield3","Family":"LocalBaseArmourAndEnergyShield","Groups":["BaseLocalDefences"],"Side":"prefix","Level":33,"Tags":["str_int_armour","str_dex_int_armour"],"Stats":["local_base_physical_damage_reduction_rating","local_energy_shield"],"Text":"+(47-71) to Armour · +(16-21) to maximum Energy Shield","Tier":3},
+  {"Id":"LocalBaseArmourAndEnergyShield4","Family":"LocalBaseArmourAndEnergyShield","Groups":["BaseLocalDefences"],"Side":"prefix","Level":46,"Tags":["str_int_armour","str_dex_int_armour"],"Stats":["local_base_physical_damage_reduction_rating","local_energy_shield"],"Text":"+(72-85) to Armour · +(22-25) to maximum Energy Shield","Tier":2},
+  {"Id":"LocalBaseArmourAndEnergyShield5","Family":"LocalBaseArmourAndEnergyShield","Groups":["BaseLocalDefences"],"Side":"prefix","Level":54,"Tags":["str_int_armour","str_dex_int_armour"],"Stats":["local_base_physical_damage_reduction_rating","local_energy_shield"],"Text":"+(86-102) to Armour · +(26-29) to maximum Energy Shield","Tier":1},
+  {"Id":"LocalBaseEvasionRatingAndEnergyShield1","Family":"LocalBaseEvasionRatingAndEnergyShield","Groups":["BaseLocalDefences"],"Side":"prefix","Level":1,"Tags":["dex_int_armour","str_dex_int_armour"],"Stats":["local_base_evasion_rating","local_energy_shield"],"Text":"+(6-10) to Evasion Rating · +(5-8) to maximum Energy Shield","Tier":5},
+  {"Id":"LocalBaseEvasionRatingAndEnergyShield2","Family":"LocalBaseEvasionRatingAndEnergyShield","Groups":["BaseLocalDefences"],"Side":"prefix","Level":16,"Tags":["dex_int_armour","str_dex_int_armour"],"Stats":["local_base_evasion_rating","local_energy_shield"],"Text":"+(11-41) to Evasion Rating · +(9-15) to maximum Energy Shield","Tier":4},
+  {"Id":"LocalBaseEvasionRatingAndEnergyShield3","Family":"LocalBaseEvasionRatingAndEnergyShield","Groups":["BaseLocalDefences"],"Side":"prefix","Level":33,"Tags":["dex_int_armour","str_dex_int_armour"],"Stats":["local_base_evasion_rating","local_energy_shield"],"Text":"+(42-64) to Evasion Rating · +(16-21) to maximum Energy Shield","Tier":3},
+  {"Id":"LocalBaseEvasionRatingAndEnergyShield4","Family":"LocalBaseEvasionRatingAndEnergyShield","Groups":["BaseLocalDefences"],"Side":"prefix","Level":46,"Tags":["dex_int_armour","str_dex_int_armour"],"Stats":["local_base_evasion_rating","local_energy_shield"],"Text":"+(65-78) to Evasion Rating · +(22-25) to maximum Energy Shield","Tier":2},
+  {"Id":"LocalBaseEvasionRatingAndEnergyShield5_","Family":"LocalBaseEvasionRatingAndEnergyShield","Groups":["BaseLocalDefences"],"Side":"prefix","Level":54,"Tags":["dex_int_armour","str_dex_int_armour"],"Stats":["local_base_evasion_rating","local_energy_shield"],"Text":"+(79-94) to Evasion Rating · +(26-29) to maximum Energy Shield","Tier":1},
+  {"Id":"LocalIncreasedPhysicalDamageReductionRatingPercent1","Family":"LocalPhysicalDamageReductionRatingPercent","Groups":["DefencesPercent"],"Side":"prefix","Level":2,"Tags":["str_armour"],"Stats":["local_physical_damage_reduction_rating_+%"],"Text":"(15-26)% increased Armour","Tier":7},
+  {"Id":"LocalIncreasedPhysicalDamageReductionRatingPercent2","Family":"LocalPhysicalDamageReductionRatingPercent","Groups":["DefencesPercent"],"Side":"prefix","Level":16,"Tags":["str_armour"],"Stats":["local_physical_damage_reduction_rating_+%"],"Text":"(27-42)% increased Armour","Tier":6},
+  {"Id":"LocalIncreasedPhysicalDamageReductionRatingPercent3","Family":"LocalPhysicalDamageReductionRatingPercent","Groups":["DefencesPercent"],"Side":"prefix","Level":35,"Tags":["str_armour"],"Stats":["local_physical_damage_reduction_rating_+%"],"Text":"(43-55)% increased Armour","Tier":5},
+  {"Id":"LocalIncreasedPhysicalDamageReductionRatingPercent4","Family":"LocalPhysicalDamageReductionRatingPercent","Groups":["DefencesPercent"],"Side":"prefix","Level":46,"Tags":["str_armour"],"Stats":["local_physical_damage_reduction_rating_+%"],"Text":"(56-67)% increased Armour","Tier":4},
+  {"Id":"LocalIncreasedPhysicalDamageReductionRatingPercent5","Family":"LocalPhysicalDamageReductionRatingPercent","Groups":["DefencesPercent"],"Side":"prefix","Level":54,"Tags":["str_armour"],"Stats":["local_physical_damage_reduction_rating_+%"],"Text":"(68-79)% increased Armour","Tier":3},
+  {"Id":"LocalIncreasedPhysicalDamageReductionRatingPercent6","Family":"LocalPhysicalDamageReductionRatingPercent","Groups":["DefencesPercent"],"Side":"prefix","Level":60,"Tags":["str_armour"],"Stats":["local_physical_damage_reduction_rating_+%"],"Text":"(80-91)% increased Armour","Tier":2},
+  {"Id":"LocalIncreasedPhysicalDamageReductionRatingPercent7","Family":"LocalPhysicalDamageReductionRatingPercent","Groups":["DefencesPercent"],"Side":"prefix","Level":65,"Tags":["str_armour"],"Stats":["local_physical_damage_reduction_rating_+%"],"Text":"(92-100)% increased Armour","Tier":1},
+  {"Id":"LocalIncreasedEvasionRatingPercent1","Family":"LocalEvasionRatingIncreasePercent","Groups":["DefencesPercent"],"Side":"prefix","Level":2,"Tags":["dex_armour"],"Stats":["local_evasion_rating_+%"],"Text":"(15-26)% increased Evasion Rating","Tier":7},
+  {"Id":"LocalIncreasedEvasionRatingPercent2","Family":"LocalEvasionRatingIncreasePercent","Groups":["DefencesPercent"],"Side":"prefix","Level":16,"Tags":["dex_armour"],"Stats":["local_evasion_rating_+%"],"Text":"(27-42)% increased Evasion Rating","Tier":6},
+  {"Id":"LocalIncreasedEvasionRatingPercent3","Family":"LocalEvasionRatingIncreasePercent","Groups":["DefencesPercent"],"Side":"prefix","Level":33,"Tags":["dex_armour"],"Stats":["local_evasion_rating_+%"],"Text":"(43-55)% increased Evasion Rating","Tier":5},
+  {"Id":"LocalIncreasedEvasionRatingPercent4","Family":"LocalEvasionRatingIncreasePercent","Groups":["DefencesPercent"],"Side":"prefix","Level":46,"Tags":["dex_armour"],"Stats":["local_evasion_rating_+%"],"Text":"(56-67)% increased Evasion Rating","Tier":4},
+  {"Id":"LocalIncreasedEvasionRatingPercent5","Family":"LocalEvasionRatingIncreasePercent","Groups":["DefencesPercent"],"Side":"prefix","Level":54,"Tags":["dex_armour"],"Stats":["local_evasion_rating_+%"],"Text":"(68-79)% increased Evasion Rating","Tier":3},
+  {"Id":"LocalIncreasedEvasionRatingPercent6","Family":"LocalEvasionRatingIncreasePercent","Groups":["DefencesPercent"],"Side":"prefix","Level":60,"Tags":["dex_armour"],"Stats":["local_evasion_rating_+%"],"Text":"(80-91)% increased Evasion Rating","Tier":2},
+  {"Id":"LocalIncreasedEvasionRatingPercent7","Family":"LocalEvasionRatingIncreasePercent","Groups":["DefencesPercent"],"Side":"prefix","Level":65,"Tags":["dex_armour"],"Stats":["local_evasion_rating_+%"],"Text":"(92-100)% increased Evasion Rating","Tier":1},
+  {"Id":"LocalIncreasedEnergyShieldPercent1","Family":"LocalEnergyShieldPercent","Groups":["DefencesPercent"],"Side":"prefix","Level":2,"Tags":["int_armour"],"Stats":["local_energy_shield_+%"],"Text":"(15-26)% increased Energy Shield","Tier":7},
+  {"Id":"LocalIncreasedEnergyShieldPercent2","Family":"LocalEnergyShieldPercent","Groups":["DefencesPercent"],"Side":"prefix","Level":16,"Tags":["int_armour"],"Stats":["local_energy_shield_+%"],"Text":"(27-42)% increased Energy Shield","Tier":6},
+  {"Id":"LocalIncreasedEnergyShieldPercent3","Family":"LocalEnergyShieldPercent","Groups":["DefencesPercent"],"Side":"prefix","Level":33,"Tags":["int_armour"],"Stats":["local_energy_shield_+%"],"Text":"(43-55)% increased Energy Shield","Tier":5},
+  {"Id":"LocalIncreasedEnergyShieldPercent4","Family":"LocalEnergyShieldPercent","Groups":["DefencesPercent"],"Side":"prefix","Level":46,"Tags":["int_armour"],"Stats":["local_energy_shield_+%"],"Text":"(56-67)% increased Energy Shield","Tier":4},
+  {"Id":"LocalIncreasedEnergyShieldPercent5","Family":"LocalEnergyShieldPercent","Groups":["DefencesPercent"],"Side":"prefix","Level":54,"Tags":["int_armour"],"Stats":["local_energy_shield_+%"],"Text":"(68-79)% increased Energy Shield","Tier":3},
+  {"Id":"LocalIncreasedEnergyShieldPercent6","Family":"LocalEnergyShieldPercent","Groups":["DefencesPercent"],"Side":"prefix","Level":60,"Tags":["int_armour"],"Stats":["local_energy_shield_+%"],"Text":"(80-91)% increased Energy Shield","Tier":2},
+  {"Id":"LocalIncreasedEnergyShieldPercent7_","Family":"LocalEnergyShieldPercent","Groups":["DefencesPercent"],"Side":"prefix","Level":65,"Tags":["int_armour"],"Stats":["local_energy_shield_+%"],"Text":"(92-100)% increased Energy Shield","Tier":1},
+  {"Id":"LocalIncreasedArmourAndEvasion1","Family":"LocalArmourAndEvasion","Groups":["DefencesPercent"],"Side":"prefix","Level":2,"Tags":["str_dex_armour"],"Stats":["local_armour_and_evasion_+%"],"Text":"(15-26)% increased Armour and Evasion","Tier":7},
+  {"Id":"LocalIncreasedArmourAndEvasion2","Family":"LocalArmourAndEvasion","Groups":["DefencesPercent"],"Side":"prefix","Level":16,"Tags":["str_dex_armour"],"Stats":["local_armour_and_evasion_+%"],"Text":"(27-42)% increased Armour and Evasion","Tier":6},
+  {"Id":"LocalIncreasedArmourAndEvasion3","Family":"LocalArmourAndEvasion","Groups":["DefencesPercent"],"Side":"prefix","Level":33,"Tags":["str_dex_armour"],"Stats":["local_armour_and_evasion_+%"],"Text":"(43-55)% increased Armour and Evasion","Tier":5},
+  {"Id":"LocalIncreasedArmourAndEvasion4","Family":"LocalArmourAndEvasion","Groups":["DefencesPercent"],"Side":"prefix","Level":46,"Tags":["str_dex_armour"],"Stats":["local_armour_and_evasion_+%"],"Text":"(56-67)% increased Armour and Evasion","Tier":4},
+  {"Id":"LocalIncreasedArmourAndEvasion5","Family":"LocalArmourAndEvasion","Groups":["DefencesPercent"],"Side":"prefix","Level":54,"Tags":["str_dex_armour"],"Stats":["local_armour_and_evasion_+%"],"Text":"(68-79)% increased Armour and Evasion","Tier":3},
+  {"Id":"LocalIncreasedArmourAndEvasion6","Family":"LocalArmourAndEvasion","Groups":["DefencesPercent"],"Side":"prefix","Level":60,"Tags":["str_dex_armour"],"Stats":["local_armour_and_evasion_+%"],"Text":"(80-91)% increased Armour and Evasion","Tier":2},
+  {"Id":"LocalIncreasedArmourAndEvasion7","Family":"LocalArmourAndEvasion","Groups":["DefencesPercent"],"Side":"prefix","Level":65,"Tags":["str_dex_armour"],"Stats":["local_armour_and_evasion_+%"],"Text":"(92-100)% increased Armour and Evasion","Tier":1},
+  {"Id":"LocalIncreasedArmourAndEnergyShield1","Family":"LocalArmourAndEnergyShield","Groups":["DefencesPercent"],"Side":"prefix","Level":2,"Tags":["str_int_armour"],"Stats":["local_armour_and_energy_shield_+%"],"Text":"(15-26)% increased Armour and Energy Shield","Tier":7},
+  {"Id":"LocalIncreasedArmourAndEnergyShield2","Family":"LocalArmourAndEnergyShield","Groups":["DefencesPercent"],"Side":"prefix","Level":16,"Tags":["str_int_armour"],"Stats":["local_armour_and_energy_shield_+%"],"Text":"(27-42)% increased Armour and Energy Shield","Tier":6},
+  {"Id":"LocalIncreasedArmourAndEnergyShield3","Family":"LocalArmourAndEnergyShield","Groups":["DefencesPercent"],"Side":"prefix","Level":33,"Tags":["str_int_armour"],"Stats":["local_armour_and_energy_shield_+%"],"Text":"(43-55)% increased Armour and Energy Shield","Tier":5},
+  {"Id":"LocalIncreasedArmourAndEnergyShield4","Family":"LocalArmourAndEnergyShield","Groups":["DefencesPercent"],"Side":"prefix","Level":46,"Tags":["str_int_armour"],"Stats":["local_armour_and_energy_shield_+%"],"Text":"(56-67)% increased Armour and Energy Shield","Tier":4},
+  {"Id":"LocalIncreasedArmourAndEnergyShield5","Family":"LocalArmourAndEnergyShield","Groups":["DefencesPercent"],"Side":"prefix","Level":54,"Tags":["str_int_armour"],"Stats":["local_armour_and_energy_shield_+%"],"Text":"(68-79)% increased Armour and Energy Shield","Tier":3},
+  {"Id":"LocalIncreasedArmourAndEnergyShield6","Family":"LocalArmourAndEnergyShield","Groups":["DefencesPercent"],"Side":"prefix","Level":60,"Tags":["str_int_armour"],"Stats":["local_armour_and_energy_shield_+%"],"Text":"(80-91)% increased Armour and Energy Shield","Tier":2},
+  {"Id":"LocalIncreasedArmourAndEnergyShield7","Family":"LocalArmourAndEnergyShield","Groups":["DefencesPercent"],"Side":"prefix","Level":65,"Tags":["str_int_armour"],"Stats":["local_armour_and_energy_shield_+%"],"Text":"(92-100)% increased Armour and Energy Shield","Tier":1},
+  {"Id":"LocalIncreasedEvasionAndEnergyShield1","Family":"LocalEvasionAndEnergyShield","Groups":["DefencesPercent"],"Side":"prefix","Level":2,"Tags":["dex_int_armour"],"Stats":["local_evasion_and_energy_shield_+%"],"Text":"(15-26)% increased Evasion and Energy Shield","Tier":7},
+  {"Id":"LocalIncreasedEvasionAndEnergyShield2","Family":"LocalEvasionAndEnergyShield","Groups":["DefencesPercent"],"Side":"prefix","Level":16,"Tags":["dex_int_armour"],"Stats":["local_evasion_and_energy_shield_+%"],"Text":"(27-42)% increased Evasion and Energy Shield","Tier":6},
+  {"Id":"LocalIncreasedEvasionAndEnergyShield3","Family":"LocalEvasionAndEnergyShield","Groups":["DefencesPercent"],"Side":"prefix","Level":33,"Tags":["dex_int_armour"],"Stats":["local_evasion_and_energy_shield_+%"],"Text":"(43-55)% increased Evasion and Energy Shield","Tier":5},
+  {"Id":"LocalIncreasedEvasionAndEnergyShield4","Family":"LocalEvasionAndEnergyShield","Groups":["DefencesPercent"],"Side":"prefix","Level":46,"Tags":["dex_int_armour"],"Stats":["local_evasion_and_energy_shield_+%"],"Text":"(56-67)% increased Evasion and Energy Shield","Tier":4},
+  {"Id":"LocalIncreasedEvasionAndEnergyShield5_","Family":"LocalEvasionAndEnergyShield","Groups":["DefencesPercent"],"Side":"prefix","Level":54,"Tags":["dex_int_armour"],"Stats":["local_evasion_and_energy_shield_+%"],"Text":"(68-79)% increased Evasion and Energy Shield","Tier":3},
+  {"Id":"LocalIncreasedEvasionAndEnergyShield6","Family":"LocalEvasionAndEnergyShield","Groups":["DefencesPercent"],"Side":"prefix","Level":60,"Tags":["dex_int_armour"],"Stats":["local_evasion_and_energy_shield_+%"],"Text":"(80-91)% increased Evasion and Energy Shield","Tier":2},
+  {"Id":"LocalIncreasedEvasionAndEnergyShield7","Family":"LocalEvasionAndEnergyShield","Groups":["DefencesPercent"],"Side":"prefix","Level":65,"Tags":["dex_int_armour"],"Stats":["local_evasion_and_energy_shield_+%"],"Text":"(92-100)% increased Evasion and Energy Shield","Tier":1},
+  {"Id":"LocalIncreasedArmourAndLife1","Family":"LocalIncreasedArmourAndLife","Groups":["BaseLocalDefencesAndLife"],"Side":"prefix","Level":8,"Tags":["str_armour"],"Stats":["local_physical_damage_reduction_rating_+%","base_maximum_life"],"Text":"(6-13)% increased Armour · +(7-10) to maximum Life","Tier":6},
+  {"Id":"LocalIncreasedArmourAndLife2","Family":"LocalIncreasedArmourAndLife","Groups":["BaseLocalDefencesAndLife"],"Side":"prefix","Level":16,"Tags":["str_armour"],"Stats":["local_physical_damage_reduction_rating_+%","base_maximum_life"],"Text":"(14-20)% increased Armour · +(11-19) to maximum Life","Tier":5},
+  {"Id":"LocalIncreasedArmourAndLife3","Family":"LocalIncreasedArmourAndLife","Groups":["BaseLocalDefencesAndLife"],"Side":"prefix","Level":33,"Tags":["str_armour"],"Stats":["local_physical_damage_reduction_rating_+%","base_maximum_life"],"Text":"(21-26)% increased Armour · +(20-25) to maximum Life","Tier":4},
+  {"Id":"LocalIncreasedArmourAndLife4","Family":"LocalIncreasedArmourAndLife","Groups":["BaseLocalDefencesAndLife"],"Side":"prefix","Level":46,"Tags":["str_armour"],"Stats":["local_physical_damage_reduction_rating_+%","base_maximum_life"],"Text":"(27-32)% increased Armour · +(26-32) to maximum Life","Tier":3},
+  {"Id":"LocalIncreasedArmourAndLife5","Family":"LocalIncreasedArmourAndLife","Groups":["BaseLocalDefencesAndLife"],"Side":"prefix","Level":60,"Tags":["str_armour"],"Stats":["local_physical_damage_reduction_rating_+%","base_maximum_life"],"Text":"(33-38)% increased Armour · +(33-41) to maximum Life","Tier":2},
+  {"Id":"LocalIncreasedArmourAndLife6","Family":"LocalIncreasedArmourAndLife","Groups":["BaseLocalDefencesAndLife"],"Side":"prefix","Level":78,"Tags":["str_armour"],"Stats":["local_physical_damage_reduction_rating_+%","base_maximum_life"],"Text":"(39-42)% increased Armour · +(42-49) to maximum Life","Tier":1},
+  {"Id":"LocalIncreasedEvasionAndLife1","Family":"LocalIncreasedEvasionAndLife","Groups":["BaseLocalDefencesAndLife"],"Side":"prefix","Level":8,"Tags":["dex_armour"],"Stats":["local_evasion_rating_+%","base_maximum_life"],"Text":"(6-13)% increased Evasion Rating · +(7-10) to maximum Life","Tier":6},
+  {"Id":"LocalIncreasedEvasionAndLife2","Family":"LocalIncreasedEvasionAndLife","Groups":["BaseLocalDefencesAndLife"],"Side":"prefix","Level":16,"Tags":["dex_armour"],"Stats":["local_evasion_rating_+%","base_maximum_life"],"Text":"(14-20)% increased Evasion Rating · +(11-19) to maximum Life","Tier":5},
+  {"Id":"LocalIncreasedEvasionAndLife3","Family":"LocalIncreasedEvasionAndLife","Groups":["BaseLocalDefencesAndLife"],"Side":"prefix","Level":33,"Tags":["dex_armour"],"Stats":["local_evasion_rating_+%","base_maximum_life"],"Text":"(21-26)% increased Evasion Rating · +(20-25) to maximum Life","Tier":4},
+  {"Id":"LocalIncreasedEvasionAndLife4","Family":"LocalIncreasedEvasionAndLife","Groups":["BaseLocalDefencesAndLife"],"Side":"prefix","Level":46,"Tags":["dex_armour"],"Stats":["local_evasion_rating_+%","base_maximum_life"],"Text":"(27-32)% increased Evasion Rating · +(26-32) to maximum Life","Tier":3},
+  {"Id":"LocalIncreasedEvasionAndLife5","Family":"LocalIncreasedEvasionAndLife","Groups":["BaseLocalDefencesAndLife"],"Side":"prefix","Level":60,"Tags":["dex_armour"],"Stats":["local_evasion_rating_+%","base_maximum_life"],"Text":"(33-38)% increased Evasion Rating · +(33-41) to maximum Life","Tier":2},
+  {"Id":"LocalIncreasedEvasionAndLife6","Family":"LocalIncreasedEvasionAndLife","Groups":["BaseLocalDefencesAndLife"],"Side":"prefix","Level":78,"Tags":["dex_armour"],"Stats":["local_evasion_rating_+%","base_maximum_life"],"Text":"(39-42)% increased Evasion Rating · +(42-49) to maximum Life","Tier":1},
+  {"Id":"LocalIncreasedEnergyShieldAndLife1","Family":"LocalIncreasedEnergyShieldAndLife","Groups":["BaseLocalDefencesAndLife"],"Side":"prefix","Level":8,"Tags":["int_armour"],"Stats":["local_energy_shield_+%","base_maximum_life"],"Text":"(6-13)% increased Energy Shield · +(7-10) to maximum Life","Tier":6},
+  {"Id":"LocalIncreasedEnergyShieldAndLife2","Family":"LocalIncreasedEnergyShieldAndLife","Groups":["BaseLocalDefencesAndLife"],"Side":"prefix","Level":16,"Tags":["int_armour"],"Stats":["local_energy_shield_+%","base_maximum_life"],"Text":"(14-20)% increased Energy Shield · +(11-19) to maximum Life","Tier":5},
+  {"Id":"LocalIncreasedEnergyShieldAndLife3","Family":"LocalIncreasedEnergyShieldAndLife","Groups":["BaseLocalDefencesAndLife"],"Side":"prefix","Level":33,"Tags":["int_armour"],"Stats":["local_energy_shield_+%","base_maximum_life"],"Text":"(21-26)% increased Energy Shield · +(20-25) to maximum Life","Tier":4},
+  {"Id":"LocalIncreasedEnergyShieldAndLife4","Family":"LocalIncreasedEnergyShieldAndLife","Groups":["BaseLocalDefencesAndLife"],"Side":"prefix","Level":46,"Tags":["int_armour"],"Stats":["local_energy_shield_+%","base_maximum_life"],"Text":"(27-32)% increased Energy Shield · +(26-32) to maximum Life","Tier":3},
+  {"Id":"LocalIncreasedEnergyShieldAndLife5","Family":"LocalIncreasedEnergyShieldAndLife","Groups":["BaseLocalDefencesAndLife"],"Side":"prefix","Level":60,"Tags":["int_armour"],"Stats":["local_energy_shield_+%","base_maximum_life"],"Text":"(33-38)% increased Energy Shield · +(33-41) to maximum Life","Tier":2},
+  {"Id":"LocalIncreasedEnergyShieldAndLife6","Family":"LocalIncreasedEnergyShieldAndLife","Groups":["BaseLocalDefencesAndLife"],"Side":"prefix","Level":78,"Tags":["int_armour"],"Stats":["local_energy_shield_+%","base_maximum_life"],"Text":"(39-42)% increased Energy Shield · +(42-49) to maximum Life","Tier":1},
+  {"Id":"LocalIncreasedArmourAndEvasionAndLife1","Family":"LocalIncreasedArmourAndEvasionAndLife","Groups":["BaseLocalDefencesAndLife"],"Side":"prefix","Level":8,"Tags":["str_dex_armour"],"Stats":["local_armour_and_evasion_+%","base_maximum_life"],"Text":"(6-13)% increased Armour and Evasion · +(7-10) to maximum Life","Tier":6},
+  {"Id":"LocalIncreasedArmourAndEvasionAndLife2","Family":"LocalIncreasedArmourAndEvasionAndLife","Groups":["BaseLocalDefencesAndLife"],"Side":"prefix","Level":16,"Tags":["str_dex_armour"],"Stats":["local_armour_and_evasion_+%","base_maximum_life"],"Text":"(14-20)% increased Armour and Evasion · +(11-19) to maximum Life","Tier":5},
+  {"Id":"LocalIncreasedArmourAndEvasionAndLife3","Family":"LocalIncreasedArmourAndEvasionAndLife","Groups":["BaseLocalDefencesAndLife"],"Side":"prefix","Level":33,"Tags":["str_dex_armour"],"Stats":["local_armour_and_evasion_+%","base_maximum_life"],"Text":"(21-26)% increased Armour and Evasion · +(20-25) to maximum Life","Tier":4},
+  {"Id":"LocalIncreasedArmourAndEvasionAndLife4","Family":"LocalIncreasedArmourAndEvasionAndLife","Groups":["BaseLocalDefencesAndLife"],"Side":"prefix","Level":46,"Tags":["str_dex_armour"],"Stats":["local_armour_and_evasion_+%","base_maximum_life"],"Text":"(27-32)% increased Armour and Evasion · +(26-32) to maximum Life","Tier":3},
+  {"Id":"LocalIncreasedArmourAndEvasionAndLife5","Family":"LocalIncreasedArmourAndEvasionAndLife","Groups":["BaseLocalDefencesAndLife"],"Side":"prefix","Level":60,"Tags":["str_dex_armour"],"Stats":["local_armour_and_evasion_+%","base_maximum_life"],"Text":"(33-38)% increased Armour and Evasion · +(33-41) to maximum Life","Tier":2},
+  {"Id":"LocalIncreasedArmourAndEvasionAndLife6","Family":"LocalIncreasedArmourAndEvasionAndLife","Groups":["BaseLocalDefencesAndLife"],"Side":"prefix","Level":78,"Tags":["str_dex_armour"],"Stats":["local_armour_and_evasion_+%","base_maximum_life"],"Text":"(39-42)% increased Armour and Evasion · +(42-49) to maximum Life","Tier":1},
+  {"Id":"LocalIncreasedArmourAndEnergyShieldAndLife1","Family":"LocalIncreasedArmourAndEnergyShieldAndLife","Groups":["BaseLocalDefencesAndLife"],"Side":"prefix","Level":8,"Tags":["str_int_armour"],"Stats":["local_armour_and_energy_shield_+%","base_maximum_life"],"Text":"(6-13)% increased Armour and Energy Shield · +(7-10) to maximum Life","Tier":6},
+  {"Id":"LocalIncreasedArmourAndEnergyShieldAndLife2","Family":"LocalIncreasedArmourAndEnergyShieldAndLife","Groups":["BaseLocalDefencesAndLife"],"Side":"prefix","Level":16,"Tags":["str_int_armour"],"Stats":["local_armour_and_energy_shield_+%","base_maximum_life"],"Text":"(14-20)% increased Armour and Energy Shield · +(11-19) to maximum Life","Tier":5},
+  {"Id":"LocalIncreasedArmourAndEnergyShieldAndLife3","Family":"LocalIncreasedArmourAndEnergyShieldAndLife","Groups":["BaseLocalDefencesAndLife"],"Side":"prefix","Level":33,"Tags":["str_int_armour"],"Stats":["local_armour_and_energy_shield_+%","base_maximum_life"],"Text":"(21-26)% increased Armour and Energy Shield · +(20-25) to maximum Life","Tier":4},
+  {"Id":"LocalIncreasedArmourAndEnergyShieldAndLife4","Family":"LocalIncreasedArmourAndEnergyShieldAndLife","Groups":["BaseLocalDefencesAndLife"],"Side":"prefix","Level":46,"Tags":["str_int_armour"],"Stats":["local_armour_and_energy_shield_+%","base_maximum_life"],"Text":"(27-32)% increased Armour and Energy Shield · +(26-32) to maximum Life","Tier":3},
+  {"Id":"LocalIncreasedArmourAndEnergyShieldAndLife5","Family":"LocalIncreasedArmourAndEnergyShieldAndLife","Groups":["BaseLocalDefencesAndLife"],"Side":"prefix","Level":60,"Tags":["str_int_armour"],"Stats":["local_armour_and_energy_shield_+%","base_maximum_life"],"Text":"(33-38)% increased Armour and Energy Shield · +(33-41) to maximum Life","Tier":2},
+  {"Id":"LocalIncreasedArmourAndEnergyShieldAndLife6","Family":"LocalIncreasedArmourAndEnergyShieldAndLife","Groups":["BaseLocalDefencesAndLife"],"Side":"prefix","Level":78,"Tags":["str_int_armour"],"Stats":["local_armour_and_energy_shield_+%","base_maximum_life"],"Text":"(39-42)% increased Armour and Energy Shield · +(42-49) to maximum Life","Tier":1},
+  {"Id":"LocalIncreasedEvasionAndEnergyShieldAndLife1","Family":"LocalIncreasedEvasionAndEnergyShieldAndLife","Groups":["BaseLocalDefencesAndLife"],"Side":"prefix","Level":8,"Tags":["dex_int_armour"],"Stats":["local_evasion_and_energy_shield_+%","base_maximum_life"],"Text":"(6-13)% increased Evasion and Energy Shield · +(7-10) to maximum Life","Tier":6},
+  {"Id":"LocalIncreasedEvasionAndEnergyShieldAndLife2","Family":"LocalIncreasedEvasionAndEnergyShieldAndLife","Groups":["BaseLocalDefencesAndLife"],"Side":"prefix","Level":16,"Tags":["dex_int_armour"],"Stats":["local_evasion_and_energy_shield_+%","base_maximum_life"],"Text":"(14-20)% increased Evasion and Energy Shield · +(11-19) to maximum Life","Tier":5},
+  {"Id":"LocalIncreasedEvasionAndEnergyShieldAndLife3","Family":"LocalIncreasedEvasionAndEnergyShieldAndLife","Groups":["BaseLocalDefencesAndLife"],"Side":"prefix","Level":33,"Tags":["dex_int_armour"],"Stats":["local_evasion_and_energy_shield_+%","base_maximum_life"],"Text":"(21-26)% increased Evasion and Energy Shield · +(20-25) to maximum Life","Tier":4},
+  {"Id":"LocalIncreasedEvasionAndEnergyShieldAndLife4","Family":"LocalIncreasedEvasionAndEnergyShieldAndLife","Groups":["BaseLocalDefencesAndLife"],"Side":"prefix","Level":46,"Tags":["dex_int_armour"],"Stats":["local_evasion_and_energy_shield_+%","base_maximum_life"],"Text":"(27-32)% increased Evasion and Energy Shield · +(26-32) to maximum Life","Tier":3},
+  {"Id":"LocalIncreasedEvasionAndEnergyShieldAndLife5","Family":"LocalIncreasedEvasionAndEnergyShieldAndLife","Groups":["BaseLocalDefencesAndLife"],"Side":"prefix","Level":60,"Tags":["dex_int_armour"],"Stats":["local_evasion_and_energy_shield_+%","base_maximum_life"],"Text":"(33-38)% increased Evasion and Energy Shield · +(33-41) to maximum Life","Tier":2},
+  {"Id":"LocalIncreasedEvasionAndEnergyShieldAndLife6","Family":"LocalIncreasedEvasionAndEnergyShieldAndLife","Groups":["BaseLocalDefencesAndLife"],"Side":"prefix","Level":78,"Tags":["dex_int_armour"],"Stats":["local_evasion_and_energy_shield_+%","base_maximum_life"],"Text":"(39-42)% increased Evasion and Energy Shield · +(42-49) to maximum Life","Tier":1},
+  {"Id":"LocalIncreasedArmourAndMana1","Family":"LocalIncreasedArmourAndMana","Groups":["BaseLocalDefencesAndMana"],"Side":"prefix","Level":8,"Tags":["str_armour"],"Stats":["local_physical_damage_reduction_rating_+%","base_maximum_mana"],"Text":"(6-13)% increased Armour · +(6-8) to maximum Mana","Tier":6},
+  {"Id":"LocalIncreasedArmourAndMana2","Family":"LocalIncreasedArmourAndMana","Groups":["BaseLocalDefencesAndMana"],"Side":"prefix","Level":16,"Tags":["str_armour"],"Stats":["local_physical_damage_reduction_rating_+%","base_maximum_mana"],"Text":"(14-20)% increased Armour · +(9-16) to maximum Mana","Tier":5},
+  {"Id":"LocalIncreasedArmourAndMana3","Family":"LocalIncreasedArmourAndMana","Groups":["BaseLocalDefencesAndMana"],"Side":"prefix","Level":33,"Tags":["str_armour"],"Stats":["local_physical_damage_reduction_rating_+%","base_maximum_mana"],"Text":"(21-26)% increased Armour · +(17-20) to maximum Mana","Tier":4},
+  {"Id":"LocalIncreasedArmourAndMana4","Family":"LocalIncreasedArmourAndMana","Groups":["BaseLocalDefencesAndMana"],"Side":"prefix","Level":46,"Tags":["str_armour"],"Stats":["local_physical_damage_reduction_rating_+%","base_maximum_mana"],"Text":"(27-32)% increased Armour · +(21-26) to maximum Mana","Tier":3},
+  {"Id":"LocalIncreasedArmourAndMana5","Family":"LocalIncreasedArmourAndMana","Groups":["BaseLocalDefencesAndMana"],"Side":"prefix","Level":60,"Tags":["str_armour"],"Stats":["local_physical_damage_reduction_rating_+%","base_maximum_mana"],"Text":"(33-38)% increased Armour · +(27-32) to maximum Mana","Tier":2},
+  {"Id":"LocalIncreasedArmourAndMana6","Family":"LocalIncreasedArmourAndMana","Groups":["BaseLocalDefencesAndMana"],"Side":"prefix","Level":78,"Tags":["str_armour"],"Stats":["local_physical_damage_reduction_rating_+%","base_maximum_mana"],"Text":"(39-42)% increased Armour · +(33-39) to maximum Mana","Tier":1},
+  {"Id":"LocalIncreasedEvasionAndMana1","Family":"LocalIncreasedEvasionAndMana","Groups":["BaseLocalDefencesAndMana"],"Side":"prefix","Level":8,"Tags":["dex_armour"],"Stats":["local_evasion_rating_+%","base_maximum_mana"],"Text":"(6-13)% increased Evasion Rating · +(6-8) to maximum Mana","Tier":6},
+  {"Id":"LocalIncreasedEvasionAndMana2","Family":"LocalIncreasedEvasionAndMana","Groups":["BaseLocalDefencesAndMana"],"Side":"prefix","Level":16,"Tags":["dex_armour"],"Stats":["local_evasion_rating_+%","base_maximum_mana"],"Text":"(14-20)% increased Evasion Rating · +(9-16) to maximum Mana","Tier":5},
+  {"Id":"LocalIncreasedEvasionAndMana3","Family":"LocalIncreasedEvasionAndMana","Groups":["BaseLocalDefencesAndMana"],"Side":"prefix","Level":33,"Tags":["dex_armour"],"Stats":["local_evasion_rating_+%","base_maximum_mana"],"Text":"(21-26)% increased Evasion Rating · +(17-20) to maximum Mana","Tier":4},
+  {"Id":"LocalIncreasedEvasionAndMana4","Family":"LocalIncreasedEvasionAndMana","Groups":["BaseLocalDefencesAndMana"],"Side":"prefix","Level":46,"Tags":["dex_armour"],"Stats":["local_evasion_rating_+%","base_maximum_mana"],"Text":"(27-32)% increased Evasion Rating · +(21-26) to maximum Mana","Tier":3},
+  {"Id":"LocalIncreasedEvasionAndMana5","Family":"LocalIncreasedEvasionAndMana","Groups":["BaseLocalDefencesAndMana"],"Side":"prefix","Level":60,"Tags":["dex_armour"],"Stats":["local_evasion_rating_+%","base_maximum_mana"],"Text":"(33-38)% increased Evasion Rating · +(27-32) to maximum Mana","Tier":2},
+  {"Id":"LocalIncreasedEvasionAndMana6","Family":"LocalIncreasedEvasionAndMana","Groups":["BaseLocalDefencesAndMana"],"Side":"prefix","Level":78,"Tags":["dex_armour"],"Stats":["local_evasion_rating_+%","base_maximum_mana"],"Text":"(39-42)% increased Evasion Rating · +(33-39) to maximum Mana","Tier":1},
+  {"Id":"LocalIncreasedEnergyShieldAndMana1","Family":"LocalIncreasedEnergyShieldAndMana","Groups":["BaseLocalDefencesAndMana"],"Side":"prefix","Level":8,"Tags":["int_armour"],"Stats":["local_energy_shield_+%","base_maximum_mana"],"Text":"(6-13)% increased Energy Shield · +(6-8) to maximum Mana","Tier":6},
+  {"Id":"LocalIncreasedEnergyShieldAndMana2","Family":"LocalIncreasedEnergyShieldAndMana","Groups":["BaseLocalDefencesAndMana"],"Side":"prefix","Level":16,"Tags":["int_armour"],"Stats":["local_energy_shield_+%","base_maximum_mana"],"Text":"(14-20)% increased Energy Shield · +(9-16) to maximum Mana","Tier":5},
+  {"Id":"LocalIncreasedEnergyShieldAndMana3","Family":"LocalIncreasedEnergyShieldAndMana","Groups":["BaseLocalDefencesAndMana"],"Side":"prefix","Level":33,"Tags":["int_armour"],"Stats":["local_energy_shield_+%","base_maximum_mana"],"Text":"(21-26)% increased Energy Shield · +(17-20) to maximum Mana","Tier":4},
+  {"Id":"LocalIncreasedEnergyShieldAndMana4","Family":"LocalIncreasedEnergyShieldAndMana","Groups":["BaseLocalDefencesAndMana"],"Side":"prefix","Level":46,"Tags":["int_armour"],"Stats":["local_energy_shield_+%","base_maximum_mana"],"Text":"(27-32)% increased Energy Shield · +(21-26) to maximum Mana","Tier":3},
+  {"Id":"LocalIncreasedEnergyShieldAndMana5","Family":"LocalIncreasedEnergyShieldAndMana","Groups":["BaseLocalDefencesAndMana"],"Side":"prefix","Level":60,"Tags":["int_armour"],"Stats":["local_energy_shield_+%","base_maximum_mana"],"Text":"(33-38)% increased Energy Shield · +(27-32) to maximum Mana","Tier":2},
+  {"Id":"LocalIncreasedEnergyShieldAndMana6","Family":"LocalIncreasedEnergyShieldAndMana","Groups":["BaseLocalDefencesAndMana"],"Side":"prefix","Level":78,"Tags":["int_armour"],"Stats":["local_energy_shield_+%","base_maximum_mana"],"Text":"(39-42)% increased Energy Shield · +(33-39) to maximum Mana","Tier":1},
+  {"Id":"LocalIncreasedArmourAndEvasionAndMana1","Family":"LocalIncreasedArmourAndEvasionAndMana","Groups":["BaseLocalDefencesAndMana"],"Side":"prefix","Level":8,"Tags":["str_dex_armour"],"Stats":["local_armour_and_evasion_+%","base_maximum_mana"],"Text":"(6-13)% increased Armour and Evasion · +(6-8) to maximum Mana","Tier":6},
+  {"Id":"LocalIncreasedArmourAndEvasionAndMana2","Family":"LocalIncreasedArmourAndEvasionAndMana","Groups":["BaseLocalDefencesAndMana"],"Side":"prefix","Level":16,"Tags":["str_dex_armour"],"Stats":["local_armour_and_evasion_+%","base_maximum_mana"],"Text":"(14-20)% increased Armour and Evasion · +(9-16) to maximum Mana","Tier":5},
+  {"Id":"LocalIncreasedArmourAndEvasionAndMana3","Family":"LocalIncreasedArmourAndEvasionAndMana","Groups":["BaseLocalDefencesAndMana"],"Side":"prefix","Level":33,"Tags":["str_dex_armour"],"Stats":["local_armour_and_evasion_+%","base_maximum_mana"],"Text":"(21-26)% increased Armour and Evasion · +(17-20) to maximum Mana","Tier":4},
+  {"Id":"LocalIncreasedArmourAndEvasionAndMana4","Family":"LocalIncreasedArmourAndEvasionAndMana","Groups":["BaseLocalDefencesAndMana"],"Side":"prefix","Level":46,"Tags":["str_dex_armour"],"Stats":["local_armour_and_evasion_+%","base_maximum_mana"],"Text":"(27-32)% increased Armour and Evasion · +(21-26) to maximum Mana","Tier":3},
+  {"Id":"LocalIncreasedArmourAndEvasionAndMana5","Family":"LocalIncreasedArmourAndEvasionAndMana","Groups":["BaseLocalDefencesAndMana"],"Side":"prefix","Level":60,"Tags":["str_dex_armour"],"Stats":["local_armour_and_evasion_+%","base_maximum_mana"],"Text":"(33-38)% increased Armour and Evasion · +(27-32) to maximum Mana","Tier":2},
+  {"Id":"LocalIncreasedArmourAndEvasionAndMana6","Family":"LocalIncreasedArmourAndEvasionAndMana","Groups":["BaseLocalDefencesAndMana"],"Side":"prefix","Level":78,"Tags":["str_dex_armour"],"Stats":["local_armour_and_evasion_+%","base_maximum_mana"],"Text":"(39-42)% increased Armour and Evasion · +(33-39) to maximum Mana","Tier":1},
+  {"Id":"LocalIncreasedArmourAndEnergyShieldAndMana1","Family":"LocalIncreasedArmourAndEnergyShieldAndMana","Groups":["BaseLocalDefencesAndMana"],"Side":"prefix","Level":8,"Tags":["str_int_armour"],"Stats":["local_armour_and_energy_shield_+%","base_maximum_mana"],"Text":"(6-13)% increased Armour and Energy Shield · +(6-8) to maximum Mana","Tier":6},
+  {"Id":"LocalIncreasedArmourAndEnergyShieldAndMana2","Family":"LocalIncreasedArmourAndEnergyShieldAndMana","Groups":["BaseLocalDefencesAndMana"],"Side":"prefix","Level":16,"Tags":["str_int_armour"],"Stats":["local_armour_and_energy_shield_+%","base_maximum_mana"],"Text":"(14-20)% increased Armour and Energy Shield · +(9-16) to maximum Mana","Tier":5},
+  {"Id":"LocalIncreasedArmourAndEnergyShieldAndMana3","Family":"LocalIncreasedArmourAndEnergyShieldAndMana","Groups":["BaseLocalDefencesAndMana"],"Side":"prefix","Level":33,"Tags":["str_int_armour"],"Stats":["local_armour_and_energy_shield_+%","base_maximum_mana"],"Text":"(21-26)% increased Armour and Energy Shield · +(17-20) to maximum Mana","Tier":4},
+  {"Id":"LocalIncreasedArmourAndEnergyShieldAndMana4","Family":"LocalIncreasedArmourAndEnergyShieldAndMana","Groups":["BaseLocalDefencesAndMana"],"Side":"prefix","Level":46,"Tags":["str_int_armour"],"Stats":["local_armour_and_energy_shield_+%","base_maximum_mana"],"Text":"(27-32)% increased Armour and Energy Shield · +(21-26) to maximum Mana","Tier":3},
+  {"Id":"LocalIncreasedArmourAndEnergyShieldAndMana5","Family":"LocalIncreasedArmourAndEnergyShieldAndMana","Groups":["BaseLocalDefencesAndMana"],"Side":"prefix","Level":60,"Tags":["str_int_armour"],"Stats":["local_armour_and_energy_shield_+%","base_maximum_mana"],"Text":"(33-38)% increased Armour and Energy Shield · +(27-32) to maximum Mana","Tier":2},
+  {"Id":"LocalIncreasedArmourAndEnergyShieldAndMana6","Family":"LocalIncreasedArmourAndEnergyShieldAndMana","Groups":["BaseLocalDefencesAndMana"],"Side":"prefix","Level":78,"Tags":["str_int_armour"],"Stats":["local_armour_and_energy_shield_+%","base_maximum_mana"],"Text":"(39-42)% increased Armour and Energy Shield · +(33-39) to maximum Mana","Tier":1},
+  {"Id":"LocalIncreasedEvasionAndEnergyShieldAndMana1","Family":"LocalIncreasedEvasionAndEnergyShieldAndMana","Groups":["BaseLocalDefencesAndMana"],"Side":"prefix","Level":8,"Tags":["dex_int_armour"],"Stats":["local_evasion_and_energy_shield_+%","base_maximum_mana"],"Text":"(6-13)% increased Evasion and Energy Shield · +(6-8) to maximum Mana","Tier":6},
+  {"Id":"LocalIncreasedEvasionAndEnergyShieldAndMana2","Family":"LocalIncreasedEvasionAndEnergyShieldAndMana","Groups":["BaseLocalDefencesAndMana"],"Side":"prefix","Level":16,"Tags":["dex_int_armour"],"Stats":["local_evasion_and_energy_shield_+%","base_maximum_mana"],"Text":"(14-20)% increased Evasion and Energy Shield · +(9-16) to maximum Mana","Tier":5},
+  {"Id":"LocalIncreasedEvasionAndEnergyShieldAndMana3","Family":"LocalIncreasedEvasionAndEnergyShieldAndMana","Groups":["BaseLocalDefencesAndMana"],"Side":"prefix","Level":33,"Tags":["dex_int_armour"],"Stats":["local_evasion_and_energy_shield_+%","base_maximum_mana"],"Text":"(21-26)% increased Evasion and Energy Shield · +(17-20) to maximum Mana","Tier":4},
+  {"Id":"LocalIncreasedEvasionAndEnergyShieldAndMana4","Family":"LocalIncreasedEvasionAndEnergyShieldAndMana","Groups":["BaseLocalDefencesAndMana"],"Side":"prefix","Level":46,"Tags":["dex_int_armour"],"Stats":["local_evasion_and_energy_shield_+%","base_maximum_mana"],"Text":"(27-32)% increased Evasion and Energy Shield · +(21-26) to maximum Mana","Tier":3},
+  {"Id":"LocalIncreasedEvasionAndEnergyShieldAndMana5","Family":"LocalIncreasedEvasionAndEnergyShieldAndMana","Groups":["BaseLocalDefencesAndMana"],"Side":"prefix","Level":60,"Tags":["dex_int_armour"],"Stats":["local_evasion_and_energy_shield_+%","base_maximum_mana"],"Text":"(33-38)% increased Evasion and Energy Shield · +(27-32) to maximum Mana","Tier":2},
+  {"Id":"LocalIncreasedEvasionAndEnergyShieldAndMana6","Family":"LocalIncreasedEvasionAndEnergyShieldAndMana","Groups":["BaseLocalDefencesAndMana"],"Side":"prefix","Level":78,"Tags":["dex_int_armour"],"Stats":["local_evasion_and_energy_shield_+%","base_maximum_mana"],"Text":"(39-42)% increased Evasion and Energy Shield · +(33-39) to maximum Mana","Tier":1},
+  {"Id":"LocalIncreasedArmourAndEvasionAndEnergyShield1","Family":"LocalArmourAndEvasionAndEnergyShield","Groups":["DefencesPercent"],"Side":"prefix","Level":2,"Tags":["str_dex_int_armour"],"Stats":["local_armour_and_evasion_and_energy_shield_+%"],"Text":"(15-26)% increased Armour, Evasion and Energy Shield","Tier":8},
+  {"Id":"LocalIncreasedArmourAndEvasionAndEnergyShield2","Family":"LocalArmourAndEvasionAndEnergyShield","Groups":["DefencesPercent"],"Side":"prefix","Level":16,"Tags":["str_dex_int_armour"],"Stats":["local_armour_and_evasion_and_energy_shield_+%"],"Text":"(27-42)% increased Armour, Evasion and Energy Shield","Tier":7},
+  {"Id":"LocalIncreasedArmourAndEvasionAndEnergyShield3","Family":"LocalArmourAndEvasionAndEnergyShield","Groups":["DefencesPercent"],"Side":"prefix","Level":33,"Tags":["str_dex_int_armour"],"Stats":["local_armour_and_evasion_and_energy_shield_+%"],"Text":"(43-55)% increased Armour, Evasion and Energy Shield","Tier":6},
+  {"Id":"LocalIncreasedArmourAndEvasionAndEnergyShield4","Family":"LocalArmourAndEvasionAndEnergyShield","Groups":["DefencesPercent"],"Side":"prefix","Level":46,"Tags":["str_dex_int_armour"],"Stats":["local_armour_and_evasion_and_energy_shield_+%"],"Text":"(56-67)% increased Armour, Evasion and Energy Shield","Tier":5},
+  {"Id":"LocalIncreasedArmourAndEvasionAndEnergyShield5","Family":"LocalArmourAndEvasionAndEnergyShield","Groups":["DefencesPercent"],"Side":"prefix","Level":54,"Tags":["str_dex_int_armour"],"Stats":["local_armour_and_evasion_and_energy_shield_+%"],"Text":"(68-79)% increased Armour, Evasion and Energy Shield","Tier":4},
+  {"Id":"LocalIncreasedArmourAndEvasionAndEnergyShield6","Family":"LocalArmourAndEvasionAndEnergyShield","Groups":["DefencesPercent"],"Side":"prefix","Level":60,"Tags":["str_dex_int_armour"],"Stats":["local_armour_and_evasion_and_energy_shield_+%"],"Text":"(80-91)% increased Armour, Evasion and Energy Shield","Tier":3},
+  {"Id":"LocalIncreasedArmourAndEvasionAndEnergyShield7","Family":"LocalArmourAndEvasionAndEnergyShield","Groups":["DefencesPercent"],"Side":"prefix","Level":65,"Tags":["str_dex_int_armour"],"Stats":["local_armour_and_evasion_and_energy_shield_+%"],"Text":"(92-100)% increased Armour, Evasion and Energy Shield","Tier":2},
+  {"Id":"LocalIncreasedArmourAndEvasionAndEnergyShield8","Family":"LocalArmourAndEvasionAndEnergyShield","Groups":["DefencesPercent"],"Side":"prefix","Level":75,"Tags":["str_dex_int_armour"],"Stats":["local_armour_and_evasion_and_energy_shield_+%"],"Text":"(101-110)% increased Armour, Evasion and Energy Shield","Tier":1},
+  {"Id":"ReducedLocalAttributeRequirements1","Family":"LocalAttributeRequirements","Groups":["LocalAttributeRequirements"],"Side":"suffix","Level":24,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["local_attribute_requirements_+%"],"Text":"15% reduced Attribute Requirements","Tier":5},
+  {"Id":"ReducedLocalAttributeRequirements2","Family":"LocalAttributeRequirements","Groups":["LocalAttributeRequirements"],"Side":"suffix","Level":32,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["local_attribute_requirements_+%"],"Text":"20% reduced Attribute Requirements","Tier":4},
+  {"Id":"ReducedLocalAttributeRequirements3","Family":"LocalAttributeRequirements","Groups":["LocalAttributeRequirements"],"Side":"suffix","Level":40,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["local_attribute_requirements_+%"],"Text":"25% reduced Attribute Requirements","Tier":3},
+  {"Id":"ReducedLocalAttributeRequirements4","Family":"LocalAttributeRequirements","Groups":["LocalAttributeRequirements"],"Side":"suffix","Level":52,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["local_attribute_requirements_+%"],"Text":"30% reduced Attribute Requirements","Tier":2},
+  {"Id":"ReducedLocalAttributeRequirements5","Family":"LocalAttributeRequirements","Groups":["LocalAttributeRequirements"],"Side":"suffix","Level":60,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["local_attribute_requirements_+%"],"Text":"35% reduced Attribute Requirements","Tier":1},
+  {"Id":"GlobalMinionSpellSkillGemLevel1","Family":"GlobalIncreaseMinionSpellSkillGemLevel","Groups":["IncreaseSocketedGemLevel"],"Side":"suffix","Level":5,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["minion_skill_gem_level_+"],"Text":"+1 to Level of all Minion Skills","Tier":2},
+  {"Id":"GlobalMinionSpellSkillGemLevel2","Family":"GlobalIncreaseMinionSpellSkillGemLevel","Groups":["IncreaseSocketedGemLevel"],"Side":"suffix","Level":41,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["minion_skill_gem_level_+"],"Text":"+2 to Level of all Minion Skills","Tier":1},
+  {"Id":"LifeRegeneration1","Family":"LifeRegeneration","Groups":["LifeRegeneration"],"Side":"suffix","Level":1,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_life_regeneration_rate_per_minute"],"Text":"(1-2) Life Regeneration per second","Tier":8},
+  {"Id":"LifeRegeneration2","Family":"LifeRegeneration","Groups":["LifeRegeneration"],"Side":"suffix","Level":5,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_life_regeneration_rate_per_minute"],"Text":"(2.1-3) Life Regeneration per second","Tier":7},
+  {"Id":"LifeRegeneration3","Family":"LifeRegeneration","Groups":["LifeRegeneration"],"Side":"suffix","Level":11,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_life_regeneration_rate_per_minute"],"Text":"(3.1-4) Life Regeneration per second","Tier":6},
+  {"Id":"LifeRegeneration4","Family":"LifeRegeneration","Groups":["LifeRegeneration"],"Side":"suffix","Level":17,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_life_regeneration_rate_per_minute"],"Text":"(4.1-6) Life Regeneration per second","Tier":5},
+  {"Id":"LifeRegeneration5","Family":"LifeRegeneration","Groups":["LifeRegeneration"],"Side":"suffix","Level":26,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_life_regeneration_rate_per_minute"],"Text":"(6.1-9) Life Regeneration per second","Tier":4},
+  {"Id":"LifeRegeneration6","Family":"LifeRegeneration","Groups":["LifeRegeneration"],"Side":"suffix","Level":35,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_life_regeneration_rate_per_minute"],"Text":"(9.1-13) Life Regeneration per second","Tier":3},
+  {"Id":"LifeRegeneration7","Family":"LifeRegeneration","Groups":["LifeRegeneration"],"Side":"suffix","Level":47,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_life_regeneration_rate_per_minute"],"Text":"(13.1-18) Life Regeneration per second","Tier":2},
+  {"Id":"LifeRegeneration8_","Family":"LifeRegeneration","Groups":["LifeRegeneration"],"Side":"suffix","Level":58,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_life_regeneration_rate_per_minute"],"Text":"(18.1-23) Life Regeneration per second","Tier":1},
+  {"Id":"IncreasedAccuracy1","Family":"IncreasedAccuracy","Groups":["IncreasedAccuracy"],"Side":"prefix","Level":1,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["accuracy_rating"],"Text":"+(11-32) to Accuracy Rating","Tier":9},
+  {"Id":"IncreasedAccuracy2","Family":"IncreasedAccuracy","Groups":["IncreasedAccuracy"],"Side":"prefix","Level":11,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["accuracy_rating"],"Text":"+(33-60) to Accuracy Rating","Tier":8},
+  {"Id":"IncreasedAccuracy3","Family":"IncreasedAccuracy","Groups":["IncreasedAccuracy"],"Side":"prefix","Level":18,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["accuracy_rating"],"Text":"+(61-84) to Accuracy Rating","Tier":7},
+  {"Id":"IncreasedAccuracy4","Family":"IncreasedAccuracy","Groups":["IncreasedAccuracy"],"Side":"prefix","Level":26,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["accuracy_rating"],"Text":"+(85-123) to Accuracy Rating","Tier":6},
+  {"Id":"IncreasedAccuracy5","Family":"IncreasedAccuracy","Groups":["IncreasedAccuracy"],"Side":"prefix","Level":36,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["accuracy_rating"],"Text":"+(124-167) to Accuracy Rating","Tier":5},
+  {"Id":"IncreasedAccuracy6","Family":"IncreasedAccuracy","Groups":["IncreasedAccuracy"],"Side":"prefix","Level":48,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["accuracy_rating"],"Text":"+(168-236) to Accuracy Rating","Tier":4},
+  {"Id":"IncreasedAccuracy7","Family":"IncreasedAccuracy","Groups":["IncreasedAccuracy"],"Side":"prefix","Level":58,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["accuracy_rating"],"Text":"+(237-346) to Accuracy Rating","Tier":3},
+  {"Id":"IncreasedAccuracy8","Family":"IncreasedAccuracy","Groups":["IncreasedAccuracy"],"Side":"prefix","Level":67,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["accuracy_rating"],"Text":"+(347-450) to Accuracy Rating","Tier":2},
+  {"Id":"IncreasedAccuracy9","Family":"IncreasedAccuracy","Groups":["IncreasedAccuracy"],"Side":"prefix","Level":76,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["accuracy_rating"],"Text":"+(451-550) to Accuracy Rating","Tier":1},
+  {"Id":"CriticalStrikeChance1","Family":"CriticalStrikeChance","Groups":["CriticalStrikeChanceIncrease"],"Side":"suffix","Level":5,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["critical_strike_chance_+%"],"Text":"(10-14)% increased Critical Hit Chance","Tier":5},
+  {"Id":"CriticalStrikeChance2","Family":"CriticalStrikeChance","Groups":["CriticalStrikeChanceIncrease"],"Side":"suffix","Level":20,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["critical_strike_chance_+%"],"Text":"(15-19)% increased Critical Hit Chance","Tier":4},
+  {"Id":"CriticalStrikeChance3","Family":"CriticalStrikeChance","Groups":["CriticalStrikeChanceIncrease"],"Side":"suffix","Level":30,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["critical_strike_chance_+%"],"Text":"(20-24)% increased Critical Hit Chance","Tier":3},
+  {"Id":"CriticalStrikeChance4","Family":"CriticalStrikeChance","Groups":["CriticalStrikeChanceIncrease"],"Side":"suffix","Level":44,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["critical_strike_chance_+%"],"Text":"(25-29)% increased Critical Hit Chance","Tier":2},
+  {"Id":"CriticalStrikeChance5","Family":"CriticalStrikeChance","Groups":["CriticalStrikeChanceIncrease"],"Side":"suffix","Level":58,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["critical_strike_chance_+%"],"Text":"(30-34)% increased Critical Hit Chance","Tier":1},
+  {"Id":"ItemFoundRarityIncrease1","Family":"ItemFoundRarityIncrease","Groups":["ItemFoundRarityIncrease"],"Side":"suffix","Level":3,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_item_found_rarity_+%"],"Text":"(6-10)% increased Rarity of Items found","Tier":3},
+  {"Id":"ItemFoundRarityIncrease2","Family":"ItemFoundRarityIncrease","Groups":["ItemFoundRarityIncrease"],"Side":"suffix","Level":24,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_item_found_rarity_+%"],"Text":"(11-14)% increased Rarity of Items found","Tier":2},
+  {"Id":"ItemFoundRarityIncrease3","Family":"ItemFoundRarityIncrease","Groups":["ItemFoundRarityIncrease"],"Side":"suffix","Level":40,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_item_found_rarity_+%"],"Text":"(15-18)% increased Rarity of Items found","Tier":1},
+  {"Id":"ItemFoundRarityIncreasePrefix1","Family":"ItemFoundRarityIncreasePrefix","Groups":["ItemFoundRarityIncreasePrefix"],"Side":"prefix","Level":10,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_item_found_rarity_+%"],"Text":"(8-11)% increased Rarity of Items found","Tier":3},
+  {"Id":"ItemFoundRarityIncreasePrefix2","Family":"ItemFoundRarityIncreasePrefix","Groups":["ItemFoundRarityIncreasePrefix"],"Side":"prefix","Level":29,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_item_found_rarity_+%"],"Text":"(12-15)% increased Rarity of Items found","Tier":2},
+  {"Id":"ItemFoundRarityIncreasePrefix3","Family":"ItemFoundRarityIncreasePrefix","Groups":["ItemFoundRarityIncreasePrefix"],"Side":"prefix","Level":47,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_item_found_rarity_+%"],"Text":"(16-19)% increased Rarity of Items found","Tier":1},
+  {"Id":"LightRadiusAndAccuracy1","Family":"LightRadiusAndAccuracy","Groups":["LightRadiusAndAccuracy"],"Side":"suffix","Level":8,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["light_radius_+%","accuracy_rating"],"Text":"5% increased Light Radius · +(10-20) to Accuracy Rating","Tier":3},
+  {"Id":"LightRadiusAndAccuracy2","Family":"LightRadiusAndAccuracy","Groups":["LightRadiusAndAccuracy"],"Side":"suffix","Level":15,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["light_radius_+%","accuracy_rating"],"Text":"10% increased Light Radius · +(21-40) to Accuracy Rating","Tier":2},
+  {"Id":"LightRadiusAndAccuracy3","Family":"LightRadiusAndAccuracy","Groups":["LightRadiusAndAccuracy"],"Side":"suffix","Level":30,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["light_radius_+%","accuracy_rating"],"Text":"15% increased Light Radius · +(41-60) to Accuracy Rating","Tier":1},
+  {"Id":"EnergyShieldRechargeRate4","Family":"EnergyShieldRegeneration","Groups":["EnergyShieldRegeneration"],"Side":"suffix","Level":48,"Tags":["int_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["energy_shield_recharge_rate_+%"],"Text":"(16-19)% increased Energy Shield Recharge Rate","Tier":1},
+  {"Id":"ArmourAppliesToElementalDamage1","Family":"ArmourAppliesToElementalDamage","Groups":["ArmourAppliesToElementalDamage"],"Side":"suffix","Level":1,"Tags":["str_armour","str_dex_armour","str_int_armour","str_dex_int_armour"],"Stats":["armour_%_applies_to_fire_cold_lightning_damage"],"Text":"+(14-19)% of Armour also applies to Elemental Damage","Tier":5},
+  {"Id":"ArmourAppliesToElementalDamage2","Family":"ArmourAppliesToElementalDamage","Groups":["ArmourAppliesToElementalDamage"],"Side":"suffix","Level":16,"Tags":["str_armour","str_dex_armour","str_int_armour","str_dex_int_armour"],"Stats":["armour_%_applies_to_fire_cold_lightning_damage"],"Text":"+(20-25)% of Armour also applies to Elemental Damage","Tier":4},
+  {"Id":"ArmourAppliesToElementalDamage3","Family":"ArmourAppliesToElementalDamage","Groups":["ArmourAppliesToElementalDamage"],"Side":"suffix","Level":36,"Tags":["str_armour","str_dex_armour","str_int_armour","str_dex_int_armour"],"Stats":["armour_%_applies_to_fire_cold_lightning_damage"],"Text":"+(26-31)% of Armour also applies to Elemental Damage","Tier":3},
+  {"Id":"ArmourAppliesToElementalDamage4","Family":"ArmourAppliesToElementalDamage","Groups":["ArmourAppliesToElementalDamage"],"Side":"suffix","Level":48,"Tags":["str_armour","str_dex_armour","str_int_armour","str_dex_int_armour"],"Stats":["armour_%_applies_to_fire_cold_lightning_damage"],"Text":"+(32-37)% of Armour also applies to Elemental Damage","Tier":2},
+  {"Id":"ArmourAppliesToElementalDamage5","Family":"ArmourAppliesToElementalDamage","Groups":["ArmourAppliesToElementalDamage"],"Side":"suffix","Level":66,"Tags":["str_armour","str_dex_armour","str_int_armour","str_dex_int_armour"],"Stats":["armour_%_applies_to_fire_cold_lightning_damage"],"Text":"+(38-43)% of Armour also applies to Elemental Damage","Tier":1},
+  {"Id":"EvasionGrantsDeflection1","Family":"EvasionAppliesToDeflection","Groups":["EvasionAppliesToDeflection"],"Side":"suffix","Level":1,"Tags":["dex_armour","str_dex_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_deflection_rating_%_of_evasion_rating"],"Text":"Gain Deflection Rating equal to (8-11)% of Evasion Rating","Tier":5},
+  {"Id":"EvasionGrantsDeflection2","Family":"EvasionAppliesToDeflection","Groups":["EvasionAppliesToDeflection"],"Side":"suffix","Level":16,"Tags":["dex_armour","str_dex_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_deflection_rating_%_of_evasion_rating"],"Text":"Gain Deflection Rating equal to (12-14)% of Evasion Rating","Tier":4},
+  {"Id":"EvasionGrantsDeflection3","Family":"EvasionAppliesToDeflection","Groups":["EvasionAppliesToDeflection"],"Side":"suffix","Level":36,"Tags":["dex_armour","str_dex_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_deflection_rating_%_of_evasion_rating"],"Text":"Gain Deflection Rating equal to (15-17)% of Evasion Rating","Tier":3},
+  {"Id":"EvasionGrantsDeflection4","Family":"EvasionAppliesToDeflection","Groups":["EvasionAppliesToDeflection"],"Side":"suffix","Level":48,"Tags":["dex_armour","str_dex_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_deflection_rating_%_of_evasion_rating"],"Text":"Gain Deflection Rating equal to (18-20)% of Evasion Rating","Tier":2},
+  {"Id":"EvasionGrantsDeflection5","Family":"EvasionAppliesToDeflection","Groups":["EvasionAppliesToDeflection"],"Side":"suffix","Level":66,"Tags":["dex_armour","str_dex_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_deflection_rating_%_of_evasion_rating"],"Text":"Gain Deflection Rating equal to (21-23)% of Evasion Rating","Tier":1},
+  {"Id":"CorruptionLocalIncreasedPhysicalDamageReductionRatingPercent1","Family":"LocalPhysicalDamageReductionRatingPercent","Groups":["DefencesPercent"],"Side":"corrupted","Level":1,"Tags":["str_armour"],"Stats":["local_physical_damage_reduction_rating_+%"],"Text":"(15-25)% increased Armour","Tier":1},
+  {"Id":"CorruptionLocalIncreasedEvasionRatingPercent1","Family":"LocalEvasionRatingIncreasePercent","Groups":["DefencesPercent"],"Side":"corrupted","Level":1,"Tags":["dex_armour"],"Stats":["local_evasion_rating_+%"],"Text":"(15-25)% increased Evasion Rating","Tier":1},
+  {"Id":"CorruptionLocalIncreasedEnergyShieldPercent1","Family":"LocalEnergyShieldPercent","Groups":["DefencesPercent"],"Side":"corrupted","Level":1,"Tags":["int_armour"],"Stats":["local_energy_shield_+%"],"Text":"(15-25)% increased Energy Shield","Tier":1},
+  {"Id":"CorruptionLocalIncreasedArmourAndEvasion1","Family":"LocalArmourAndEvasion","Groups":["DefencesPercent"],"Side":"corrupted","Level":1,"Tags":["str_dex_armour"],"Stats":["local_armour_and_evasion_+%"],"Text":"(15-25)% increased Armour and Evasion","Tier":1},
+  {"Id":"CorruptionLocalIncreasedArmourAndEnergyShield1","Family":"LocalArmourAndEnergyShield","Groups":["DefencesPercent"],"Side":"corrupted","Level":1,"Tags":["str_int_armour"],"Stats":["local_armour_and_energy_shield_+%"],"Text":"(15-25)% increased Armour and Energy Shield","Tier":1},
+  {"Id":"CorruptionLocalIncreasedEvasionAndEnergyShield1","Family":"LocalEvasionAndEnergyShield","Groups":["DefencesPercent"],"Side":"corrupted","Level":1,"Tags":["dex_int_armour"],"Stats":["local_evasion_and_energy_shield_+%"],"Text":"(15-25)% increased Evasion and Energy Shield","Tier":1},
+  {"Id":"CorruptionReducedLocalAttributeRequirements1","Family":"LocalAttributeRequirements","Groups":["LocalAttributeRequirements"],"Side":"corrupted","Level":1,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["local_attribute_requirements_+%"],"Text":"(20-10)% reduced Attribute Requirements","Tier":1},
+  {"Id":"CorruptionMaximumColdResistance1","Family":"MaximumColdResist","Groups":["MaximumColdResist"],"Side":"corrupted","Level":1,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_maximum_cold_damage_resistance_%"],"Text":"+(1-3)% to Maximum Cold Resistance","Tier":1},
+  {"Id":"CorruptionIncreasedSpirit1","Family":"BaseSpirit","Groups":["BaseSpirit"],"Side":"corrupted","Level":1,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["base_spirit_from_equipment"],"Text":"+(20-30) to Spirit","Tier":1},
+  {"Id":"CorruptionMaximumPowerCharges1","Family":"MaximumPowerCharges","Groups":["IncreasedMaximumPowerCharges"],"Side":"corrupted","Level":1,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["max_power_charges"],"Text":"+1 to Maximum Power Charges","Tier":1},
+  {"Id":"CorruptionIncreasedAccuracy1","Family":"IncreasedAccuracy","Groups":["IncreasedAccuracy"],"Side":"corrupted","Level":1,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["accuracy_rating"],"Text":"+(50-100) to Accuracy Rating","Tier":1},
+  {"Id":"CorruptionLifeRegenerationRate1","Family":"LifeRegenerationRate","Groups":["LifeRegenerationRate"],"Side":"corrupted","Level":1,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["life_regeneration_rate_+%"],"Text":"(15-25)% increased Life Regeneration rate","Tier":1},
+  {"Id":"CorruptionManaRegeneration1","Family":"ManaRegeneration","Groups":["ManaRegeneration"],"Side":"corrupted","Level":1,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["mana_regeneration_rate_+%"],"Text":"(20-30)% increased Mana Regeneration Rate","Tier":1},
+  {"Id":"CorruptionGlobalMinionSkillGemsLevel1","Family":"GlobalIncreaseMinionSpellSkillGemLevel","Groups":["IncreaseSocketedGemLevel"],"Side":"corrupted","Level":1,"Tags":["str_armour","dex_armour","int_armour","str_dex_armour","str_int_armour","dex_int_armour","str_dex_int_armour"],"Stats":["minion_skill_gem_level_+"],"Text":"+1 to Level of all Minion Skills","Tier":1}
+],
+"Mechanics":{
+  "Sources": [
+    {
+      "Id": "EssenceColdRecoupLife1",
+      "Family": "EssenceColdRecoupLife",
+      "Groups": [
+        "ColdDamageTakenRecoupedAsLife"
+      ],
+      "Side": "suffix",
+      "Level": 72,
+      "Tags": [
+        "str_armour",
+        "dex_armour",
+        "int_armour",
+        "str_dex_armour",
+        "str_int_armour",
+        "dex_int_armour",
+        "str_dex_int_armour"
+      ],
+      "Stats": [
+        "cold_damage_taken_goes_to_life_over_4_seconds_%"
+      ],
+      "Text": "(26-30)% of Cold Damage taken Recouped as Life",
+      "Tier": 1,
+      "Special": "Perfect Essence of Thawing"
+    },
+    {
+      "Id": "AbyssModArmourJewelleryUlamanSuffixLightningChaosResistance",
+      "Family": "LightningAndChaosDamageResistance",
+      "Groups": [
+        "LightningAndChaosDamageResistance"
+      ],
+      "Side": "suffix",
+      "Level": 65,
+      "Tags": [
+        "str_armour",
+        "dex_armour",
+        "int_armour",
+        "str_dex_armour",
+        "str_int_armour",
+        "dex_int_armour",
+        "str_dex_int_armour"
+      ],
+      "Stats": [
+        "lightning_and_chaos_damage_resistance_%"
+      ],
+      "Text": "+(13-17)% to Lightning and Chaos Resistances",
+      "Tier": 1,
+      "Special": "Desecration"
+    },
+    {
+      "Id": "AbyssModArmourJewelleryUlamanSuffixStrengthAndDexterity",
+      "Family": "StrengthAndDexterity",
+      "Groups": [
+        "Strength",
+        "Dexterity"
+      ],
+      "Side": "suffix",
+      "Level": 65,
+      "Tags": [
+        "str_armour",
+        "dex_armour",
+        "int_armour",
+        "str_dex_armour",
+        "str_int_armour",
+        "dex_int_armour",
+        "str_dex_int_armour"
+      ],
+      "Stats": [
+        "additional_strength_and_dexterity"
+      ],
+      "Text": "+(9-15) to Strength and Dexterity",
+      "Tier": 1,
+      "Special": "Desecration"
+    },
+    {
+      "Id": "AbyssModArmourJewelleryAmanamuSuffixFireChaosResistance",
+      "Family": "FireAndChaosDamageResistance",
+      "Groups": [
+        "FireAndChaosDamageResistance"
+      ],
+      "Side": "suffix",
+      "Level": 65,
+      "Tags": [
+        "str_armour",
+        "dex_armour",
+        "int_armour",
+        "str_dex_armour",
+        "str_int_armour",
+        "dex_int_armour",
+        "str_dex_int_armour"
+      ],
+      "Stats": [
+        "fire_and_chaos_damage_resistance_%"
+      ],
+      "Text": "+(13-17)% to Fire and Chaos Resistances",
+      "Tier": 1,
+      "Special": "Desecration"
+    },
+    {
+      "Id": "AbyssModArmourJewelleryAmanamuSuffixStrengthAndIntelligence",
+      "Family": "StrengthAndIntelligence",
+      "Groups": [
+        "Strength",
+        "Intelligence"
+      ],
+      "Side": "suffix",
+      "Level": 65,
+      "Tags": [
+        "str_armour",
+        "dex_armour",
+        "int_armour",
+        "str_dex_armour",
+        "str_int_armour",
+        "dex_int_armour",
+        "str_dex_int_armour"
+      ],
+      "Stats": [
+        "additional_strength_and_intelligence"
+      ],
+      "Text": "+(9-15) to Strength and Intelligence",
+      "Tier": 1,
+      "Special": "Desecration"
+    },
+    {
+      "Id": "AbyssModArmourJewelleryKurgalSuffixColdChaosResistance",
+      "Family": "ColdAndChaosDamageResistance",
+      "Groups": [
+        "ColdAndChaosDamageResistance"
+      ],
+      "Side": "suffix",
+      "Level": 65,
+      "Tags": [
+        "str_armour",
+        "dex_armour",
+        "int_armour",
+        "str_dex_armour",
+        "str_int_armour",
+        "dex_int_armour",
+        "str_dex_int_armour"
+      ],
+      "Stats": [
+        "cold_and_chaos_damage_resistance_%"
+      ],
+      "Text": "+(13-17)% to Cold and Chaos Resistances",
+      "Tier": 1,
+      "Special": "Desecration"
+    },
+    {
+      "Id": "AbyssModArmourJewelleryKurgalSuffixDexterityAndIntelligence",
+      "Family": "DexterityAndIntelligence",
+      "Groups": [
+        "Dexterity",
+        "Intelligence"
+      ],
+      "Side": "suffix",
+      "Level": 65,
+      "Tags": [
+        "str_armour",
+        "dex_armour",
+        "int_armour",
+        "str_dex_armour",
+        "str_int_armour",
+        "dex_int_armour",
+        "str_dex_int_armour"
+      ],
+      "Stats": [
+        "additional_dexterity_and_intelligence"
+      ],
+      "Text": "+(9-15) to Dexterity and Intelligence",
+      "Tier": 1,
+      "Special": "Desecration"
+    },
+    {
+      "Id": "AbyssModFourCatKurgalSuffixManaCostEfficiency",
+      "Family": "ManaCostEfficiency",
+      "Groups": [
+        "ManaCostEfficiency"
+      ],
+      "Side": "suffix",
+      "Level": 65,
+      "Tags": [
+        "str_armour",
+        "dex_armour",
+        "int_armour",
+        "str_dex_armour",
+        "str_int_armour",
+        "dex_int_armour",
+        "str_dex_int_armour"
+      ],
+      "Stats": [
+        "base_mana_cost_efficiency_+%"
+      ],
+      "Text": "(6-10)% increased Mana Cost Efficiency",
+      "Tier": 1,
+      "Special": "Desecration"
+    },
+    {
+      "Id": "AbyssModHelmUlamanSuffixMarkedEnemyTakeIncreasedDamage",
+      "Family": "MarkedEnemyTakesIncreasedDamage",
+      "Groups": [
+        "MarkDamage"
+      ],
+      "Side": "suffix",
+      "Level": 65,
+      "Tags": [
+        "dex_armour",
+        "str_dex_armour",
+        "dex_int_armour",
+        "str_dex_int_armour"
+      ],
+      "Stats": [
+        "marked_enemy_damage_taken_+%"
+      ],
+      "Text": "Enemies you Mark take (4-8)% increased Damage",
+      "Tier": 1,
+      "Special": "Desecration"
+    },
+    {
+      "Id": "AbyssModHelmUlamanSuffixCriticalHitDamage",
+      "Family": "CriticalStrikeMultiplier",
+      "Groups": [
+        "CriticalStrikeMultiplier"
+      ],
+      "Side": "suffix",
+      "Level": 65,
+      "Tags": [
+        "dex_armour",
+        "str_dex_armour",
+        "dex_int_armour",
+        "str_dex_int_armour"
+      ],
+      "Stats": [
+        "base_critical_strike_multiplier_+"
+      ],
+      "Text": "(13-20)% increased Critical Damage Bonus",
+      "Tier": 1,
+      "Special": "Desecration"
+    },
+    {
+      "Id": "AbyssModHelmUlamanSuffixLifeCostEfficiency",
+      "Family": "LifeCostEfficiency",
+      "Groups": [
+        "LifeCostEfficiency"
+      ],
+      "Side": "suffix",
+      "Level": 65,
+      "Tags": [
+        "str_armour",
+        "dex_armour",
+        "int_armour",
+        "str_dex_armour",
+        "str_int_armour",
+        "dex_int_armour",
+        "str_dex_int_armour"
+      ],
+      "Stats": [
+        "base_life_cost_efficiency_+%"
+      ],
+      "Text": "(8-12)% increased Life Cost Efficiency",
+      "Tier": 1,
+      "Special": "Desecration"
+    },
+    {
+      "Id": "AbyssModHelmAmanamuSuffixSpiritReservationEfficiency",
+      "Family": "SpiritReservationEfficiency",
+      "Groups": [
+        "SpiritReservationEfficiency"
+      ],
+      "Side": "suffix",
+      "Level": 65,
+      "Tags": [
+        "str_armour",
+        "dex_armour",
+        "int_armour",
+        "str_dex_armour",
+        "str_int_armour",
+        "dex_int_armour",
+        "str_dex_int_armour"
+      ],
+      "Stats": [
+        "base_spirit_reservation_efficiency_+%"
+      ],
+      "Text": "(4-8)% increased Spirit Reservation Efficiency of Skills",
+      "Tier": 1,
+      "Special": "Desecration"
+    },
+    {
+      "Id": "AbyssModHelmAmanamuSuffixGloryGeneration",
+      "Family": "GloryGeneration",
+      "Groups": [
+        "GloryGeneration"
+      ],
+      "Side": "suffix",
+      "Level": 65,
+      "Tags": [
+        "str_armour",
+        "str_dex_armour",
+        "str_int_armour",
+        "str_dex_int_armour"
+      ],
+      "Stats": [
+        "glory_generation_+%"
+      ],
+      "Text": "(10-20)% increased Glory generation",
+      "Tier": 1,
+      "Special": "Desecration"
+    },
+    {
+      "Id": "AbyssModHelmAmanamuSuffixPresenceAreaOfEffect",
+      "Family": "PresenceRadius",
+      "Groups": [
+        "PresenceRadius"
+      ],
+      "Side": "suffix",
+      "Level": 65,
+      "Tags": [
+        "str_armour",
+        "dex_armour",
+        "int_armour",
+        "str_dex_armour",
+        "str_int_armour",
+        "dex_int_armour",
+        "str_dex_int_armour"
+      ],
+      "Stats": [
+        "presence_area_+%"
+      ],
+      "Text": "(25-35)% increased Presence Area of Effect",
+      "Tier": 1,
+      "Special": "Desecration"
+    },
+    {
+      "Id": "AbyssModHelmKurgalSuffixArcaneSurgeEffect",
+      "Family": "ArcaneSurgeEffect",
+      "Groups": [
+        "ArcaneSurgeEffect"
+      ],
+      "Side": "suffix",
+      "Level": 65,
+      "Tags": [
+        "int_armour",
+        "str_int_armour",
+        "dex_int_armour",
+        "str_dex_int_armour"
+      ],
+      "Stats": [
+        "arcane_surge_effect_on_self_+%"
+      ],
+      "Text": "(20-30)% increased effect of Arcane Surge on you",
+      "Tier": 1,
+      "Special": "Desecration"
+    },
+    {
+      "Id": "AbyssModBodyShieldAmanamuSuffixLifeRecoup",
+      "Family": "DamageTakenGainedAsLife",
+      "Groups": [
+        "DamageTakenGainedAsLife"
+      ],
+      "Side": "suffix",
+      "Level": 65,
+      "Tags": [
+        "str_armour",
+        "str_dex_armour",
+        "str_int_armour",
+        "str_dex_int_armour"
+      ],
+      "Stats": [
+        "damage_taken_goes_to_life_over_4_seconds_%"
+      ],
+      "Text": "(10-20)% of Damage taken Recouped as Life",
+      "Tier": 1,
+      "Special": "Desecration"
+    },
+    {
+      "Id": "AbyssModBodyShieldKurgalSuffixElementalEnergyShieldRecoup",
+      "Family": "ElementalDamageTakenGoesToEnergyShield",
+      "Groups": [
+        "ElementalDamageTakenRecoupedAsEnergyShield"
+      ],
+      "Side": "suffix",
+      "Level": 65,
+      "Tags": [
+        "str_armour",
+        "dex_armour",
+        "int_armour",
+        "str_dex_armour",
+        "str_int_armour",
+        "dex_int_armour",
+        "str_dex_int_armour"
+      ],
+      "Stats": [
+        "recoup_%_elemental_damage_as_energy_shield"
+      ],
+      "Text": "(10-20)% of Elemental Damage taken Recouped as Energy Shield",
+      "Tier": 1,
+      "Special": "Desecration"
+    },
+    {
+      "Id": "AbyssModBodyShieldKurgalSuffixArmourAppliesToChaosDamage",
+      "Family": "ArmourPercentAppliesToChaosDamage",
+      "Groups": [
+        "ArmourAppliesToChaosDamage"
+      ],
+      "Side": "suffix",
+      "Level": 65,
+      "Tags": [
+        "str_armour",
+        "str_dex_armour",
+        "str_int_armour",
+        "str_dex_int_armour"
+      ],
+      "Stats": [
+        "base_armour_%_applies_to_chaos_damage"
+      ],
+      "Text": "+(23-31)% of Armour also applies to Chaos Damage",
+      "Tier": 1,
+      "Special": "Desecration"
+    },
+    {
+      "Id": "AlloyLocalWardIncreasePercent1",
+      "Family": "LocalRunicWardIncreasePercent",
+      "Groups": [
+        "LocalRunicWardPercent"
+      ],
+      "Side": "prefix",
+      "Level": 25,
+      "Tags": [
+        "str_armour",
+        "dex_armour",
+        "int_armour",
+        "str_dex_armour",
+        "str_int_armour",
+        "dex_int_armour",
+        "str_dex_int_armour"
+      ],
+      "Stats": [
+        "local_ward_+%"
+      ],
+      "Text": "(24-30)% increased Runic Ward",
+      "Tier": 1,
+      "Special": "Sovereign Alloy"
+    },
+    {
+      "Id": "AlloyManaCostEfficiency1",
+      "Family": "ManaCostEfficiency",
+      "Groups": [
+        "ManaCostEfficiency"
+      ],
+      "Side": "prefix",
+      "Level": 25,
+      "Tags": [
+        "str_armour",
+        "dex_armour",
+        "int_armour",
+        "str_dex_armour",
+        "str_int_armour",
+        "dex_int_armour",
+        "str_dex_int_armour"
+      ],
+      "Stats": [
+        "base_mana_cost_efficiency_+%"
+      ],
+      "Text": "(18-29)% increased Mana Cost Efficiency",
+      "Tier": 1,
+      "Special": "Expansive Alloy"
+    },
+    {
+      "Id": "AlloyArchonDuration1",
+      "Family": "ArchonDuration",
+      "Groups": [
+        "ArchonDuration"
+      ],
+      "Side": "suffix",
+      "Level": 45,
+      "Tags": [
+        "str_armour",
+        "dex_armour",
+        "int_armour",
+        "str_dex_armour",
+        "str_int_armour",
+        "dex_int_armour",
+        "str_dex_int_armour"
+      ],
+      "Stats": [
+        "archon_duration_+%"
+      ],
+      "Text": "(35-42)% increased Archon Buff duration",
+      "Tier": 1,
+      "Special": "Cyclonic Alloy"
+    },
+    {
+      "Id": "AlloySpellAreaOfEffect1",
+      "Family": "SpellAreaOfEffectPercent",
+      "Groups": [
+        "SpellAreaOfEffect"
+      ],
+      "Side": "suffix",
+      "Level": 45,
+      "Tags": [
+        "str_armour",
+        "dex_armour",
+        "int_armour",
+        "str_dex_armour",
+        "str_int_armour",
+        "dex_int_armour",
+        "str_dex_int_armour"
+      ],
+      "Stats": [
+        "spell_area_of_effect_+%"
+      ],
+      "Text": "Spell Skills have (10-15)% increased Area of Effect",
+      "Tier": 1,
+      "Special": "Mystic Alloy"
+    }
+  ],
+  "Sockets": [
+    {
+      "Name": "Adept Rune",
+      "Text": "Effect unknown"
+    },
+    {
+      "Name": "Aldur's Legacy",
+      "Text": "When socketed into a Unique Kalguuran or Ezomyte item, destroys the item to create a Rune imbued with that item's power"
+    },
+    {
+      "Name": "Amanamu's Gaze",
+      "Text": "Remove a Damaging Ailment when you use a Command Skill"
+    },
+    {
+      "Name": "Astrid's Creativity",
+      "Text": "Can have 1 additional Crafted Modifier"
+    },
+    {
+      "Name": "Atziri's Soul Core of Devotion",
+      "Text": "Corrupting will always result in change · 1% increased Spirit for each Corrupted Item Equipped"
+    },
+    {
+      "Name": "Bear Idol",
+      "Text": "10% increased Area of Effect"
+    },
+    {
+      "Name": "Body Rune",
+      "Text": "+60 to maximum Life"
+    },
+    {
+      "Name": "Carved Cunning",
+      "Text": "Enemies which are on Full Life cannot Evade your Hits"
+    },
+    {
+      "Name": "Carved Mischief",
+      "Text": "Gain Guard equal to 10% of maximum Life for 4 seconds on taking Savage Hit"
+    },
+    {
+      "Name": "Carved Tenacity",
+      "Text": "Enemies have no Critical Damage Bonus for 4 seconds after you Blind them"
+    },
+    {
+      "Name": "Charging Rune",
+      "Text": "12% increased Runic Ward Regeneration Rate"
+    },
+    {
+      "Name": "Desert Rune",
+      "Text": "+14% to Fire Resistance"
+    },
+    {
+      "Name": "Emergent Instinct",
+      "Text": "Targets that are Blinded, Maimed, and Bleeding cannot Evade your Hits"
+    },
+    {
+      "Name": "Emergent Protection",
+      "Text": "Gain 1 Endurance Charge on reaching Low Life, only once every 2 seconds"
+    },
+    {
+      "Name": "Emergent Vigour",
+      "Text": "+1 to maximum Life per 8 Armour on Equipped Helmet"
+    },
+    {
+      "Name": "Estazunti's Soul Core of Convalescence",
+      "Text": "10% of Damage taken Recouped as Life"
+    },
+    {
+      "Name": "Glacial Rune",
+      "Text": "+14% to Cold Resistance"
+    },
+    {
+      "Name": "Greater Adept Rune",
+      "Text": "Effect unknown"
+    },
+    {
+      "Name": "Greater Body Rune",
+      "Text": "+75 to maximum Life"
+    },
+    {
+      "Name": "Greater Charging Rune",
+      "Text": "16% increased Runic Ward Regeneration Rate"
+    },
+    {
+      "Name": "Greater Desert Rune",
+      "Text": "+18% to Fire Resistance"
+    },
+    {
+      "Name": "Greater Glacial Rune",
+      "Text": "+18% to Cold Resistance"
+    },
+    {
+      "Name": "Greater Inspiration Rune",
+      "Text": "18% increased Mana Regeneration Rate"
+    },
+    {
+      "Name": "Greater Iron Rune",
+      "Text": "18% increased Armour, Evasion and Energy Shield"
+    },
+    {
+      "Name": "Greater Mind Rune",
+      "Text": "+40 to maximum Mana"
+    },
+    {
+      "Name": "Greater Rebirth Rune",
+      "Text": "Regenerate 0.45% of maximum Life per second"
+    },
+    {
+      "Name": "Greater Resolve Rune",
+      "Text": "Effect unknown"
+    },
+    {
+      "Name": "Greater Robust Rune",
+      "Text": "Effect unknown"
+    },
+    {
+      "Name": "Greater Rune of Alacrity",
+      "Text": "Debuffs on you expire 8% faster"
+    },
+    {
+      "Name": "Greater Rune of Leadership",
+      "Text": "Minions take 10% of Physical Damage as Lightning Damage"
+    },
+    {
+      "Name": "Greater Rune of Nobility",
+      "Text": "10% reduced effect of Shock on you"
+    },
+    {
+      "Name": "Greater Rune of Tithing",
+      "Text": "1 to 100 Lightning Thorns damage"
+    },
+    {
+      "Name": "Greater Stone Rune",
+      "Text": "+110 to Stun and Ailment Threshold"
+    },
+    {
+      "Name": "Greater Storm Rune",
+      "Text": "+18% to Lightning Resistance"
+    },
+    {
+      "Name": "Greater Tempered Rune",
+      "Text": "31 to 52 Physical Thorns damage"
+    },
+    {
+      "Name": "Greater Vision Rune",
+      "Text": "16% increased Life and Mana Recovery from Flasks"
+    },
+    {
+      "Name": "Greater Ward Rune",
+      "Text": "+25 to maximum Runic Ward"
+    },
+    {
+      "Name": "Guatelitzi's Thesis",
+      "Text": "Gain Armour equal to 35% of Life Lost from Hits in the past 8 seconds"
+    },
+    {
+      "Name": "Hayoxi's Soul Core of Heatproofing",
+      "Text": "+40% of Armour also applies to Cold Damage"
+    },
+    {
+      "Name": "Idol of Alira",
+      "Text": "15% chance when you gain a Power Charge to gain an additional Power Charge"
+    },
+    {
+      "Name": "Idol of Eeshta",
+      "Text": "15% increased Cost Efficiency"
+    },
+    {
+      "Name": "Idol of Egrin",
+      "Text": "Enemies you Curse take 6% increased Damage"
+    },
+    {
+      "Name": "Idol of Ralakesh",
+      "Text": "8% increased Reservation Efficiency of Minion Skills"
+    },
+    {
+      "Name": "Inspiration Rune",
+      "Text": "15% increased Mana Regeneration Rate"
+    },
+    {
+      "Name": "Iron Rune",
+      "Text": "16% increased Armour, Evasion and Energy Shield"
+    },
+    {
+      "Name": "Jiquani's Thesis",
+      "Text": "+1 to maximum Mana per 3 Item Armour on Equipped Helmet"
+    },
+    {
+      "Name": "Kurgal's Gaze",
+      "Text": "Increases and Reductions to Life Regeneration Rate also apply to Mana Regeneration Rate"
+    },
+    {
+      "Name": "Legacy of Crown of Thorns",
+      "Text": "Pain Attunement"
+    },
+    {
+      "Name": "Legacy of Deidbell",
+      "Text": "Warcries Explode Corpses dealing 10% of their Life as Physical Damage"
+    },
+    {
+      "Name": "Legacy of Elevore",
+      "Text": "Use a Random Charm when you Deflect a Hit"
+    },
+    {
+      "Name": "Legacy of Erian's Cobble",
+      "Text": "+30 to Accuracy Rating · +10 to maximum Life · +10 to maximum Mana · 10% increased Rarity of Items found · 10% increased Critical Hit Chance · +5 to all Attributes · +5% to all Elemental Resistances · 3 Life Regeneration per second"
+    },
+    {
+      "Name": "Legacy of Ezomyte Peak",
+      "Text": "15% increased Area of Effect · Unwavering Stance"
+    },
+    {
+      "Name": "Legacy of Greymake",
+      "Text": "+50 to all Attributes"
+    },
+    {
+      "Name": "Legacy of Horns of Brynden",
+      "Text": "Every Rage also grants 1% increased Armour · Gain 1 Rage on Melee Hit"
+    },
+    {
+      "Name": "Legacy of Keeper of the Arc",
+      "Text": "Runic Influx"
+    },
+    {
+      "Name": "Legacy of Starkonja's Head",
+      "Text": "5% of Damage from Hits is taken from your Damageable Companion's Life before you · 100% increased Global Evasion Rating when on Low Life"
+    },
+    {
+      "Name": "Legacy of The Smiling Knight",
+      "Text": "50% chance to Aggravate Bleeding on targets you Critically Hit with Attacks"
+    },
+    {
+      "Name": "Legacy of The Vile Knight",
+      "Text": "Deal 4% increased Damage with Hits to Rare or Unique Enemies for each second they've ever been in your Presence, up to a maximum of 200%"
+    },
+    {
+      "Name": "Legacy of Wings of Caelyn",
+      "Text": "Every Rage also grants 1% increased Stun Threshold · Gain 1 Rage on Melee Hit"
+    },
+    {
+      "Name": "Lesser Adept Rune",
+      "Text": "Effect unknown"
+    },
+    {
+      "Name": "Lesser Body Rune",
+      "Text": "+30 to maximum Life"
+    },
+    {
+      "Name": "Lesser Charging Rune",
+      "Text": "8% increased Runic Ward Regeneration Rate"
+    },
+    {
+      "Name": "Lesser Desert Rune",
+      "Text": "+10% to Fire Resistance"
+    },
+    {
+      "Name": "Lesser Glacial Rune",
+      "Text": "+10% to Cold Resistance"
+    },
+    {
+      "Name": "Lesser Inspiration Rune",
+      "Text": "12% increased Mana Regeneration Rate"
+    },
+    {
+      "Name": "Lesser Iron Rune",
+      "Text": "14% increased Armour, Evasion and Energy Shield"
+    },
+    {
+      "Name": "Lesser Mind Rune",
+      "Text": "+20 to maximum Mana"
+    },
+    {
+      "Name": "Lesser Rebirth Rune",
+      "Text": "Regenerate 0.35% of maximum Life per second"
+    },
+    {
+      "Name": "Lesser Resolve Rune",
+      "Text": "Effect unknown"
+    },
+    {
+      "Name": "Lesser Robust Rune",
+      "Text": "Effect unknown"
+    },
+    {
+      "Name": "Lesser Stone Rune",
+      "Text": "+50 to Stun and Ailment Threshold"
+    },
+    {
+      "Name": "Lesser Storm Rune",
+      "Text": "+10% to Lightning Resistance"
+    },
+    {
+      "Name": "Lesser Tempered Rune",
+      "Text": "6 to 9 Physical Thorns damage"
+    },
+    {
+      "Name": "Lesser Vision Rune",
+      "Text": "8% increased Life and Mana Recovery from Flasks"
+    },
+    {
+      "Name": "Lesser Ward Rune",
+      "Text": "+15 to maximum Runic Ward"
+    },
+    {
+      "Name": "Masterwork Rune",
+      "Text": "Upgrades a socketed Rune"
+    },
+    {
+      "Name": "Mind Rune",
+      "Text": "+30 to maximum Mana"
+    },
+    {
+      "Name": "Perfect Adept Rune",
+      "Text": "Effect unknown"
+    },
+    {
+      "Name": "Perfect Body Rune",
+      "Text": "+90 to maximum Life"
+    },
+    {
+      "Name": "Perfect Charging Rune",
+      "Text": "20% increased Runic Ward Regeneration Rate"
+    },
+    {
+      "Name": "Perfect Desert Rune",
+      "Text": "+22% to Fire Resistance"
+    },
+    {
+      "Name": "Perfect Glacial Rune",
+      "Text": "+22% to Cold Resistance"
+    },
+    {
+      "Name": "Perfect Inspiration Rune",
+      "Text": "21% increased Mana Regeneration Rate"
+    },
+    {
+      "Name": "Perfect Iron Rune",
+      "Text": "20% increased Armour, Evasion and Energy Shield"
+    },
+    {
+      "Name": "Perfect Mind Rune",
+      "Text": "+50 to maximum Mana"
+    },
+    {
+      "Name": "Perfect Rebirth Rune",
+      "Text": "Regenerate 0.5% of maximum Life per second"
+    },
+    {
+      "Name": "Perfect Resolve Rune",
+      "Text": "Effect unknown"
+    },
+    {
+      "Name": "Perfect Robust Rune",
+      "Text": "Effect unknown"
+    },
+    {
+      "Name": "Perfect Stone Rune",
+      "Text": "+140 to Stun and Ailment Threshold"
+    },
+    {
+      "Name": "Perfect Storm Rune",
+      "Text": "+22% to Lightning Resistance"
+    },
+    {
+      "Name": "Perfect Vision Rune",
+      "Text": "20% increased Life and Mana Recovery from Flasks"
+    },
+    {
+      "Name": "Perfect Ward Rune",
+      "Text": "+30 to maximum Runic Ward"
+    },
+    {
+      "Name": "Primate Idol",
+      "Text": "Minions have 15% increased maximum Life"
+    },
+    {
+      "Name": "Quipolatl's Soul Core of Flow",
+      "Text": "8% increased Skill Effect Duration · 8% increased Cooldown Recovery Rate"
+    },
+    {
+      "Name": "Quipolatl's Thesis",
+      "Text": "A random Skill that requires Glory generates 50% of its maximum Glory when your Marks Activate"
+    },
+    {
+      "Name": "Raven-Touched Shard",
+      "Text": "Raven-Touched"
+    },
+    {
+      "Name": "Rebirth Rune",
+      "Text": "Regenerate 0.4% of maximum Life per second"
+    },
+    {
+      "Name": "Resolve Rune",
+      "Text": "Effect unknown"
+    },
+    {
+      "Name": "Robust Rune",
+      "Text": "Effect unknown"
+    },
+    {
+      "Name": "Rune of Consistency",
+      "Text": "200% increased Critical Hit Chance · You have no Critical Damage Bonus"
+    },
+    {
+      "Name": "Rune of Reach",
+      "Text": "Remnants you create have 15% increased effect"
+    },
+    {
+      "Name": "Saqawal's Rune of Erosion",
+      "Text": "25% increased Exposure Effect"
+    },
+    {
+      "Name": "Saqawal's Rune of Memory",
+      "Text": "2% increased Experience gain"
+    },
+    {
+      "Name": "Serle's Triumph",
+      "Text": "+1 Suffix Modifier allowed"
+    },
+    {
+      "Name": "Soul Core of Atmohua",
+      "Text": "Convert 40% of Requirements to Strength"
+    },
+    {
+      "Name": "Soul Core of Cholotl",
+      "Text": "Convert 40% of Requirements to Dexterity"
+    },
+    {
+      "Name": "Soul Core of Citaqualotl",
+      "Text": "+6% to all Elemental Resistances"
+    },
+    {
+      "Name": "Soul Core of Opiloti",
+      "Text": "25% increased Pin Duration"
+    },
+    {
+      "Name": "Soul Core of Tacati",
+      "Text": "+13% to Chaos Resistance"
+    },
+    {
+      "Name": "Soul Core of Tzamoto",
+      "Text": "+2% to Maximum Cold Resistance"
+    },
+    {
+      "Name": "Soul Core of Zalatl",
+      "Text": "5% increased maximum Mana"
+    },
+    {
+      "Name": "Soul Core of Zantipi",
+      "Text": "Convert 40% of Requirements to Intelligence"
+    },
+    {
+      "Name": "Stag Idol",
+      "Text": "Projectiles have 15% chance to Fork"
+    },
+    {
+      "Name": "Stone Rune",
+      "Text": "+80 to Stun and Ailment Threshold"
+    },
+    {
+      "Name": "Storm Rune",
+      "Text": "+14% to Lightning Resistance"
+    },
+    {
+      "Name": "Tacati's Soul Core of Affliction",
+      "Text": "Enemies you Curse have -5% to Chaos Resistance"
+    },
+    {
+      "Name": "Tempered Rune",
+      "Text": "14 to 21 Physical Thorns damage"
+    },
+    {
+      "Name": "Tzamoto's Soul Core of Ferocity",
+      "Text": "+4 to Maximum Rage"
+    },
+    {
+      "Name": "Ulaman's Gaze",
+      "Text": "+1 to Accuracy Rating per 1 Item Evasion Rating on Equipped Helmet"
+    },
+    {
+      "Name": "Vision Rune",
+      "Text": "12% increased Life and Mana Recovery from Flasks"
+    },
+    {
+      "Name": "Vorana's Carnage",
+      "Text": "Can roll Berserking modifiers"
+    },
+    {
+      "Name": "Ward Rune",
+      "Text": "+20 to maximum Runic Ward"
+    },
+    {
+      "Name": "Warding Rune of Courage",
+      "Text": "25% increased Armour and Evasion Rating while on Low Runic Ward"
+    },
+    {
+      "Name": "Warding Rune of Nourishment",
+      "Text": "15% Life Recovery from Flasks also applies to Runic Ward"
+    },
+    {
+      "Name": "Warding Rune of Protection",
+      "Text": "Every 4 seconds, gain Guard equal to 20% of maximum Runic Ward for 2 seconds"
+    },
+    {
+      "Name": "Warding Rune of Reinforcement",
+      "Text": "20% increased Runic Ward"
+    }
+  ]
+}}

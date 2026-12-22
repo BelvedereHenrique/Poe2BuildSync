@@ -159,7 +159,7 @@ internal sealed class Sandbox(BootCatalog catalog, CraftProject original)
     internal void Apply(CraftRoute route, Affix roll, Affix? gain, Affix[]? preceding = null)
     {
         if (route.Fresh || Current.Details.Current is not { } observation || undo.Count >= 32)
-            throw new InvalidOperationException("Scan a starting pair or reset the sandbox.");
+            throw new InvalidOperationException("Scan a starting item or reset the sandbox.");
         var planner = new RoutePlanner(catalog);
         var plan = planner.Plan(Current);
         var step = plan.Routes.Single(r => r.Name == route.Name).Steps[0];
@@ -172,9 +172,19 @@ internal sealed class Sandbox(BootCatalog catalog, CraftProject original)
         foreach (var mod in draws)
         {
             if (step.Method.Removes) rows.RemoveAll(r => r.Mod == mod.Id);
-            else rows.Add(step.Method.Reveals ? new Evidence("Suffix",mod.Text,"{ Desecrated Suffix Modifier }",mod.Id) : Virtual(mod));
+            else
+            {
+                var added = Virtual(mod);
+                if (step.Method.Reveals) added = added with { Header = $"{{ Desecrated {added.Source} Modifier }}" };
+                rows.Add(added);
+            }
         }
-        if (gain != null) rows.Add(Virtual(gain));
+        if (gain != null)
+        {
+            var added = Virtual(gain);
+            if (step.Method.MarkedId != null) added = added with { Header = $"{{ Fractured {added.Source} Modifier }}" };
+            rows.Add(added);
+        }
         var flags = observation.Item.Flags.Where(f=>f!="Desecrated" || rows.Any(r=>r.Desecrated)).ToArray();
         var item = observation.Item with { Rows = rows.ToArray(), Rarity = step.Method.To, Raw = "Virtual", Flags=flags };
         var delta = RoutePlanner.Compare(observation.Item,item,step,false,Current.Target.Mods);

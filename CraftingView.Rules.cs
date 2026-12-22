@@ -8,6 +8,7 @@ namespace Poe2BuildSync;
 public partial class CraftingView
 {
     private string? _ruleError;
+    private string? ActiveRuleError => _catalog.Slot == ArmourSlot.Boots ? _ruleError : null;
     private byte[]? _pendingBundle;
     private int _ruleRequest;
     private static readonly HttpClient RuleClient = new()
@@ -21,15 +22,16 @@ public partial class CraftingView
     private void RuleLabel(CraftProject? project)
     {
         var changed = project != null && project.Target.Version != _catalog.Version;
-        Coverage.Text = _ruleError != null ? "Cannot verify active rules. Open Rules to recover." :
+        Coverage.Text = ActiveRuleError != null ? "Cannot verify active rules. Open Rules to recover." :
             changed ? "Rules changed. Open Rules to revalidate this project." :
-            $"Boots · RePoE {_catalog.Version} · Live patch unverified · Partial coverage";
-        Revalidate.Visibility = changed && _ruleError == null ? Visibility.Visible : Visibility.Collapsed;
+            $"{_catalog.Slot.Name()} · RePoE {_catalog.Version} · Live patch unverified · Partial coverage";
+        BundleHint.Visibility = BundleActions.Visibility = When(_catalog.Slot == ArmourSlot.Boots);
+        Revalidate.Visibility = changed && ActiveRuleError == null ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private static string Describe(BootCatalog catalog)
     {
-        if (catalog.Changes is not { } c) return $"Offline baseline · RePoE {catalog.Version} · standard boots";
+        if (catalog.Changes is not { } c) return $"Offline baseline · RePoE {catalog.Version} · standard {catalog.Slot.Name()}";
         return $"RePoE {catalog.Version} · {c.Reviewed:yyyy-MM-dd}\n{c.Note}\n" +
             string.Join("\n", c.MinimumLevels.Select(p=>$"{p.Key} · minimum level {p.Value}")
                 .Concat(c.Disabled.Select(n=>"Disabled · " + n))) + $"\n{c.Evidence}";
@@ -40,11 +42,13 @@ public partial class CraftingView
         _prepared = null;
         Ready.IsChecked = false;
         Instruction.Text = "";
-        RuleSummary.Text = _ruleError ?? Describe(_catalog);
+        RuleSummary.Text = ActiveRuleError ?? Describe(_catalog);
+        if (_catalog.Slot != ArmourSlot.Boots)
+            RuleSummary.Text += "\nStandard defence bases. Replacements can destroy rolls. Forgemark results are permanent. Exclusive Abyss choices have unknown odds.";
         RuleStatus.Text = _project == null ? "" : $"Project · {_project.Name} · {_project.Target.Version}";
         ProjectContent.IsEnabled = false;
         RulesPanel.Visibility = Visibility.Visible;
-        CheckRules.Focus();
+        if (_catalog.Slot == ArmourSlot.Boots) CheckRules.Focus();
     }
 
     private void CloseRulePanel()
@@ -120,7 +124,7 @@ public partial class CraftingView
     {
         try
         {
-            _catalog = _store.SwitchRules(bundle,_ruleError != null ? _store.ActiveRevision() : _catalog.Changes?.Revision ?? 0);
+            _boots = _store.SwitchRules(bundle,_ruleError != null ? _store.ActiveRevision() : _catalog.Changes?.Revision ?? 0);
             _ruleError = null;
             CloseRulePanel();
             ReloadProjects();
@@ -131,7 +135,7 @@ public partial class CraftingView
 
     private void Revalidate_Click(object sender,RoutedEventArgs e)
     {
-        if (_project == null || _ruleError != null) return;
+        if (_project == null || ActiveRuleError != null) return;
         var revised = _project with
         {
             Target = _project.Target with { Version = _catalog.Version },

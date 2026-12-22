@@ -47,7 +47,7 @@ public partial class CraftingView
         var lab = project.Details.Lab;
         try
         {
-            _weights = _store.Weights();
+            _weights = _store.Weights(_catalog.Slot);
             if (_weights?.Usable(_catalog) != true) _weights = null;
             _latest = _store.Latest();
             if (lab.Budget is decimal limit && Quote.Confirmed(_store.History(_profile,project.Id),lab) is decimal paid)
@@ -85,7 +85,10 @@ public partial class CraftingView
             _oddsError = oddsError;
             _busy = false;
             SolverNote.Text = error != null ? $"Outcome check failed · {error}" :
-                result == null ? "" : "Whatever the odds · " + CraftAnalysis.Describe(result.Current,result.SureSteps);
+                result == null ? "" : result.Current == Reach.Unreachable && plan.Routes.Any(r =>
+                    !r.Fresh && r.Steps.Any(s => s.Method.Reveals || s.Method.MarkedId != null))
+                    ? "The outcome check excludes Forgemarks and Abyss reveals. Review their risks below."
+                    : "Within the methods checked · " + CraftAnalysis.Describe(result.Current,result.SureSteps);
             SolverNote.ToolTip = result?.Summary;
             // An exception here would vanish inside the dispatcher operation, so report it instead.
             try { if (RoutePage.Visibility == Visibility.Visible) DrawRoutes(); }
@@ -169,7 +172,8 @@ public partial class CraftingView
             if (_weights?.Usable(catalog) != true)
             {
                 var weights = await Task.Run(() => RollWeights.Download(catalog,CancellationToken.None));
-                _store.CacheWeights(weights);
+                _store.CacheWeights(weights, catalog.Slot);
+                if (catalog != _catalog) { FetchWeights.IsEnabled = true; return; }
                 _weights = weights;
 
             }
@@ -194,7 +198,7 @@ public partial class CraftingView
         MarketLine.Text = "Searching the trade site…";
         try
         {
-            var check = await TradeMarket.Check(league,targets,CancellationToken.None);
+            var check = await TradeMarket.Check(league,targets,CancellationToken.None,_catalog.Slot);
             if (session != Session) return;
             _market = check;
             _marketNote = null;
@@ -273,11 +277,12 @@ public partial class CraftingView
         }.OfType<string>());
         UIElement Follow(CraftStrategy s, bool primary)
         {
-            var route = _choices.FirstOrDefault(r => !(r.Fresh && hasItem) && r.Steps[0].Method == s.Next);
+            var method = s.Next.Reveals ? s.Next with { Hint = null } : s.Next;
+            var route = _choices.FirstOrDefault(r => !(r.Fresh && hasItem) && r.Steps[0].Method == method);
             if (route == null) return new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("MutedBrush"),
-                Text = s.Next == OddsModel.Restart ? "Restart estimate only. Verify the base price and budget before starting another pair."
+                Text = s.Next == OddsModel.Restart ? "Restart estimate only. Verify the base price and budget before starting another item."
                     : hasItem ? "Forecast only. No validated guided step is available. Do not spend on this estimate."
-                    : "Scan your boots to follow this step by step." };
+                    : "Scan your item to follow this step by step." };
             var button = RouteButton(route,"Follow this step");
             if (primary) button.Style = (Style)FindResource("PrimaryButton");
             return button;
@@ -310,6 +315,15 @@ public partial class CraftingView
         {
             title = "Prices expired";
             facts = "Update prices before comparing strategies.";
+            noPlan = true;
+        }
+        else if (project.Target.Mods.Any(id => _catalog.Mods.TryGetValue(id, out var a) && a.Special == "Desecration" &&
+            project.Details.Current?.Item.Rows.Any(r => r.Desecrated && r.Mod == id) != true))
+        {
+            title = "Conditional Abyss reveal";
+            facts = !project.Details.AllowReveals
+                ? "Open Crafting methods and enable Desecration with Abyss bones to check this route."
+                : "Exclusive suffix odds are unknown. Check the route requirements before using a Rib.";
             noPlan = true;
         }
         else if (_weights?.Usable(_catalog) != true)

@@ -18,6 +18,15 @@ public partial class CraftingView
     }
 
     private sealed record CurrentRow(Evidence Evidence, string Description, bool CanLock, string Action);
+    private BootCatalog _reviewCatalog = null!;
+    private Target ReviewTarget => new(_reviewCatalog.Version, null, null, [], _reviewCatalog.Slot);
+    private string? _defaultDraft;
+    private void ReviewSlot(ArmourSlot slot)
+    {
+        _reviewCatalog = CatalogFor(slot);
+        if (DraftName.Text == _defaultDraft)
+            DraftName.Text = _defaultDraft = $"{slot.Name()} {DateTime.Now:yyyy-MM-dd HH-mm-ss}";
+    }
     private Inspection? _inspection;
     private GuideSnapshot? _guide;
     private ReviewRow[] _reviewRows = [];
@@ -53,21 +62,23 @@ public partial class CraftingView
     private void StartReview(bool importing, bool savedGuide = false)
     {
         CloseReview();
+        _reviewCatalog = _catalog;
         _importing = importing;
         _savedGuide = savedGuide;
         StartPage.Visibility = Visibility.Collapsed;
         Header.Visibility = Workbench.Visibility = Guided.Visibility = Lab.Visibility = Visibility.Collapsed;
         Review.Visibility = Visibility.Visible;
         SaveDraft.Visibility = importing && !savedGuide ? Visibility.Visible : Visibility.Collapsed;
-        ReviewTitle.Text = importing ? "Review guide boots" : "Inspect boots";
+        ReviewTitle.Text = importing ? "Review guide armour" : "Inspect armour";
         ReviewTitle.Text += $"  ·  {Character.Text}  /  {((_start || importing) && !savedGuide ? "New project" : _project?.Name ?? "New project")}";
         Accept.Content = importing ? savedGuide ? "Replace target with reviewed tiers" : "Create project from guide" : "Accept inspection";
         SeparateProject.Visibility = !_start && !importing && _project != null ? Visibility.Visible : Visibility.Collapsed;
         SeparateProject.IsChecked = !importing && _project != null && Editor.Visibility == Visibility.Visible && !_renaming;
         DraftPanel.Visibility = (_start && !savedGuide || _project == null || importing && !savedGuide) ? Visibility.Visible : Visibility.Collapsed;
         if (SeparateProject.IsChecked == true) DraftPanel.Visibility = Visibility.Visible;
+        _defaultDraft = $"{_catalog.Slot.Name()} {DateTime.Now:yyyy-MM-dd HH-mm-ss}";
         DraftName.Text = !importing && Editor.Visibility == Visibility.Visible && !_renaming && ProjectName.Text.Trim().Length > 0
-            ? ProjectName.Text.Trim() : $"Boots {DateTime.Now:yyyy-MM-dd HH-mm-ss}";
+            ? ProjectName.Text.Trim() : _defaultDraft;
         PastePanel.Visibility = importing ? Visibility.Collapsed : Visibility.Visible;
         GuidePicker.Visibility = importing && !savedGuide ? Visibility.Visible : Visibility.Collapsed;
         ClearPreview();
@@ -112,9 +123,9 @@ public partial class CraftingView
             ReviewStatus.Text = "No item copied. Paste the item here or cancel and try another scan.";
             return;
         }
-        if (!raw.TrimStart().StartsWith("Item Class: Boots") || raw.Length > 32768)
+        if (raw.Length > 32768)
         {
-            ReviewStatus.Text = "No supported boots copied. The project is unchanged.";
+            ReviewStatus.Text = "Copied text is too long. The project is unchanged.";
             return;
         }
         RawItem.Text = raw;
@@ -128,11 +139,15 @@ public partial class CraftingView
         ClearPreview();
         try
         {
-            var item = InspectionReader.Parse(RawItem.Text);
+            var slot = InspectionReader.DetectSlot(RawItem.Text);
+            if (!_start && _project != null && slot != _catalog.Slot && SeparateProject.IsChecked != true)
+                throw new InvalidDataException($"This project expects {_catalog.Slot.Name()}. Start a separate project for {slot.Name()}.");
+            var item = InspectionReader.Parse(RawItem.Text, slot);
+            ReviewSlot(slot);
             _inspection = item;
             EvidenceInfo.Text = $"{item.Rarity} · {item.Base} · iLvl {item.Level}\n" +
                 string.Join(" · ", item.Properties.Concat(item.Requirements).Concat(item.Flags));
-            SetBases(InspectionReader.Bases(_catalog, item.Base, item.Rarity == "Magic"));
+            SetBases(InspectionReader.Bases(_reviewCatalog, item.Base, item.Rarity == "Magic"));
         }
         catch (InvalidDataException ex) { ReviewStatus.Text = ex.Message; }
     }
@@ -141,11 +156,11 @@ public partial class CraftingView
     internal void Import(GuideSnapshot? selected = null)
     {
         StartReview(true);
-        var choices = selected == null ? Guides() : [selected];
+        var choices = selected == null ? Guides().OrderByDescending(g => Armour.GuideSlot(g.Item.Slot) == _catalog.Slot).ToArray() : [selected];
         if (choices.Length == 0)
         {
             GuidePicker.Visibility = Visibility.Collapsed;
-            ReviewStatus.Text = "No synced boots. Sync a Mobalytics build or create a manual target.";
+            ReviewStatus.Text = "No synced armour. Sync a Mobalytics build or create a manual target.";
             return;
         }
         GuidePicker.ItemsSource = choices;
@@ -172,14 +187,15 @@ public partial class CraftingView
         EvidenceInfo.Text = $"{guide.Label} · Set {item.WeaponSet ?? 1} · Revision {guide.Revision ?? "unknown"}\n" +
             string.Join(" · ", item.Stats.Select(s => $"{s.Name} {s.Value}").Concat(
                 item.Requirements.Select(s => $"Requires {s.Name} {s.Value}")));
-        if (item.IsUnique || item.Slot != "Boots1")
+        if (item.IsUnique || Armour.GuideSlot(item.Slot) is not { } slot)
         {
-            ReviewStatus.Text = "Only rare boot targets are supported. Unique modifiers cannot be assumed to roll on rare boots.";
+            ReviewStatus.Text = "Choose non-unique body armour, a helmet, gloves or boots.";
             EvidenceInfo.Text += "\n" + string.Join("\n", item.Modifiers);
             return;
         }
+        ReviewSlot(slot);
         SaveDraft.IsEnabled = !_savedGuide;
-        SetBases(InspectionReader.Bases(_catalog, item.Name));
+        SetBases(InspectionReader.Bases(_reviewCatalog, item.Name));
     }
 
     private void SetBases(BootBase[] bases)
@@ -236,7 +252,7 @@ public partial class CraftingView
 
     private ReviewRow Resolve(Evidence row, BootBase basis)
     {
-        var candidates = InspectionReader.Candidates(_catalog, row, basis, _inspection?.Level);
+        var candidates = InspectionReader.Candidates(_reviewCatalog, row, basis, _inspection?.Level);
         var skip = new Choice("", _importing ? "Exclude from target" : "Keep unknown");
         var prompt = new Choice(null, "Choose a tier or review");
         var options = candidates.Select(a => new Choice(a.Id, $"{a.Side} · {a.Label}")).ToArray();
@@ -257,7 +273,7 @@ public partial class CraftingView
         if (_guide == null || !SaveDraft.IsEnabled) return;
         var name = DraftName.Text.Trim();
         if (name.Length is 0 or > 48) { ReviewStatus.Text = "Name your guide draft."; return; }
-        var project = new CraftProject(Guid.NewGuid(), _profile, name, Blank)
+        var project = new CraftProject(Guid.NewGuid(), _profile, name, ReviewTarget)
         {
             Details = new(Guide: _guide) { AllowOmens = true }
         };
@@ -276,19 +292,19 @@ public partial class CraftingView
         var rows = _reviewRows.Select(r => r.Evidence with { Mod = r.Choice.Id == "" ? null : r.Choice.Id }).ToArray();
         var ids = rows.Select(r => r.Mod).OfType<string>().ToArray();
         var project = DraftPanel.Visibility == Visibility.Visible
-            ? NewCraft(DraftName.Text.Trim(), Blank) : _project!;
-        if (project.Name.Length is 0 or > 48 || project.Target.Version != _catalog.Version)
+            ? NewCraft(DraftName.Text.Trim(), ReviewTarget) : _project!;
+        if (project.Name.Length is 0 or > 48 || project.Target.Slot != _reviewCatalog.Slot || project.Target.Version != _reviewCatalog.Version)
         {
             ReviewStatus.Text = "Use a current project with a name of 1–48 characters.";
             return;
         }
         if (_inspection is { Rarity: "Magic" or "Normal" } start &&
-            ids.GroupBy(id => _catalog.Mods[id].Side).Any(side => side.Count() > (start.Rarity == "Magic" ? 1 : 0)))
+            ids.GroupBy(id => _reviewCatalog.Mods[id].Side).Any(side => side.Count() > (start.Rarity == "Magic" ? 1 : 0)))
         {
             ReviewStatus.Text = "These ordinary slots conflict with the copied rarity. Check the source or keep uncertain lines unknown.";
             return;
         }
-        var pool = _catalog.Evaluate(new(_catalog.Version, basis.Id, _inspection?.Level, ids),
+        var pool = _reviewCatalog.Evaluate(new(_reviewCatalog.Version, basis.Id, _inspection?.Level, ids, _reviewCatalog.Slot),
             _inspection == null ? null : _inspection with { Rows = rows });
         if (pool.Status is PoolStatus.Conflict or PoolStatus.Unknown || (_importing && ids.Length == 0))
         {
@@ -355,13 +371,13 @@ public partial class CraftingView
         else ReviewStatus.Text = Message.Text;
     }
 
-    private PoolResult WithLocks(Target target)
+    private PoolResult WithLocks(Target target, bool checkingReveal = false)
     {
-        var result = _catalog.Evaluate(target,_project?.Details.Current?.Item);
+        var result = _catalog.Evaluate(target,_project?.Details.Current?.Item, checkingReveal);
         if (_project?.Details.Locks is not { Length: > 0 } locks ||
             result.Status == PoolStatus.Conflict || target.Mods.Length == 0) return result;
         var combined = target.Mods.Concat(locks.Select(r => r.Mod).OfType<string>()).Distinct().ToArray();
-        var check = _catalog.Evaluate(target with { Mods = combined });
+        var check = _catalog.Evaluate(target with { Mods = combined },_project.Details.Current?.Item,checkingReveal);
         return check.Status == PoolStatus.Conflict
             ? check with { Reason = $"Blocked by locked affixes ({string.Join(", ", locks.Select(l => l.Text))}). {check.Reason}" }
             : result;

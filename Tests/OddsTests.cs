@@ -21,7 +21,7 @@ public class OddsTests
         {
             var key = (id++).ToString();
             mods.Add(new { id_modifier = key, modgroups = JsonSerializer.Serialize(family.First().Groups), affix = family.First().Side,
-                id_mgroup = "1", name_modifier = family.First().Text });
+                id_mgroup = "1", name_modifier = family.First().Text.Replace(" · ", ", ") });
             tiers[key] = new Dictionary<string, object> { ["41"] = family.Select(a => new
                 { ilvl = a.Level.ToString(), weighting = family.Key == "ChaosResistance" ? "250" : "1000" }).ToArray() };
         }

@@ -150,7 +150,10 @@ public class InspectionTests
         var basis = InspectionReader.Bases(_catalog, "Sekhema Sandals").Single();
         var copied = InspectionReader.Parse(Boots.Replace("Tier: 2", "Tier: 3"));
         Assert.Empty(InspectionReader.Candidates(_catalog, copied.Rows[1], basis, 82));
-        var special = InspectionReader.Parse(Boots.Replace("Prefix Modifier", "Desecrated Prefix Modifier"));
+        var revealed = InspectionReader.Parse(Boots.Replace("Prefix Modifier", "Desecrated Prefix Modifier"));
+        Assert.True(revealed.Rows[1].Desecrated);
+        Assert.Equal("MovementVelocity5", Assert.Single(InspectionReader.Candidates(_catalog, revealed.Rows[1], basis, 82)).Id);
+        var special = InspectionReader.Parse(Boots.Replace("Prefix Modifier", "Unrevealed Prefix Modifier"));
         Assert.Empty(InspectionReader.Candidates(_catalog, special.Rows[1], basis, 82));
         Assert.Equal("Special", special.Rows[1].Source);
     }

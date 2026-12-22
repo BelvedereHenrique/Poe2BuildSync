@@ -69,7 +69,7 @@ internal static class TradeMarket
     }
 
     // Each target becomes one filter per stat line at the lowest roll of its tier, so higher tiers also match.
-    internal static string Query(IEnumerable<Affix> targets, IReadOnlyDictionary<string, string> stats)
+    internal static string Query(IEnumerable<Affix> targets, IReadOnlyDictionary<string, string> stats, ArmourSlot slot = ArmourSlot.Boots)
     {
         var filters = new List<object>();
         foreach (var target in targets)
@@ -92,7 +92,7 @@ internal static class TradeMarket
             {
                 status = new { option = "online" },
                 stats = new[] { new { type = "and", filters } },
-                filters = new { type_filters = new { filters = new { category = new { option = "armour.boots" } } } }
+                filters = new { type_filters = new { filters = new { category = new { option = slot == ArmourSlot.BodyArmour ? "armour.chest" : "armour." + slot.ToString().ToLowerInvariant() } } } }
             },
             sort = new { price = "asc" }
         });
@@ -169,12 +169,12 @@ internal static class TradeMarket
     }
 
     // One search and one fetch per call. Never called in the background.
-    internal static async Task<MarketCheck> Check(string league, Affix[] targets, CancellationToken token)
+    internal static async Task<MarketCheck> Check(string league, Affix[] targets, CancellationToken token, ArmourSlot slot = ArmourSlot.Boots)
     {
         if (league.Length == 0) throw new NotSupportedException("Choose a league first.");
         if (DateTimeOffset.UtcNow < _next) throw new MarketDelay(_next);
         _stats ??= ParseStats(await Send(HttpMethod.Get, "/api/trade2/data/stats", null, token));
-        var query = Query(targets, _stats);
+        var query = Query(targets, _stats, slot);
         var (id, total, hashes) = ParseSearch(await Send(HttpMethod.Post,
             $"/api/trade2/search/poe2/{Uri.EscapeDataString(league)}", query, token));
         var listings = hashes.Length == 0 ? [] : ParseListings(await Send(HttpMethod.Get,

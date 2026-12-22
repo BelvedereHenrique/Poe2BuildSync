@@ -105,7 +105,7 @@ public class RuleTests
         var project = Parse(Life,id);
         var planner = new RoutePlanner(catalog);
         Assert.Empty(planner.Plan(project with { Details=project.Details with { AllowOmens=false } }).Routes);
-        var route = Assert.Single(planner.Plan(project).Routes);
+        var route = Assert.Single(planner.Plan(project).Routes,r => r.Steps[0].Method.Currency == "Preserved Rib");
         var step = Assert.Single(route.Steps);
         Assert.Equal("Omen of Dextral Necromancy",step.Method.Omen);
         Assert.False(Policy.Certain(step));
@@ -118,7 +118,8 @@ public class RuleTests
         var full = Parse(Life+"\n"+Cold+"\n{ Suffix Modifier }\n+31(31-35)% to Fire Resistance\n{ Suffix Modifier }\n+31(31-35)% to Lightning Resistance",id);
         Assert.Empty(planner.Plan(full).Routes);
         var prefixFull = Parse(Life+"\n"+Speed+"\n{ Prefix Modifier }\n+26(25-34) to maximum Mana",id);
-        Assert.Null(Assert.Single(planner.Plan(prefixFull).Routes).Steps[0].Method.Omen);
+        Assert.NotEmpty(planner.Plan(prefixFull).Routes);
+        Assert.All(planner.Plan(prefixFull).Routes, r => Assert.Null(r.Steps[0].Method.Omen));
     }
 
     [Fact]

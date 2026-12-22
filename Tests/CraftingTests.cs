@@ -262,6 +262,26 @@ public class CraftingTests
                 var app = new App();
                 app.InitializeComponent();
                 CheckWelcomeTour();
+                using (var armourDir = new TemporaryStore())
+                {
+                    var store = new ProjectStore(armourDir.Path);
+                    var armour = new CraftingView(store);
+                    var character = new Models.CharacterProfile(Guid.NewGuid(), "Armour");
+                    armour.Open(character);
+                    armour.SlotPicker.SelectedValue = ArmourSlot.BodyArmour;
+                    armour.Scratch.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal(ArmourSlot.BodyArmour,Assert.Single(store.List(character.Id)).Target.Slot);
+                    armour.ReviewScan(InspectionTests.Boots);
+                    Assert.False(armour.Accept.IsEnabled);
+                    armour.Open(character);
+                    armour.ReviewScan("Item Class: Helmets\nRarity: Normal\nRusted Greathelm\n--------\nItem Level: 80");
+                    Assert.True(armour.Accept.IsEnabled,armour.ReviewStatus.Text);
+                    armour.Accept.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal(ArmourSlot.Helmet,store.List(character.Id).First().Target.Slot);
+                    armour.Projects.SelectedIndex = 1;
+                    Assert.Equal(ArmourSlot.BodyArmour,armour.SlotPicker.SelectedValue);
+                    Assert.Contains("Body Armour",armour.Coverage.Text);
+                }
                 var overlay = new ItemAnalysisOverlay();
                 overlay.SetInterfaceSize(130);
                 overlay.SizeForViewport(1920, 1080, false);

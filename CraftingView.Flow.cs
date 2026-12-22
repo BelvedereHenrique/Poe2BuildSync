@@ -55,7 +55,9 @@ public partial class CraftingView
     {
         Search.Clear();
         Filter.SelectedIndex = 0;
-        if (Save(NewCraft($"Boots {DateTime.Now:yyyy-MM-dd HH-mm-ss}", Blank)))
+        if (SlotPicker.SelectedValue is not ArmourSlot slot) return;
+        var target = new Target(CatalogFor(slot).Version, null, null, [], slot);
+        if (Save(NewCraft($"{slot.Name()} {DateTime.Now:yyyy-MM-dd HH-mm-ss}", target)))
             Workbench_Click(sender,e);
     }
 
@@ -239,7 +241,7 @@ public partial class CraftingView
     private void UpdateDecision()
     {
         var pending = SpendEditor.Visibility == Visibility.Visible;
-        ActionTitle.Text = Completed.Visibility == Visibility.Visible ? "Finished boots" :
+        ActionTitle.Text = Completed.Visibility == Visibility.Visible ? "Finished item" :
             VerifyItem.Visibility == Visibility.Visible ? "Review this item" :
             pending ? "Review the last roll" : "Your next step";
         var compare = _compare && !pending && Completed.Visibility != Visibility.Visible && VerifyItem.Visibility != Visibility.Visible;
