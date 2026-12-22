@@ -44,12 +44,37 @@ public partial class MainWindow
         try
         {
             await _configuration.SaveSettingsAsync(_settings);
-            PriceLeagueStatus.Text = league.Length == 0 ? "Price checks will follow the current league." : $"Price checks will use {league}.";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             _settings.PriceCheckLeagueOverride = previous;
             PriceLeagueStatus.Text = $"Could not save the league. {ex.Message}";
+            return;
+        }
+        PriceLeagueStatus.Text = league.Length == 0 ? "Price checks and Crafting will follow the current league."
+            : $"Price checks and Crafting will use {league}.";
+        if (_analysisOverlay is { } overlay) await RefreshCraftingLeagueAsync(overlay);
+    }
+
+    private async Task RefreshCraftingLeagueAsync(ItemAnalysisOverlay overlay)
+    {
+        var setting = _settings.PriceCheckLeagueOverride;
+        if (!string.IsNullOrEmpty(setting))
+        {
+            overlay.Crafting.UpdateTradeLeague(setting);
+            return;
+        }
+        overlay.Crafting.UpdateTradeLeague(null);
+        try
+        {
+            var leagues = await TradeMarket.Leagues(_overlayLifetime.Token);
+            if (ReferenceEquals(_analysisOverlay, overlay) && _settings.PriceCheckLeagueOverride == setting)
+                overlay.Crafting.UpdateTradeLeague(TradeMarket.DefaultLeague(leagues));
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or JsonException or
+            KeyNotFoundException or InvalidOperationException or OperationCanceledException)
+        {
+            // Crafting remains usable with raw costs while the trade league is unavailable.
         }
     }
 }

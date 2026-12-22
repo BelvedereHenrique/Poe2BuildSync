@@ -210,12 +210,12 @@
         </WrapPanel>
         <TextBlock x:Name="ShortcutStatus" TextWrapping="Wrap" Foreground="{StaticResource PendingBrush}" Margin="3,5,0,0"/>
       </StackPanel>
-      <ContentControl Style="{StaticResource SectionHeader}" Content="Price check" Margin="0,0,0,10"/>
+      <ContentControl Style="{StaticResource SectionHeader}" Content="Trade and crafting" Margin="0,0,0,10"/>
       <StackPanel Margin="0,0,0,18">
         <TextBlock Text="Trade league" Foreground="{StaticResource MutedBrush}" Margin="3,0,0,6"/>
         <WrapPanel>
           <ComboBox x:Name="PriceLeaguePicker" Style="{StaticResource VariantPicker}" MinWidth="250"
-                    DisplayMemberPath="Label" SelectedValuePath="Id" AutomationProperties.Name="Price check trade league"/>
+                    DisplayMemberPath="Label" SelectedValuePath="Id" AutomationProperties.Name="Trade league"/>
           <Button Content="Save league" Click="SavePriceLeague_Click"/>
         </WrapPanel>
         <TextBlock x:Name="PriceLeagueStatus" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="3,5,0,0"/>

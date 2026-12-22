@@ -41,7 +41,7 @@ internal sealed partial class ProjectStore
     }
 
     // The confirmation token is a compare-and-swap guard against retries and stale corrections.
-    internal bool Record(Guid profile, Guid project, Guid attempt, string? token, SpendLine[] lines)
+    internal bool Record(Guid profile, Guid project, Guid attempt, string? token, SpendLine[] lines, string? league = null)
     {
         if (lines.Any(l => string.IsNullOrWhiteSpace(l.Material) || l.Material.Length > 90 || l.Quantity is < 1 or > 9999))
             throw new InvalidDataException("Choose a material and a positive quantity up to 9999.");
@@ -77,17 +77,26 @@ internal sealed partial class ProjectStore
             cmd.Parameters.RemoveAt("$material");
             cmd.Parameters.RemoveAt("$quantity");
         }
-        cmd.CommandText = "SELECT details FROM Projects WHERE id=$project AND profile=$profile";
-        var lab = JsonSerializer.Deserialize<CraftDetails>((string)cmd.ExecuteScalar()!)!.Lab;
+        if (token != null)
+        {
+            cmd.CommandText = "SELECT snapshot FROM RecordedPrices WHERE attempt=$id";
+            if (cmd.ExecuteScalar() is string previous)
+                league = JsonSerializer.Deserialize<PriceStamp>(previous)?.League ?? league;
+        }
+        if (league == null)
+        {
+            cmd.CommandText = "SELECT details FROM Projects WHERE id=$project AND profile=$profile";
+            league = JsonSerializer.Deserialize<CraftDetails>((string)cmd.ExecuteScalar()!)!.Lab.League;
+        }
         cmd.CommandText = token == null ? "SELECT digest FROM ExchangeHours ORDER BY hour DESC LIMIT 1" :
             "SELECT digest FROM ExchangeHours WHERE hour=(SELECT json_extract(snapshot,'$.Hour') FROM RecordedPrices WHERE attempt=$id)";
         var prices = cmd.ExecuteScalar() is string json ? JsonSerializer.Deserialize<ExchangeHour>(json) : null;
         if (token == null && prices?.Current != true) prices = null;
         var totals = new Dictionary<string,decimal>();
         foreach (var unit in ExchangeHour.Units)
-            if (Quote.Price(lines, prices, lab.League, unit).Total is decimal total) totals[unit] = total;
+            if (Quote.Price(lines, prices, league, unit).Total is decimal total) totals[unit] = total;
         cmd.CommandText = "INSERT OR REPLACE INTO RecordedPrices VALUES($id,$stamp)";
-        cmd.Parameters.AddWithValue("$stamp", JsonSerializer.Serialize(new PriceStamp(prices?.Hour ?? 0, lab.League, totals)));
+        cmd.Parameters.AddWithValue("$stamp", JsonSerializer.Serialize(new PriceStamp(prices?.Hour ?? 0, league, totals)));
         cmd.ExecuteNonQuery();
         tx.Commit();
         return true;

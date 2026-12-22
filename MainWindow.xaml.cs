@@ -624,8 +624,16 @@ public partial class MainWindow : Window
         ((System.Windows.Controls.RadioButton)sender).IsChecked = false;
         if (_settings.Profiles.Count == 0) return;
         var anchor = new WindowInteropHelper(this).Handle;
-        if (sender == NavCrafting) GetOverlay().PresentCrafting(anchor, ActiveProfile);
+        if (sender == NavCrafting) OpenCrafting(anchor);
         else OpenDashboard(anchor);
+    }
+
+    private void OpenCrafting(IntPtr anchor)
+    {
+        var overlay = GetOverlay();
+        var league = _settings.PriceCheckLeagueOverride ?? "";
+        overlay.PresentCrafting(anchor, ActiveProfile, league);
+        if (league.Length == 0) _ = RefreshCraftingLeagueAsync(overlay);
     }
 
     private void OpenDashboard(IntPtr anchor)
@@ -655,7 +663,7 @@ public partial class MainWindow : Window
                 Crafting.GuideSnapshot.From(build, variant, item, 1)))).ToArray();
         overlay.DashboardView.CraftRequested += guide =>
         {
-            overlay.PresentCrafting(overlay.DashboardAnchor, ActiveProfile);
+            OpenCrafting(overlay.DashboardAnchor);
             overlay.Crafting.Import(guide);
         };
         overlay.Crafting.ScanRequested += () =>
@@ -681,7 +689,7 @@ public partial class MainWindow : Window
             RefreshDashboard();
         };
         overlay.HomeRequested += () => OpenDashboard(overlay.DashboardAnchor);
-        overlay.CraftingRequested += () => overlay.PresentCrafting(overlay.DashboardAnchor, ActiveProfile);
+        overlay.CraftingRequested += () => OpenCrafting(overlay.DashboardAnchor);
         overlay.SettingsRequested += () =>
         {
             overlay.Dismiss();
@@ -774,8 +782,9 @@ public partial class MainWindow : Window
             : $"Windows could not start the overlay shortcuts (error {_analysisHotkey.RegistrationError}).";
     }
 
-    private bool IsOverlayShortcutTarget(IntPtr foreground) =>
-        !_exiting && (_analysisOverlay?.OwnsWindow(foreground) == true || ItemAnalysisHotkey.IsGameWindow(foreground));
+    private bool IsOverlayShortcutTarget(OverlayAction action, IntPtr foreground) =>
+        !_exiting && (action != OverlayAction.Dismiss || _analysisOverlay?.IsVisible == true) &&
+        (_analysisOverlay?.OwnsWindow(foreground) == true || ItemAnalysisHotkey.IsGameWindow(foreground));
 
     private void OpenFromShortcut(IntPtr foreground, bool crafting)
     {
@@ -788,7 +797,7 @@ public partial class MainWindow : Window
         }
         var anchor = _analysisOverlay is { } overlay && overlay.OwnsWindow(foreground)
             ? overlay.DashboardAnchor : foreground;
-        if (crafting) GetOverlay().PresentCrafting(anchor, ActiveProfile);
+        if (crafting) OpenCrafting(anchor);
         else OpenDashboard(anchor);
     }
 

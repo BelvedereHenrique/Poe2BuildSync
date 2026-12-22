@@ -72,13 +72,15 @@ internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? Bas
         var unsearchable = new List<TradeModifier>();
         var grantedSkills = new List<string>();
         var states = new HashSet<string>();
-        if (item.BaseType != null && rarity != "magic")
+        var hasBaseFilter = item.BaseType != null && rarity != "magic";
+        if (hasBaseFilter)
             filters.Add(new($"Base type · {item.BaseType}", "identity", "type", item.BaseType, true));
         if (item.UniqueName != null) filters.Add(new(item.UniqueName, "identity", "name", item.UniqueName, true));
+        var needsDefault = !hasBaseFilter && item.UniqueName == null;
         if (Categories.TryGetValue(item.Class, out var category))
-            filters.Add(new($"Class · {item.Class}", "type_filters", "category", new { option = category }));
+            filters.Add(new($"Class · {item.Class}", "type_filters", "category", new { option = category }, needsDefault));
         if (rarity is "normal" or "magic" or "rare" or "unique")
-            filters.Add(new($"Rarity · {rarity}", "type_filters", "rarity", new { option = rarity }));
+            filters.Add(new($"Rarity · {rarity}", "type_filters", "rarity", new { option = rarity }, needsDefault && category == null));
 
         var afterLevel = false;
         var inRequirements = false;

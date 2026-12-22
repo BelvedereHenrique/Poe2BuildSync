@@ -7,7 +7,7 @@ using Microsoft.Win32.SafeHandles;
 namespace Poe2BuildSync.Services;
 
 internal sealed class ItemAnalysisHotkey(Dispatcher dispatcher,
-    Func<IntPtr, bool> acceptsShortcut, Action<OverlayAction, IntPtr> invoke) : IDisposable
+    Func<OverlayAction, IntPtr, bool> acceptsShortcut, Action<OverlayAction, IntPtr> invoke) : IDisposable
 {
     private const int LowLevelKeyboardHook = 13;
     private const ushort Control = 0x11;
@@ -61,7 +61,7 @@ internal sealed class ItemAnalysisHotkey(Dispatcher dispatcher,
     private bool QueueShortcut(OverlayAction action)
     {
         var foreground = GetForegroundWindow();
-        if (!acceptsShortcut(foreground)) return false;
+        if (!acceptsShortcut(action, foreground)) return false;
 
         // Keep clipboard work and UI updates out of the system hook.
         dispatcher.BeginInvoke(() => invoke(action, foreground));

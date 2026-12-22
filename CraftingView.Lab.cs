@@ -18,7 +18,7 @@ public partial class CraftingView
     private bool _bindingLab;
     private readonly List<Affix> _draws = [];
     private DateTimeOffset _retry;
-    private LabSettings Settings => _project!.Details.Lab;
+    private LabSettings Settings => _project!.Details.Lab with { League = _league };
 
     private void Lab_Click(object sender, RoutedEventArgs e)
     {
@@ -33,11 +33,12 @@ public partial class CraftingView
 
     private string? BudgetBlock(CraftProject project, CraftMethod method)
     {
-        var settings = project.Details.Lab;
+        var settings = project.Details.Lab with { League = _league };
         if (settings.Budget is not decimal budget) return null;
         var paid = Quote.Confirmed(_store.History(project.Profile,project.Id),settings);
         var prices = _store.Latest();
-        if (prices?.Current != true || settings.League.Length == 0) return "Budget check paused. Choose a league and update prices.";
+        if (prices?.Current != true || !prices.Markets.ContainsKey(settings.League))
+            return "Budget check paused. Trading league or current prices unavailable.";
         var next = Quote.Price(method.Materials.Select(m => new SpendLine(m,1)),
             prices?.Current == true ? prices : null, settings.League,settings.Unit).Total;
         if (paid == null || next == null)
@@ -60,6 +61,14 @@ public partial class CraftingView
         DisplayUnit.SelectedItem = lab.Display;
         BudgetAmount.Text = lab.Budget?.ToString() ?? "";
         BasePrice.Text = lab.BaseCost?.ToString() ?? "";
+        BindLabPrices();
+        BindRoutes(_project!.Details.Strategy);
+    }
+
+    private void BindLabPrices()
+    {
+        var lab = Settings;
+        _remaining = null;
         try
         {
             _prices = _store.Latest();
@@ -73,20 +82,17 @@ public partial class CraftingView
                     .Select(g=>$"{g.Sum(l=>(long)l.Quantity)} × {g.Key}"));
         }
         catch (Exception ex) when (IsStorageError(ex)) { LabBalance.Text = ex.Message; }
-        BuyHelp.Text = $"Manual quote in {lab.Unit} · {(lab.League == "" ? "apply a league first" : lab.League)}. Use a current listing from this league.";
+        BuyHelp.Text = lab.League.Length == 0 ? "Trade league unavailable. Select a league in Settings or reopen Crafting to retry."
+            : $"Enter a current listing price in {lab.Unit} for {lab.League}.";
         BindMarket();
-        BindRoutes(_project!.Details.Strategy);
     }
 
     private void BindMarket()
     {
-        var leagues = (_prices?.Markets.Keys.AsEnumerable() ?? []).Append(Settings.League)
-            .Where(s=>s.Length>0).Distinct().Order().Prepend("Choose league").ToArray();
-        MarketLeague.ItemsSource = leagues;
-        MarketLeague.SelectedItem = Settings.League == "" ? leagues[0] : Settings.League;
-        MarketStatus.Text = _prices == null ? "Offline · raw materials only" :
+        var league = _league.Length == 0 ? "Trade league unavailable" : _league;
+        MarketStatus.Text = league + "\n" + (_prices?.Markets.ContainsKey(_league) != true ? "Exchange prices unavailable" :
             $"{(_prices.Current ? "Completed hour" : "Stale · estimates only")} · {_prices.Stamp}\n" +
-            "Volume ratios, direct or via one currency. Pairs below 2 units per side excluded.";
+            "Volume ratios, direct or via one currency. Pairs below 2 units per side excluded.");
     }
 
     private async void FetchRates_Click(object sender, RoutedEventArgs e)
@@ -138,8 +144,11 @@ public partial class CraftingView
         if (_project == null) return;
         try
         {
-            var lab = new LabSettings(MarketLeague.SelectedIndex > 0 ? (string)MarketLeague.SelectedItem : "",
-                Amount(BudgetAmount.Text),(string)BudgetUnit.SelectedItem,(string)DisplayUnit.SelectedItem,Amount(BasePrice.Text));
+            var lab = _project.Details.Lab with
+            {
+                Budget = Amount(BudgetAmount.Text), Unit = (string)BudgetUnit.SelectedItem,
+                Display = (string)DisplayUnit.SelectedItem, BaseCost = Amount(BasePrice.Text)
+            };
             var selected = _sandbox?.Used.Length == 0 ? (LabRoute.SelectedItem as CraftRoute)?.Name : _project.Details.Strategy;
             Save(_project with { Details = _project.Details with { Lab = lab, Strategy = selected } });
         }
@@ -150,9 +159,9 @@ public partial class CraftingView
     {
         var branch = _sandbox!;
         var plan = new RoutePlanner(_catalog).Plan(branch.Current);
+        var lab = Settings;
         LabStatus.Text = (branch.Used.Length > 0 ? "Virtual · " : "") + plan.Status +
-            "\n" + (Settings.League == "" ? "No league" : Settings.League) + " · " +
-            (Settings.Budget == null ? "No limit" : Money(Settings.Budget,Settings.Unit) + " budget");
+            "\n" + (lab.Budget == null ? "No limit" : Money(lab.Budget,lab.Unit) + " budget");
         _bindingLab = true;
         _routes = plan.Routes;
         LabRoute.ItemsSource = _routes;
@@ -378,9 +387,9 @@ public partial class CraftingView
         if (_project == null) return;
         try
         {
-            if (_sandbox?.Used.Length != 0 || Settings.League == "" || MarketLeague.SelectedItem as string != Settings.League ||
+            if (_sandbox?.Used.Length != 0 || _league.Length == 0 ||
                 Amount(BuyPrice.Text) is not decimal asking || asking <= 0)
-                throw new InvalidDataException("Reset virtual rolls, apply a league and enter a positive price.");
+                throw new InvalidDataException("Reset virtual rolls and enter a positive price for the trade league in Settings.");
             var evidence = Listing.Verify(_catalog,_project,Candidate.Text);
             BuyResult.Text = $"{evidence}\n{Settings.League} · entered {DateTimeOffset.UtcNow:HH:mm} UTC · listing age unverified\n" +
                 $"Buy · {Money(asking,Settings.Unit)}";

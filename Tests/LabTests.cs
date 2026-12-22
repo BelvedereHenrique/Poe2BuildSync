@@ -85,15 +85,18 @@ public class LabTests
             Assert.Equal(200,reopened.Latest()!.Rate("Test","Divine Orb","Exalted Orb",out _));
             var p = Project();
             var lab = new LabSettings("Test",3);
-            p = store.Save(Guid.Empty,p with { Details = p.Details with { Lab = lab } });
+            p = store.Save(Guid.Empty,p with { Details = p.Details with { Lab = lab with { League = "Previous league" } } });
             p = store.Save(Guid.Empty,p with { Details = p.Details with {
                 Current = p.Details.Current! with { Id = Guid.NewGuid() } } });
             var attempt = Assert.Single(store.History(Guid.Empty,p.Id));
             Assert.Null(Quote.Confirmed([attempt],lab));
-            Assert.True(store.Record(Guid.Empty,p.Id,attempt.Id,null,[new("Exalted Orb",20)]));
+            Assert.True(store.Record(Guid.Empty,p.Id,attempt.Id,null,[new("Exalted Orb",20)],lab.League));
             store.Cache(new(ExchangeHour.LastHour+3600,new() { ["Test"]=[new("Divine Orb","Exalted Orb",4,400)] }));
             Assert.Equal(.1m,Quote.Confirmed(reopened.History(Guid.Empty,p.Id),lab with { Display="Chaos Orb" }));
             Assert.Null(Quote.Confirmed(reopened.History(Guid.Empty,p.Id),lab with { League="Other" }));
+            var recorded = Assert.Single(reopened.History(Guid.Empty,p.Id));
+            Assert.True(store.Record(Guid.Empty,p.Id,attempt.Id,recorded.Confirmation,[new("Exalted Orb",40)],"Other"));
+            Assert.Equal(.2m,Quote.Confirmed(reopened.History(Guid.Empty,p.Id),lab));
         }
         finally { File.Delete(path); }
     }

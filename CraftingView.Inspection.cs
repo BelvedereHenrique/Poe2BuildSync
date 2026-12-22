@@ -53,7 +53,9 @@ public partial class CraftingView
         _reviewRows = [];
     }
 
-    private void CloseReview_Click(object sender, RoutedEventArgs e)
+    private void CloseReview_Click(object sender, RoutedEventArgs e) => CancelReview();
+
+    private void CancelReview()
     {
         _prepared = null;
         CloseReview();
@@ -275,11 +277,8 @@ public partial class CraftingView
         if (_guide == null || !SaveDraft.IsEnabled) return;
         var name = DraftName.Text.Trim();
         if (name.Length is 0 or > 48) { ReviewStatus.Text = "Name your guide draft."; return; }
-        var project = new CraftProject(Guid.NewGuid(), _profile, name, ReviewTarget)
-        {
-            Details = new(Guide: _guide) { AllowOmens = true }
-        };
-        if (Save(project)) { _start = false; CloseReview(); }
+        var project = NewCraft(name, ReviewTarget);
+        if (Save(project with { Details = project.Details with { Guide = _guide } })) { _start = false; CloseReview(); }
         else ReviewStatus.Text = Message.Text;
     }
 
@@ -334,23 +333,27 @@ public partial class CraftingView
             var details = project.Details;
             var changed = project.Target.BaseId != null && basis.Id != project.Target.BaseId ||
                 project.Target.Level != null && item.Level != project.Target.Level;
-            if ((changed || details.LockLost(item)) && Replace.IsChecked != true)
+            var lostLock = details.LockLost(item);
+            if ((changed || lostLock) && Replace.IsChecked != true)
             {
                 ReviewStatus.Text = "Base, item level or a locked roll changed. Confirm to update constraints or save as a new project.";
                 Replace.Visibility = Visibility.Visible;
                 return;
             }
             var locks = changed ? [] : (details.Locks ?? []).Where(rows.Contains).ToArray();
-            var delta = RoutePlanner.Compare(details.Current?.Item, item, planned, changed || details.LockLost(item), project.Target.Mods);
+            var replaced = changed || lostLock;
+            var resetRisk = details.Current != null && replaced;
+            var delta = RoutePlanner.Compare(details.Current?.Item, item, planned, replaced, project.Target.Mods);
             project = project with
             {
                 Target = project.Target with { BaseId = basis.Id, Level = item.Level },
                 Details = details with
                 {
                     Current = new(Guid.NewGuid(), DateTimeOffset.UtcNow, basis.Id, item),
-                    Locks = locks, AllowRemoval = false, AllowReveals = false,
+                    Locks = locks, AllowRemoval = details.AllowRemoval && !resetRisk && locks.Length == 0,
+                    AllowReveals = details.AllowReveals && !resetRisk,
                     ReviewRequired = delta.Pause, LastOutcome = delta.Outcome,
-                    Strategy = changed || details.LockLost(item) ? null : details.Strategy
+                    Strategy = replaced ? null : details.Strategy
                 }
             };
         }

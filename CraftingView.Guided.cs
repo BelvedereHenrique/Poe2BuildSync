@@ -408,7 +408,7 @@ public partial class CraftingView
         if (_editing == null || _project == null) return;
         try
         {
-            if (!_store.Record(_profile, _project.Id, _editing.Id, _editing.Confirmation, lines))
+            if (!_store.Record(_profile, _project.Id, _editing.Id, _editing.Confirmation, lines, _league))
                 Message.Text = "This entry already changed. History refreshed.";
             _analyzed = null;
             ShowTab();

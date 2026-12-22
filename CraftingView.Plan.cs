@@ -19,6 +19,7 @@ public partial class CraftingView
     private decimal? _left;
     private string? _marketNote, _updateNote;
     private bool _binding;
+    private bool _checkingMarket;
     private Action? _finish;
 
     internal bool Planning => _busy;
@@ -44,7 +45,7 @@ public partial class CraftingView
         _weights = null;
         SolverNote.Text = "";
         SolverNote.ToolTip = null;
-        var lab = project.Details.Lab;
+        var lab = Settings;
         try
         {
             _weights = _store.Weights(_catalog.Slot);
@@ -58,7 +59,8 @@ public partial class CraftingView
         var cancel = _analysisCancel = new CancellationTokenSource();
         var catalog = _catalog;
         var weights = lab.Budget != null && _left == null ? null : _weights;
-        var prices = lab.League.Length > 0 && _latest?.Current == true ? _latest : null;
+        var prices = _latest?.Current == true && _latest.Markets.ContainsKey(lab.League) ? _latest : null;
+        var pricedProject = project with { Details = project.Details with { Lab = lab } };
         var budget = _left;
         _busy = true;
         var work = Task.Run(() =>
@@ -70,7 +72,7 @@ public partial class CraftingView
             try { result = planner.Analyze(project,cancel.Token); }
             catch (OperationCanceledException) { throw; }
             catch (Exception ex) { error = ex.Message; }
-            try { odds = planner.Odds(project,weights,prices,budget,cancel.Token); }
+            try { odds = planner.Odds(pricedProject,weights,prices,budget,cancel.Token); }
             catch (OperationCanceledException) { throw; }
             catch (Exception ex) { oddsError = ex.Message; }
             return (result,odds,error,oddsError);
@@ -108,13 +110,8 @@ public partial class CraftingView
         if (!BudgetBox.IsKeyboardFocused) BudgetBox.Text = lab.Budget?.ToString("0.######",CultureInfo.CurrentCulture) ?? "";
         BudgetCurrency.ItemsSource = ExchangeHour.Units;
         BudgetCurrency.SelectedItem = lab.Unit;
-        var leagues = (_latest?.Markets.Keys.AsEnumerable() ?? []).Append(lab.League).Where(l => l.Length > 0).Distinct().Order().ToArray();
-        BudgetLeague.ItemsSource = leagues.Length == 0 ? ["Update prices first"] : lab.League.Length == 0 ? leagues.Prepend("Choose league").ToArray() : leagues;
-        BudgetLeague.SelectedItem = leagues.Length == 0 ? "Update prices first" : lab.League.Length == 0 ? "Choose league" : lab.League;
-        BudgetLeague.IsEnabled = leagues.Length > 0;
         _binding = false;
-        BudgetHint.Text = lab.League.Length == 0 ? "Choose a league so current prices count."
-            : lab.Budget == null ? "No spending limit. Enter an amount to plan around it."
+        BudgetHint.Text = lab.Budget == null ? "No spending limit. Enter an amount to plan around it."
             : _left == null ? "Confirm or price previous spending to resume budget advice."
             : _left != lab.Budget ? $"{Money(_left,lab.Unit)} left after confirmed spend." : "";
         BudgetHint.Visibility = When(BudgetHint.Text.Length > 0);
@@ -130,7 +127,7 @@ public partial class CraftingView
     private void Budget_Changed(object sender, RoutedEventArgs e)
     {
         if (_binding || _project == null || RoutePage.Visibility != Visibility.Visible) return;
-        var lab = Settings;
+        var lab = _project.Details.Lab;
         decimal? amount;
         try { amount = Amount(BudgetBox.Text); }
         catch (InvalidDataException ex)
@@ -139,8 +136,7 @@ public partial class CraftingView
             BudgetHint.Visibility = Visibility.Visible;
             return;
         }
-        var league = BudgetLeague.SelectedItem is string chosen && _latest?.Markets.ContainsKey(chosen) == true ? chosen : lab.League;
-        var changed = lab with { Budget = amount, Unit = BudgetCurrency.SelectedItem as string ?? lab.Unit, League = league };
+        var changed = lab with { Budget = amount, Unit = BudgetCurrency.SelectedItem as string ?? lab.Unit };
         if (changed == lab) return;
         _compare = true;
         Save(_project with { Details = _project.Details with { Lab = changed } });
@@ -190,26 +186,30 @@ public partial class CraftingView
 
     private async void CheckMarket_Click(object sender, RoutedEventArgs e)
     {
-        if (_project == null) return;
-        var league = Settings.League;
+        if (_project == null || _league.Length == 0 || _checkingMarket) return;
+        var league = _league;
         var targets = _project.Target.Mods.Where(_catalog.Mods.ContainsKey).Select(id => _catalog.Mods[id]).ToArray();
         var session = Session;
+        _checkingMarket = true;
         CheckMarket.IsEnabled = false;
         MarketLine.Text = "Searching the trade site…";
         try
         {
             var check = await TradeMarket.Check(league,targets,CancellationToken.None,_catalog.Slot);
-            if (session != Session) return;
-            _market = check;
-            _marketNote = null;
+            if (session == Session && league == _league)
+            {
+                _market = check;
+                _marketNote = null;
+            }
         }
         catch (Exception ex) when (ex is NotSupportedException or HttpRequestException or OperationCanceledException or IOException
             or System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException)
         {
-            _marketNote = ex is HttpRequestException ? $"The trade site did not answer · {ex.Message}" : ex.Message;
+            if (session == Session && league == _league)
+                _marketNote = ex is HttpRequestException ? $"The trade site did not answer · {ex.Message}" : ex.Message;
         }
-        finally { CheckMarket.IsEnabled = true; }
-        if (session == Session && RoutePage.Visibility == Visibility.Visible) DrawPlan();
+        finally { _checkingMarket = false; }
+        if (RoutePage.Visibility == Visibility.Visible) DrawPlan();
     }
 
     private void OpenTrade_Click(object sender, RoutedEventArgs e)
@@ -229,7 +229,7 @@ public partial class CraftingView
         BindBudget();
         Strategies.Children.Clear();
         LeadFollow.Children.Clear();
-        var lab = project.Details.Lab;
+        var lab = Settings;
         var odds = _odds?.Priced == true && _latest?.Current != true ? null : _odds;
         var unit = lab.Unit;
         var hasItem = project.Details.Current != null;
@@ -242,6 +242,8 @@ public partial class CraftingView
             : "Candidates · " + string.Join(" · ",market.Listings.Select(l => $"{l.Amount:0.##} {l.CurrencyName.Replace(" Orb","")}")) + $" · {market.Total:N0} listed. Verify exact tier, base and rolls before buying.");
         OpenTrade.Visibility = When(market != null);
         CheckMarket.Content = market == null ? "Check the market" : "Check again";
+        CheckMarket.IsEnabled = _league.Length > 0 && !_checkingMarket;
+        MarketLeague.Text = _league.Length == 0 ? "Trade league unavailable" : _league;
         OddsStatus.Text = _updateNote ?? string.Join(" · ",new[]
         {
             _latest == null ? "No prices yet" : $"Prices {_latest.Stamp}{(_latest.Current ? "" : ", stale")}",
@@ -304,11 +306,11 @@ public partial class CraftingView
             .Append(odds == null ? "" : $"Evaluated {odds.States:N0} item states. {odds.Source}.").Where(n => n.Length > 0);
         bool noPlan = false;
         string title, action = "", facts, warning = "";
-        if (lab.Budget != null && (_left == null || _left <= 0 || lab.League.Length == 0 || _latest?.Current != true))
+        if (lab.Budget != null && (_left == null || _left <= 0 || _latest?.Current != true || !_latest.Markets.ContainsKey(lab.League)))
         {
             title = "Budget advice paused";
             facts = _left == null ? "Confirm or price prior spending." : _left <= 0 ? "No budget remaining." :
-                "Choose a league and update prices.";
+                "Update prices for the trade league in Settings.";
             noPlan = true;
         }
         else if (_odds?.Priced == true && _latest?.Current != true)

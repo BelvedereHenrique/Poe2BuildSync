@@ -330,6 +330,32 @@ public class PriceCheckTests
     }
 
     [Fact]
+    public void MagicDaggerDefaultsToItsTradeClassWhenTheClipboardHasNoSeparateBase()
+    {
+        var item = PriceItem.Parse("""
+            Item Class: Daggers
+            Rarity: Magic
+            Reaver's Cinquedea of the Arid
+            --------
+            Critical Hit Chance: 15.00%
+            Attacks per Second: 1.75
+            --------
+            Item Level: 73
+            --------
+            { Prefix Modifier }
+            30(25-34)% increased Physical Damage
+            """)!;
+        var selected = Assert.Single(item.Filters, filter => filter.Default);
+        Assert.Equal("category", selected.Field);
+        using var search = JsonDocument.Parse(PriceItem.Query([selected], new Dictionary<string, string>()));
+        Assert.Equal("weapon.dagger", search.RootElement.GetProperty("query").GetProperty("filters")
+            .GetProperty("type_filters").GetProperty("filters").GetProperty("category").GetProperty("option").GetString());
+        var ring = PriceItem.Parse(Ring)!;
+        Assert.Contains(ring.Filters, filter => filter.Field == "type" && filter.Default);
+        Assert.Contains(ring.Filters, filter => filter.Field == "category" && !filter.Default);
+    }
+
+    [Fact]
     public void RuneforgedArmourOffersSidekickStyleFilters()
     {
         const string jacket = """

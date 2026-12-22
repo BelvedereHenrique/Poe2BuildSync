@@ -67,7 +67,12 @@ public partial class MainWindow
 
     private void HandleOverlayShortcut(OverlayAction action, IntPtr foreground)
     {
-        if (action is OverlayAction.Crafting or OverlayAction.Gear)
+        if (action == OverlayAction.Dismiss)
+        {
+            if (!_exiting && ItemAnalysisHotkey.IsForeground(foreground))
+                _analysisOverlay?.DismissTopLayer();
+        }
+        else if (action is OverlayAction.Crafting or OverlayAction.Gear)
             OpenFromShortcut(foreground, action == OverlayAction.Crafting);
         else AnalyzeHoveredItem(foreground, action);
     }

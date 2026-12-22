@@ -57,9 +57,9 @@ public partial class ItemAnalysisOverlay : Window
 
     internal void PresentDashboard(IntPtr anchor) => PresentExpanded(anchor, false);
 
-    internal void PresentCrafting(IntPtr anchor, Models.CharacterProfile profile)
+    internal void PresentCrafting(IntPtr anchor, Models.CharacterProfile profile, string league)
     {
-        Crafting.Open(profile);
+        Crafting.Open(profile, league);
         PresentExpanded(anchor, true);
     }
 
@@ -138,7 +138,12 @@ public partial class ItemAnalysisOverlay : Window
         Closed += (_, _) => CancelArtwork();
         PreviewKeyDown += (_, e) =>
         {
-            if (e.Key == Key.Space && e.OriginalSource is not System.Windows.Controls.TextBox) e.Handled = true;
+            if (e.Key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None)
+            {
+                e.Handled = true;
+                if (!e.IsRepeat) DismissTopLayer();
+            }
+            else if (e.Key == Key.Space && e.OriginalSource is not System.Windows.Controls.TextBox) e.Handled = true;
         };
         PreviewKeyUp += (_, e) =>
         {
@@ -368,6 +373,31 @@ public partial class ItemAnalysisOverlay : Window
         Hide();
         _hasItemView = false;
         _gameWindow = IntPtr.Zero;
+    }
+
+    internal void DismissTopLayer()
+    {
+        if (!IsVisible) return;
+        if (OpenPicker(this) is { } picker)
+        {
+            picker.IsDropDownOpen = false;
+            return;
+        }
+        if (Crafting.Visibility == Visibility.Visible && Crafting.TryCloseTopDialog()) return;
+        if (Dashboard.Visibility == Visibility.Visible && Dashboard.ProfileEditor.Visibility == Visibility.Visible)
+        {
+            Dashboard.CloseProfileEditor();
+            return;
+        }
+        Dismiss();
+    }
+
+    private static System.Windows.Controls.ComboBox? OpenPicker(DependencyObject element)
+    {
+        if (element is System.Windows.Controls.ComboBox { IsVisible: true, IsDropDownOpen: true } picker) return picker;
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(element); index++)
+            if (OpenPicker(VisualTreeHelper.GetChild(element, index)) is { } child) return child;
+        return null;
     }
 
     internal bool OwnsWindow(IntPtr foreground) =>

@@ -208,6 +208,25 @@ public class CraftingTests
             OverlayAction.Analyze, OverlayAction.Analyze}, hits);
     }
 
+    [Fact]
+    public void EscapeDismissesOncePerPressAndCanPassThroughWithoutAnOverlay()
+    {
+        const int escape = 0x1B;
+        var keys = new ItemAnalysisHotkey.ShortcutState();
+        int dismissals = 0;
+        Assert.False(keys.Handle(escape, false, _ => false));
+        Assert.False(keys.Handle(escape, true, _ => throw new Exception()));
+        Assert.True(keys.Handle(escape, false, action =>
+        {
+            Assert.Equal(OverlayAction.Dismiss, action);
+            dismissals++;
+            return true;
+        }));
+        Assert.True(keys.Handle(escape, false, _ => throw new Exception()));
+        Assert.True(keys.Handle(escape, true, _ => throw new Exception()));
+        Assert.Equal(1, dismissals);
+    }
+
     private sealed class TemporaryStore : IDisposable
     {
         public string Path { get; } = System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid() + ".db");
@@ -314,7 +333,10 @@ public class CraftingTests
                     armour.ReviewScan("Item Class: Helmets\nRarity: Normal\nRusted Greathelm\n--------\nItem Level: 80");
                     Assert.True(armour.Accept.IsEnabled,armour.ReviewStatus.Text);
                     armour.Accept.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    Assert.Equal(ArmourSlot.Helmet,store.List(character.Id).First().Target.Slot);
+                    var helmet = store.List(character.Id).First();
+                    Assert.Equal(ArmourSlot.Helmet, helmet.Target.Slot);
+                    Assert.True(helmet.Details.AllowTiered && helmet.Details.AllowOmens && helmet.Details.AllowReveals &&
+                        helmet.Details.AllowBatch && helmet.Details.AllowRemoval);
                     armour.Projects.SelectedIndex = 1;
                     Assert.Equal(ArmourSlot.BodyArmour, store.List(character.Id).Single(p => p.Id == armour.Session.Project).Target.Slot);
                     Assert.Contains("Body Armour",armour.Coverage.Text);
@@ -669,11 +691,11 @@ public class CraftingTests
                 }));
                 storeLab.Save(boots.Id,new CraftProject(Guid.NewGuid(),boots.Id,"Essence test",
                     new(catalogLab.Version,labBase,82,["IncreasedLife7"])) { Details = new(observation) });
-                restored.Open(boots);
+                restored.Open(boots, league);
                 restored.Resume.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 RenderReview("essence.png",740);
                 restored.LabTab.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                restored.MarketLeague.SelectedItem = league;
+                Assert.Contains(league, restored.MarketStatus.Text);
                 restored.BudgetAmount.Text = "1";
                 restored.ApplyLab.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Assert.Equal(Visibility.Visible,restored.Curve.Visibility);
@@ -694,6 +716,9 @@ public class CraftingTests
                 Assert.Contains("Offline baseline",restored.RuleSummary.Text);
                 Assert.False(restored.ProjectContent.IsEnabled);
                 RenderReview("rule-panel.png",740);
+                Assert.True(restored.TryCloseTopDialog());
+                Assert.Equal(Visibility.Collapsed, restored.RulesPanel.Visibility);
+                Assert.False(restored.TryCloseTopDialog());
                 // Routes page plan: seeded odds and prices, then a budget, then a cheaper market listing.
                 {
                     using var planDir = new TemporaryStore();
@@ -712,7 +737,7 @@ public class CraftingTests
                         new(catalog.Version, "FourBootsInt6Endgame", 82, wanted))
                     {
                         Details = new(new(Guid.NewGuid(), DateTimeOffset.UtcNow, "FourBootsInt6Endgame", worth))
-                            { AllowOmens = true, AllowRemoval = true, Lab = new("League", null, "Exalted Orb", "Exalted Orb") }
+                            { AllowOmens = true, AllowRemoval = true, Lab = new("Previous league", null, "Exalted Orb", "Exalted Orb") }
                     });
                     planStore.CacheWeights(new RollWeights("Craft of Exile", DateTimeOffset.UtcNow, catalog.Bases.Select(b => b.Tags[0]).Distinct()
                         .ToDictionary(t => t, t => catalog.Mods.Values.Where(a => a.Natural && a.Tags.Contains(t)).ToDictionary(a => a.Id, _ => 1000)), CatalogKey: RollWeights.Fingerprint(catalog), SourceHash: new string('a',64)));
@@ -722,9 +747,10 @@ public class CraftingTests
                             new("Omen of Sinistral Annulment", "Exalted Orb", 10, 20), new("Divine Orb", "Exalted Orb", 10, 2000)]
                     }));
                     var plan = new CraftingView(planStore) { Background = (Brush)app.FindResource("PanelBrush") };
-                    plan.Open(owner);
+                    plan.Open(owner, "League");
                     plan.Resume.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal(Visibility.Visible, plan.RoutePage.Visibility);
+                    Assert.Equal("League", plan.MarketLeague.Text);
                     void Settle() => plan.AwaitPlan();
                     void Shot(string file)
                     {

@@ -23,6 +23,7 @@ public partial class CraftingView : System.Windows.Controls.UserControl
     private readonly ProjectStore _store;
     private Guid _profile;
     private CraftProject? _project;
+    private string _league = "";
     private bool _loading = true;
     private bool _renaming;
 
@@ -50,8 +51,10 @@ public partial class CraftingView : System.Windows.Controls.UserControl
 
     private Target Blank => new(_catalog.Version, null, null, [], _catalog.Slot);
 
-    internal void Open(CharacterProfile profile)
+    internal void Open(CharacterProfile profile, string league = "")
     {
+        _league = league;
+        _marketNote = null;
         _analysisCancel?.Cancel();
         _analyzed = null;
         _start = true;
@@ -65,6 +68,24 @@ public partial class CraftingView : System.Windows.Controls.UserControl
         _profile = profile.Id;
         Character.Text = profile.Name;
         ReloadProjects();
+    }
+
+    internal void UpdateTradeLeague(string? league)
+    {
+        league ??= "";
+        if (_league == league) return;
+        _league = league;
+        _market = null;
+        _marketNote = null;
+        _analysisCancel?.Cancel();
+        _analyzed = null;
+        if (Lab.Visibility == Visibility.Visible && _sandbox != null)
+        {
+            BuyResult.Text = "";
+            BindLabPrices();
+            ShowForecast();
+        }
+        else if (RoutePage.IsVisible || ActionPage.IsVisible) ShowTab();
     }
 
     private void ReloadProjects()
@@ -290,11 +311,13 @@ public partial class CraftingView : System.Windows.Controls.UserControl
 
     private void CancelDelete_Click(object sender, RoutedEventArgs e) => CloseDelete();
 
-    private void DeleteConfirmation_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    internal bool TryCloseTopDialog()
     {
-        if (e.Key != Key.Escape) return;
-        e.Handled = true;
-        CloseDelete();
+        if (DeleteConfirmation.Visibility == Visibility.Visible) CloseDelete();
+        else if (RulesPanel.Visibility == Visibility.Visible) CloseRulePanel();
+        else if (Review.Visibility == Visibility.Visible) CancelReview();
+        else return false;
+        return true;
     }
 
     private void ConfirmDelete_Click(object sender, RoutedEventArgs e)
@@ -327,7 +350,7 @@ public partial class CraftingView : System.Windows.Controls.UserControl
         if (name.Length == 0) { Message.Text = "Enter a project name."; return; }
         if (!_renaming) _start = false;
         Save(_renaming && _project != null ? _project with { Name = name }
-            : new CraftProject(Guid.NewGuid(), _profile, name, Blank));
+            : NewCraft(name, Blank));
     }
 
     private bool Save(CraftProject candidate, CraftMethod? proposed = null)

@@ -49,7 +49,13 @@ public partial class CraftingView
     }
 
     private CraftProject NewCraft(string name, Target target) =>
-        new(Guid.NewGuid(), _profile, name, target) { Details = new() { AllowOmens = true } };
+        new(Guid.NewGuid(), _profile, name, target)
+        {
+            Details = new()
+            {
+                AllowTiered = true, AllowOmens = true, AllowReveals = true, AllowBatch = true, AllowRemoval = true
+            }
+        };
 
     private void Scratch_Click(object sender, RoutedEventArgs e)
     {
