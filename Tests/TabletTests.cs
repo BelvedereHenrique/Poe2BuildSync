@@ -245,13 +245,40 @@ public sealed class TabletTests : IDisposable
     }
 
     [Fact]
-    public void HeaderPacingUsesTheMostConstrainedWindow()
+    public void AvailableBudgetKeepsRandomDelayAndFullWindowWaitsForOldestHit()
     {
-        var spacing=TradeMarket.HeaderSpacing(k=>k switch {
+        var windows=new TradeMarket.RateWindows();
+        var start=DateTimeOffset.UnixEpoch;
+        DateTimeOffset Next(int seconds,int hits) => windows.Observe(k=>k switch {
             "X-Rate-Limit-Rules"=>"Ip",
             "X-Rate-Limit-Ip"=>"10:10:30,20:60:120",
-            "X-Rate-Limit-Ip-State"=>"3:10:0,18:60:0",_=>null });
-        Assert.Equal(TimeSpan.FromSeconds(30),spacing);
+            "X-Rate-Limit-Ip-State"=>$"3:10:0,{hits}:60:0",_=>null },start.AddSeconds(seconds));
+        for(int i=0;i<19;i++)
+        {
+            var now=start.AddSeconds(i*3);
+            var deadline=TradeMarket.TabletDeadline(now,Next(i*3,i+1),Random.Shared);
+            Assert.InRange((deadline-now).TotalSeconds,3,6);
+        }
+        Assert.Equal(start.AddSeconds(60),Next(57,20));
+        Assert.Equal(start.AddSeconds(63),Next(60,20));
+        Assert.Equal(start.AddSeconds(70),Next(70,1));
+        Assert.Equal(start.AddSeconds(130),Next(74,20));
+    }
+
+    [Fact]
+    public void PoliciesHaveIndependentWindowsAndUnknownHitsDoNotInventEarlierExpiries()
+    {
+        var windows=new TradeMarket.RateWindows();
+        var start=DateTimeOffset.UnixEpoch;
+        DateTimeOffset Next(int seconds,string policy,string state) => windows.Observe(k=>k switch {
+            "X-Rate-Limit-Policy"=>policy,
+            "X-Rate-Limit-Rules"=>"Ip",
+            "X-Rate-Limit-Ip"=>"2:10:30,5:60:120",
+            "X-Rate-Limit-Ip-State"=>state,_=>null },start.AddSeconds(seconds));
+        Assert.Equal(start,Next(0,"search","1:10:0,4:60:0"));
+        Assert.Equal(start.AddSeconds(63),Next(3,"fetch","1:10:0,5:60:0"));
+        Assert.Equal(start.AddSeconds(60),Next(6,"search","2:10:0,5:60:0"));
+        Assert.Equal(start.AddSeconds(190),Next(70,"search","1:10:0,5:60:120"));
     }
 
     [Fact]

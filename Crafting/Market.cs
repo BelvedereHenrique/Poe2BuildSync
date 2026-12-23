@@ -145,26 +145,54 @@ internal static partial class TradeMarket
         return result.ToArray();
     }
 
-    // Reads "hits:period:penalty" windows. A full window or an active penalty sets the earliest next request.
-    internal static DateTimeOffset Pause(Func<string, string?> header, DateTimeOffset now)
+    private static readonly RateWindows Windows = new();
+
+    // Access under PacingLock. Each successful response gives us one known hit.
+    // Other clients' hits count against the budget but have no known expiry.
+    internal sealed class RateWindows
     {
-        var next = now;
-        foreach (var rule in (header("X-Rate-Limit-Rules") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        private readonly Dictionary<(string Policy, string Rule, int Period, int Cap), Queue<DateTimeOffset>> history = new();
+
+        internal DateTimeOffset Observe(Func<string, string?> header, DateTimeOffset now,
+            string fallbackPolicy = "trade", bool accepted = true)
         {
-            var limits = (header($"X-Rate-Limit-{rule}") ?? "").Split(',');
-            var states = (header($"X-Rate-Limit-{rule}-State") ?? "").Split(',');
-            for (int i = 0; i < Math.Min(limits.Length, states.Length); i++)
+            var next = now;
+            var policy = header("X-Rate-Limit-Policy") ?? fallbackPolicy;
+            var rules = (header("X-Rate-Limit-Rules") ?? "").Split(',',
+                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            foreach (var rule in rules.Distinct(StringComparer.OrdinalIgnoreCase))
             {
-                var limit = limits[i].Split(':');
-                var state = states[i].Split(':');
-                if (limit.Length != 3 || state.Length != 3 || !int.TryParse(limit[0], out var max) || !int.TryParse(limit[1], out var period) ||
-                    !int.TryParse(state[0], out var hits) || !int.TryParse(state[2], out var penalty)) continue;
-                if (penalty > 0) next = Max(next, now.AddSeconds(penalty));
-                else if (hits >= max) next = Max(next, now.AddSeconds(period));
+                var limits = (header($"X-Rate-Limit-{rule}") ?? "").Split(',');
+                var states = (header($"X-Rate-Limit-{rule}-State") ?? "").Split(',');
+                for (int i = 0; i < Math.Min(limits.Length, states.Length); i++)
+                {
+                    var limit = limits[i].Split(':');
+                    var state = states[i].Split(':');
+                    if (limit.Length != 3 || state.Length != 3 ||
+                        !int.TryParse(limit[0], out int cap) || cap <= 0 ||
+                        !int.TryParse(limit[1], out int period) || period <= 0 ||
+                        !int.TryParse(state[0], out int hits) || hits < 0 ||
+                        !int.TryParse(state[2], out int penalty)) continue;
+
+                    var key = (policy, rule.ToUpperInvariant(), period, cap);
+                    if (!history.TryGetValue(key, out var expiries)) history[key] = expiries = new();
+                    while (expiries.TryPeek(out var expiry) && expiry <= now) expiries.Dequeue();
+                    if (accepted && hits > 0) expiries.Enqueue(now.AddSeconds(period));
+                    // Keep the newest observations when the server reports fewer hits.
+                    while (expiries.Count > hits) expiries.Dequeue();
+
+                    if (penalty > 0) next = Later(next, now.AddSeconds(penalty));
+                    if (hits < cap) continue;
+                    // At capacity one slot must expire. Above it we need more than one.
+                    int extra = hits - cap;
+                    var ready = extra < expiries.Count ? expiries.ElementAt(extra) : now.AddSeconds(period);
+                    next = Later(next, ready);
+                }
             }
+            return next;
         }
-        return next;
-        static DateTimeOffset Max(DateTimeOffset a, DateTimeOffset b) => a > b ? a : b;
+
+        private static DateTimeOffset Later(DateTimeOffset a, DateTimeOffset b) => a > b ? a : b;
     }
 
     private static async Task<string> Send(HttpMethod method, string path, string? body, CancellationToken token,
@@ -185,13 +213,12 @@ internal static partial class TradeMarket
         string? Header(string name) => response.Headers.TryGetValues(name, out var values) ? string.Join(",", values) : null;
         if (listingRequest || response.Headers.Contains("X-Rate-Limit-Rules"))
         {
-            var until = Pause(Header, now);
+            var endpoint = path.Contains("/search/") ? "search" : path.Contains("/fetch/") ? "fetch" : path;
             lock (PacingLock)
             {
                 _cooldown = now + SearchCooldown;
+                var until = Windows.Observe(Header, now, endpoint, response.IsSuccessStatusCode);
                 if (until > _next) _next = until;
-                var paced = now + HeaderSpacing(Header);
-                if (paced > _tabletNext) _tabletNext = paced;
             }
         }
         if (response.StatusCode == HttpStatusCode.TooManyRequests)

@@ -102,26 +102,6 @@ internal static partial class TradeMarket
     }
     internal record TabletCursor(string Query,string[] Remaining);
 
-    // Spread the remaining budget over a full window. Pause() handles exhausted windows.
-    internal static TimeSpan HeaderSpacing(Func<string,string?> header)
-    {
-        double seconds=SearchCooldown.TotalSeconds;
-        foreach (var rule in (header("X-Rate-Limit-Rules")??"").Split(',',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries))
-        {
-            var limits=(header($"X-Rate-Limit-{rule}")??"").Split(',');
-            var states=(header($"X-Rate-Limit-{rule}-State")??"").Split(',');
-            for (int i=0;i<Math.Min(limits.Length,states.Length);i++)
-            {
-                var limit=limits[i].Split(':');
-                var state=states[i].Split(':');
-                if (limit.Length<2 || !int.TryParse(limit[0],out int cap) || cap<=0 ||
-                    !int.TryParse(limit[1],out int period) || period<=0 || !int.TryParse(state[0],out int hits)) continue;
-                seconds=Math.Max(seconds,(double)period/Math.Max(1,cap-Math.Clamp(hits,0,cap)));
-            }
-        }
-        return TimeSpan.FromSeconds(seconds);
-    }
-
     private static DateTimeOffset TabletReady()
     {
         lock(PacingLock) return new[]{_next,_cooldown,_tabletNext}.Max();

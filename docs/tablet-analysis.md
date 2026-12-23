@@ -4,6 +4,8 @@ Open **Crafting → Tablet Analysis**. Each square represents one non-unique Tab
 
 ## Full scan
 
+While every reported rate window has room, the scan keeps its normal randomized delay. When a window fills, the app waits for enough observed requests to expire. It tracks each policy and rule separately. If earlier request times are unknown, the wait can last a full window.
+
 [Section 7 of GGG’s terms](https://www.pathofexile.com/legal/terms-of-use-and-privacy-policy) requires prior written approval for automated access. Rate limits alone do not confer permission. If you have that approval, check **Enable full scan** on the dashboard and choose **Start full scan** on the desired square. The checkbox starts unchecked. A saved full scan keeps its mode when resumed.
 
 The worklist includes every eligible single followed by every legal pair. For example, Overseer has 32 singles and 491 pairs in the supplied catalog. The scan does not need saved listings. It requests trade filters if necessary, then performs one search per combination and fetches returned IDs in pages of ten. Each completed page updates the sample and provisional prices. The request count includes metadata, searches, listing pages and retries. The last two ranking groups are computed locally.

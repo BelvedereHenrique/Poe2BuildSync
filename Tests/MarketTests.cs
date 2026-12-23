@@ -88,14 +88,14 @@ public class MarketTests
     public void RateLimitHeadersSetTheEarliestNextSearch()
     {
         var now = DateTimeOffset.UnixEpoch;
-        DateTimeOffset Next(string limits, string state) => TradeMarket.Pause(name => name switch
+        DateTimeOffset Next(string limits, string state) => new TradeMarket.RateWindows().Observe(name => name switch
         {
             "X-Rate-Limit-Rules" => "Ip", "X-Rate-Limit-Ip" => limits, "X-Rate-Limit-Ip-State" => state, _ => null
         }, now);
         Assert.Equal(now, Next("5:10:60,15:60:300", "1:10:0,1:60:0"));
         Assert.Equal(now.AddSeconds(60), Next("5:10:60,15:60:300", "2:10:0,15:60:0"));
         Assert.Equal(now.AddSeconds(300), Next("5:10:60,15:60:300", "5:10:0,15:60:300"));
-        Assert.Equal(now, TradeMarket.Pause(_ => null, now));
+        Assert.Equal(now, new TradeMarket.RateWindows().Observe(_ => null, now));
         Assert.StartsWith("Trade rate limit", new MarketDelay(now.AddSeconds(60)).Message);
     }
 
