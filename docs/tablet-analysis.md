@@ -2,7 +2,15 @@
 
 Open **Crafting → Tablet Analysis**. Each square represents one non-unique Tablet base. The dashboard uses the Price Check league and the desktop PC market. Select the league in **Settings** if automatic selection is unavailable. Character changes do not mix leagues or change a running job.
 
+Hover over a square to see up to four of the highest prices across singles, pairs, triples and quadruples. The ≈ symbol marks an estimate. Click the square to open the full report.
+
+## Request timing
+
+On the dashboard, expand **Request timing** and set a minimum and maximum in seconds (2.5–600). The default is 3–6 seconds. Use equal numbers for a fixed delay. **Apply** saves this preference for all Tablet analyses. It takes effect after the next request and leaves any current countdown in place.
+
 ## Full scan
+
+Choose **Finish early** during a running or paused full scan to stop trade requests and publish the findings so far. The app checks outstanding combinations against verified listings already collected, including partially fetched pages. It estimates triples and quadruples locally where enough pairs are available. The **Finished early** tag survives recalculation and sharing. Use **Pause** instead if you want to resume that scan later.
 
 While every reported rate window has room, the scan keeps its normal randomized delay. When a window fills, the app waits for enough observed requests to expire. It tracks each policy and rule separately. If earlier request times are unknown, the wait can last a full window.
 
@@ -10,7 +18,7 @@ While every reported rate window has room, the scan keeps its normal randomized 
 
 The worklist includes every eligible single followed by every legal pair. For example, Overseer has 32 singles and 491 pairs in the supplied catalog. The scan does not need saved listings. It requests trade filters if necessary, then performs one search per combination and fetches returned IDs in pages of ten. Each completed page updates the sample and provisional prices. The request count includes metadata, searches, listing pages and retries. The last two ranking groups are computed locally.
 
-The shared trade queue admits one request at a time. Full scans release the queue between requests. The client uses server rate windows, penalty headers and Retry-After. A 429 saves the same cursor and a retry deadline, then waits automatically. Repeated penalties double the spacing up to 120 seconds. Longer server deadlines always win. Single searches and full scans draw a fresh random delay of 3–6 seconds after each Tablet HTTP request, including filter downloads, pagination and retries. Successful requests gradually reduce additional backoff. The longest applicable delay wins. Pausing or canceling interrupts waits. A restart needs **Resume**, which honors any remaining deadline. Authentication and permission errors require intervention. Unsupported filters appear as failed searches. Other transient errors use bounded retries.
+The shared trade queue admits one request at a time. Full scans release the queue between requests. The client uses server rate windows, penalty headers and Retry-After. A 429 saves the same cursor and a retry deadline, then waits automatically. Repeated penalties double the spacing up to 120 seconds. Longer server deadlines always win. Single searches and full scans apply the configured delay after each Tablet HTTP request, including filter downloads, pagination and retries. Successful requests gradually reduce additional backoff. The longest applicable delay wins. Pausing or canceling interrupts waits. A restart needs **Resume**, which honors any remaining deadline. Authentication and permission errors require intervention. Unsupported filters appear as failed searches. Other transient errors use bounded retries.
 
 ## Single search and report controls
 

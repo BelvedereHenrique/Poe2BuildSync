@@ -31,14 +31,12 @@ internal static class TabletRender
             Assert.Equal(Visibility.Collapsed,page.Return.Visibility);
             Assert.Equal(8,page.Tiles.Children.Count);
             var frame=(Border)page.Tiles.Children[0];
-            var center=(Grid)((DockPanel)frame.Child).Children[1];
-            var buttons=(StackPanel)((DockPanel)center.Children[1]).Children[0];
+            static StackPanel Preview(Border tile) => (StackPanel)((Viewbox)((Border)((Grid)tile.Child).Children[2]).Child).Child;
+            var buttons=(StackPanel)Preview(frame).Children[1];
             var analyze=(Button)buttons.Children[0];
             Wait(()=>analyze.IsEnabled);
-            var emptyCenter=(Grid)((DockPanel)((Border)page.Tiles.Children[1]).Child).Children[1];
-            var emptyPanel=(DockPanel)emptyCenter.Children[1];
-            Assert.False(((Button)((StackPanel)emptyPanel.Children[0]).Children[0]).IsEnabled);
-            Assert.Contains("Price Check",((TextBlock)((ScrollViewer)emptyPanel.Children[1]).Content).Text);
+            var emptyPanel=Preview((Border)page.Tiles.Children[1]);
+            Assert.False(((Button)((StackPanel)emptyPanel.Children[1]).Children[0]).IsEnabled);
             Assert.Null(store.ReadTablet(plan.Context));
             Render(view,418,"gallery");
             Assert.Equal(frame.ActualWidth,frame.ActualHeight);
@@ -64,14 +62,35 @@ internal static class TabletRender
             Render(view,418,"report");
             Render(view,1050,"result");
             page.Return.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            frame.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0)
+                { RoutedEvent=UIElement.MouseEnterEvent });
+            Assert.Equal(4,((StackPanel)Preview(frame).Children[0]).Children.Count);
             Render(view,690,"completed");
+            Render(view,418,"completed-narrow");
             var limited=new TabletAnalysis(store,(_,_,_)=>throw new MarketDelay(DateTimeOffset.UtcNow.AddMinutes(2)),
                 lookup:(_,_,_,_)=>throw new Exception("Unexpected broad search"));
             page.Open("Standard",store,limited);
             var fullTile=(Border)page.Tiles.Children[1];
-            var fullCenter=(Grid)((DockPanel)fullTile.Child).Children[1];
-            var fullButton=(Button)((StackPanel)((DockPanel)fullCenter.Children[1]).Children[0]).Children[0];
+            var fullButton=(Button)((StackPanel)Preview(fullTile).Children[1]).Children[0];
             Wait(()=>fullButton.IsEnabled);
+            var original=TradeMarket.Delay;
+            try
+            {
+                page.DelayPanel.IsExpanded=true;
+                Render(view,418,"timing");
+                page.MinDelay.Text="10";
+                page.MaxDelay.Text="4";
+                page.ApplyDelay.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert.NotEmpty(page.DelayMessage.Text);
+                Assert.Equal(original,TradeMarket.Delay);
+                page.MinDelay.Text="4";
+                page.ApplyDelay.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert.Equal(new TabletDelay(4,4),TradeMarket.Delay);
+                page.MaxDelay.Text="7.5";
+                page.ApplyDelay.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert.Equal(new TabletDelay(4,7.5),TradeMarket.Delay);
+            }
+            finally { TradeMarket.Delay=original; }
             Assert.Single(page.ImportedReports.Items.Cast<TabletImport>());
             ((Button)page.Library.Children[0]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Wait(()=>page.Phase.Text.Contains("Shared report") && page.Counts.Text.StartsWith("3 priced"));
@@ -89,9 +108,11 @@ internal static class TabletRender
             Wait(()=>page.Progress.Text.Contains("Rate limited"));
             Assert.Contains("Full scan",page.MarketStatus.Text);
             Render(view,690,"cooldown");
-            page.Cancel.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Wait(()=>page.Phase.Text.Contains("Canceled"));
+            Assert.Equal(Visibility.Visible,page.FinishEarly.Visibility);
+            page.FinishEarly.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Wait(()=>page.Phase.Text.Contains("Finished early") && page.ExportButton.Visibility==Visibility.Visible);
             page.Return.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Render(view,690,"early");
             view.ArmourTab.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.Same(view.FindResource("NavActive"),view.ArmourTab.Style);
             Assert.Equal(Visibility.Collapsed,page.Visibility);

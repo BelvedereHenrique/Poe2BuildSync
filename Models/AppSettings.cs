@@ -12,6 +12,8 @@ public sealed class AppSettings
     public bool WelcomeDismissed { get; set; }
     public Dictionary<string, string> OverlayShortcuts { get; set; } = new();
     public string PriceCheckLeagueOverride { get; set; } = "";
+    public double TabletDelayMin { get; set; } = 3;
+    public double TabletDelayMax { get; set; } = 6;
     public Dictionary<string, OverlayPosition> OverlayPositions { get; set; } = new();
 
     public string BuildPlannerDirectory { get; set; } = "";

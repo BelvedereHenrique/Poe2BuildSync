@@ -12,11 +12,11 @@ internal static class TabletSharing
 {
     private const int MaxBytes=32*1024*1024;
     private record Sample(string[] Lines,decimal Amount,string Currency,int? Quantity,DateTimeOffset Collected);
-    private record Observation(TabletResult Row,int Attempts,bool Failed);
+    private record Observation(TabletResult Row,int Attempts,bool Failed,bool Skipped=false);
     private record Report(int Format,string Context,string Base,string League,int Algorithm,
         DateTimeOffset Started,DateTimeOffset Ended,int SampleSize,TabletRates Rates,
         bool FullScan,bool Local,int Requests,int RateLimits,TabletValidation? Validation,
-        Sample[] Samples,Observation[] Observations,Dictionary<string,int> Incidental);
+        Sample[] Samples,Observation[] Observations,Dictionary<string,int> Incidental,bool FinishedEarly=false);
 
     internal static byte[] Encode(TabletRun run)
     {
@@ -37,11 +37,11 @@ internal static class TabletSharing
             var row=run.Results[s.Key];
             var failed=s.Status==SearchStatus.Failed;
             return new Observation(row with { Sample=row.Sample.Select(AddSample).ToArray(),
-                Reason=failed?"Search failed":row.Reason },s.Attempts,failed);
+                Reason=failed?"Search failed":row.Reason },s.Attempts,failed,s.Skipped);
         }).ToArray();
         var report=new Report(1,run.Plan.Context,run.Plan.Base,run.Plan.League,run.Algorithm,run.Started,ended,
             run.SampleSize,run.Rates,run.FullScan,run.Local,run.Requests,run.RateLimits,run.Validation,
-            samples.ToArray(),rows,run.Results.Values.Where(r=>r.Size>2 && r.Incidental>0).ToDictionary(r=>r.Key,r=>r.Incidental));
+            samples.ToArray(),rows,run.Results.Values.Where(r=>r.Size>2 && r.Incidental>0).ToDictionary(r=>r.Key,r=>r.Incidental),run.FinishedEarly);
         var data=JsonSerializer.SerializeToUtf8Bytes(report);
         if (data.Length>MaxBytes) throw new InvalidDataException("This report exceeds the 32 MB sharing limit.");
         return data;
@@ -122,12 +122,13 @@ internal static class TabletSharing
             Require(keys.Remove(r.Key) && r.Sample.Length<=file.SampleSize &&
                 r.Sample.Distinct().Count()==r.Sample.Length && r.Raw>=r.Eligible && r.Eligible>=r.Sellers &&
                 r.Sellers>=r.Sample.Length && Enum.IsDefined(r.Quality) && r.Reason.Length<=512 &&
-                observation.Attempts>=0 && (!observation.Failed || r.Price==null));
+                observation.Attempts>=0 && (!observation.Failed || r.Price==null) &&
+                (!observation.Skipped || file.FinishedEarly && !observation.Failed && r.Truncated));
             var observed=TabletPricing.Observe(r.Key,r.Sample.Select(id=>offers[id]),file.SampleSize,r.Truncated,r.At,results);
             Require(observed.Price==r.Price);
             results.Add(r.Key,r);
             searches.Add(r.Key,new TabletSearch(r.Key,observation.Failed?SearchStatus.Failed:SearchStatus.Done,
-                Attempts:observation.Attempts,Truncated:r.Truncated,At:r.At){ Ids=r.Sample.ToImmutableHashSet() });
+                Attempts:observation.Attempts,Truncated:r.Truncated,At:r.At){ Ids=r.Sample.ToImmutableHashSet(),Skipped=observation.Skipped });
         }
         // Never import a search plan, cursor or precomputed ranking from another machine.
         for (int n=3;n<=4;n++)
@@ -139,7 +140,8 @@ internal static class TabletSharing
         }
         return new TabletRun(Guid.NewGuid(),plan,file.Rates,file.Started,file.SampleSize)
         {
-            Status=searches.Values.Any(s=>s.Status==SearchStatus.Failed)?TabletStatus.Errors:TabletStatus.Completed,
+            FinishedEarly=file.FinishedEarly,
+            Status=!file.FinishedEarly && searches.Values.Any(s=>s.Status==SearchStatus.Failed)?TabletStatus.Errors:TabletStatus.Completed,
             Phase=5,Ended=file.Ended,Saved=file.Ended,Requests=file.Requests,RateLimits=file.RateLimits,
             Local=file.Local,FullScan=file.FullScan,Validation=file.Validation,
             Offers=offers.ToImmutable(),Results=results.ToImmutable(),Searches=searches.ToImmutable(),
@@ -169,7 +171,8 @@ internal sealed partial class ProjectStore
         using var cmd=db.CreateCommand();
         cmd.CommandText="INSERT OR IGNORE INTO TabletImports VALUES($id,$label,$data)";
         cmd.Parameters.AddWithValue("$id",Convert.ToHexString(SHA256.HashData(bytes)));
-        cmd.Parameters.AddWithValue("$label",$"{run.Plan.Base} · {run.Plan.League} · {run.Ended:yyyy-MM-dd HH:mm} UTC");
+        cmd.Parameters.AddWithValue("$label",$"{run.Plan.Base} · {run.Plan.League} · {run.Ended:yyyy-MM-dd HH:mm} UTC"+
+            (run.FinishedEarly?" · Finished early":""));
         cmd.Parameters.AddWithValue("$data",bytes);
         cmd.ExecuteNonQuery();
         return run;

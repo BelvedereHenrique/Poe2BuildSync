@@ -59,6 +59,7 @@ public partial class TabletAnalysisView
                 (m.Matched==0?"\nNo verified listings in this sample. Try Search trade on a single or pair.":"");
         }
         Phase.Text=(imported!=null?"Shared report":prior?"Last completed":"Current run")+" · "+run.State+" · "+run.Stage+
+            (run.FinishedEarly?" · Finished early":"")+
             (run.Status!=TabletStatus.Completed?" · Provisional scores may change":"")+
             (run.Error!=null?" · "+run.Error:"");
         Timing(run);
@@ -68,6 +69,7 @@ public partial class TabletAnalysisView
         Primary.IsEnabled=worker.UsesMarket || ActionFor(run)!=TabletAction.Analyze || selected.Samples>0;
         Primary.Visibility=Show(!prior && imported==null);
         Cancel.Visibility=Show(!prior && imported==null && run.Active);
+        FinishEarly.Visibility=Show(!prior && imported==null && run.Active && run.FullScan && run.Phase<=2);
         Previous.Content=prior?"Current run":"Last completed";
         Previous.Visibility=Show(imported==null && (prior || selected.Last!=null && selected.Last.Id!=run.Id));
         Recalculate.Visibility=Show(!prior && imported==null && run.Status==TabletStatus.Completed && run.Offers.Count>0);
@@ -181,7 +183,9 @@ public partial class TabletAnalysisView
                 {
                     parts.Add($"{Row.Raw} matches · {Row.Eligible} convertible · {Row.Sellers} after seller filtering · {Row.Sample.Length} used"+
                         (Row.Dispersed?" · High dispersion":""));
-                    if (run.Searches.GetValueOrDefault(Key) is {} s) parts.Add($"{s.Status} · {s.Attempts} attempts · {s.Error}");
+                    if (run.Searches.GetValueOrDefault(Key) is {} s) parts.Add(s.Skipped
+                        ? "Finished early · Based on listings collected before stopping."
+                        : $"{s.Status} · {s.Attempts} attempts · {s.Error}");
                     foreach(var id in Row.Sample)
                     {
                         var o=run.Offers[id];

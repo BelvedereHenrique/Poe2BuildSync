@@ -52,6 +52,33 @@ public partial class TabletAnalysisView : UserControl
     private TabletRun? imported;
     private TabletRun? Current => imported ?? (prior ? selected?.Last : selected?.Run);
     private bool FullScan => worker.UsesMarket && Batch.IsChecked==true;
+    internal Action<TabletDelay>? DelayChanged;
+
+    private void DisplayDelay()
+    {
+        var delay=TradeMarket.Delay;
+        MinDelay.Text=delay.Minimum.ToString();
+        MaxDelay.Text=delay.Maximum.ToString();
+        DelayPanel.Header="Request timing · "+(delay.Minimum==delay.Maximum
+            ? $"{delay.Minimum} s fixed" : $"{delay.Minimum}–{delay.Maximum} s random");
+        DelayMessage.Text="";
+    }
+
+    private void ApplyDelay_Click(object sender,RoutedEventArgs e)
+    {
+        static bool Seconds(string text,out double seconds) => double.TryParse(text.Trim().Replace(',','.'),
+            System.Globalization.NumberStyles.AllowDecimalPoint,System.Globalization.CultureInfo.InvariantCulture,out seconds);
+        if (!Seconds(MinDelay.Text,out var min) || !Seconds(MaxDelay.Text,out var max) ||
+            !new TabletDelay(min,max).Valid)
+        {
+            DelayMessage.Text=$"Use {TradeMarket.SearchCooldown.TotalSeconds}–600 seconds. Maximum must be at least minimum.";
+            return;
+        }
+        TradeMarket.Delay=new(min,max);
+        DelayChanged?.Invoke(TradeMarket.Delay);
+        DisplayDelay();
+        DelayPanel.IsExpanded=false;
+    }
 
     private void Batch_Click(object sender,RoutedEventArgs e)
     {
@@ -106,14 +133,17 @@ public partial class TabletAnalysisView : UserControl
         internal readonly Border Frame=new() { Margin=new(0,6,10,4), Padding=new(8), BorderThickness=new(1),
             Focusable=true, Background=new SolidColorBrush(System.Windows.Media.Color.FromRgb(32,33,37)) };
         internal readonly Grid ArtArea=new() { Margin=new(0,3,0,6) };
-        internal readonly DockPanel Detail=new();
+        internal readonly StackPanel Detail=new() { MaxWidth=216, Margin=new(6) };
+        internal readonly Border Shade=new() { Background=new SolidColorBrush(System.Windows.Media.Color.FromArgb(218,6,8,11)) };
         internal readonly StackPanel Buttons=new();
         internal readonly Image Icon=new() { MaxWidth=136, MaxHeight=136, Stretch=Stretch.Uniform };
         internal readonly TextBlock Status=new() { TextAlignment=TextAlignment.Center, FontSize=13 };
-        internal readonly TextBlock Info=new() { TextAlignment=TextAlignment.Center, FontSize=13 };
+        internal readonly StackPanel Info=new();
+        internal readonly Border Badge=new() { HorizontalAlignment=System.Windows.HorizontalAlignment.Center,
+            VerticalAlignment=VerticalAlignment.Top, Background=new SolidColorBrush(System.Windows.Media.Color.FromRgb(64,50,31)),
+            CornerRadius=new(3), Padding=new(6,1,6,2), Margin=new(0,5,0,0) };
         internal readonly Button Action=new();
-        internal readonly Button View=new() { Content="View details" };
-        internal readonly ScrollViewer More=new() { VerticalScrollBarVisibility=ScrollBarVisibility.Auto, HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled };
+        internal readonly Button View=new() { Content="Click to see details" };
         internal TabletRun? Run, Last;
         internal int Samples;
         internal bool Pinned;
@@ -125,6 +155,8 @@ public partial class TabletAnalysisView : UserControl
         if (local!=null && analysis!=null) { Detach(); store=local; worker=analysis; }
         Subscribe();
         Batch.Visibility=Show(worker.UsesMarket);
+        DelayPanel.Visibility=Batch.Visibility;
+        DisplayDelay();
         league=context;
         Warning.Text=Evaluation.Text="";
         ContextLabel.Text=league.Length==0 ? "PC · Choose a Price Check league in Settings to analyze." : $"{league}  ·  PC  ·  Non-unique Tablets  ·  Perfect rolls";
@@ -192,22 +224,25 @@ public partial class TabletAnalysisView : UserControl
         labels.Children.Add(c.Status);
         DockPanel.SetDock(labels,Dock.Bottom);
         body.Children.Add(labels);
-        c.More.Content=c.Info;
+        var layers=new Grid { Margin=new(-8), ClipToBounds=true };
+        body.Margin=new(8);
+        body.Children.Add(art);
+        layers.Children.Add(body);
+        c.Badge.Child=new TextBlock { Text="Finished early", FontSize=12, Foreground=(Brush)FindResource("GoldBrush") };
+        layers.Children.Add(c.Badge);
+        c.Shade.Child=new Viewbox { Child=c.Detail, StretchDirection=StretchDirection.DownOnly };
+        frame.SizeChanged+=(_,_)=>c.Detail.MaxWidth=Math.Max(164,frame.ActualWidth-14);
+        layers.Children.Add(c.Shade);
+        c.Detail.Children.Add(c.Info);
         var buttons=c.Buttons;
-        DockPanel.SetDock(buttons,Dock.Bottom);
-        c.Action.Margin=c.View.Margin=new(0,4,0,3);
+        c.Action.Margin=c.View.Margin=new(0,9,0,0);
+        c.View.Template=(ControlTemplate)FindResource("DetailLink");
         c.Action.Padding=c.View.Padding=new(4,5,4,5);
         c.Action.Style=(Style)FindResource("PrimaryButton");
         buttons.Children.Add(c.Action);
         buttons.Children.Add(c.View);
         c.Detail.Children.Add(buttons);
-        c.Detail.Children.Add(c.More);
-        c.More.VerticalContentAlignment=VerticalAlignment.Center;
-        var center=new Grid();
-        center.Children.Add(art);
-        center.Children.Add(c.Detail);
-        body.Children.Add(center);
-        frame.Child=body;
+        frame.Child=layers;
         Tiles.Children.Add(frame);
         frame.MouseEnter+=(_,_)=> { c.Pinned=true; Reveal(c); };
         frame.MouseLeave+=(_,_)=> { c.Pinned=false; Reveal(c); };
@@ -229,10 +264,28 @@ public partial class TabletAnalysisView : UserControl
     {
         bool on=c.Pinned || c.Frame.IsMouseOver || c.Frame.IsKeyboardFocusWithin;
         c.Frame.BorderBrush=(Brush)FindResource(on?"GoldBrush":"LineBrush");
-        c.ArtArea.Visibility=Show(!on);
-        c.Detail.Visibility=Show(on);
-        c.Action.Visibility=Show(on && c.Run?.Status!=TabletStatus.Running &&
-            (FullScan || c.Run?.Status!=TabletStatus.Completed));
+        c.Shade.Visibility=Show(on);
+        c.Action.Visibility=Show(on && c.Run==null);
+        if (!on) return;
+        c.Info.Children.Clear();
+        var source=c.Run is { Active:true, Maxima.Count:0 } ? c.Last : c.Run;
+        var top=source?.Results.Values.Where(r=>r.Price>0)
+            .OrderByDescending(r=>r.Price).ThenByDescending(r=>r.Quality).ThenBy(r=>r.Key,StringComparer.Ordinal).Take(4).ToArray() ?? [];
+        void Line(string text,string color,string? full=null)
+        {
+            var line=new TextBlock { Text=text, Foreground=(Brush)FindResource(color), TextWrapping=TextWrapping.Wrap,
+                TextAlignment=TextAlignment.Center, FontSize=13, Margin=new(0,2,0,2) };
+            if (full!=null) AutomationProperties.SetName(line,full);
+            c.Info.Children.Add(line);
+        }
+        foreach (var row in top)
+        {
+            var label=string.Join(" + ",row.Key.Split('|').Select(id=>ShortAffix(id).Replace(' ','\u00a0')));
+            var price=(row.Size>2?"≈":"")+Price(row.Price);
+            Line($"{label} ({price.Replace(' ','\u00a0')})","SuccessBrush",c.Plan.Label(row.Key)+" "+price);
+        }
+        if (top.Length==0) Line(c.Run?.State ?? (!worker.UsesMarket && c.Samples==0 ?
+            "Use Price Check first" : c.Plan.Base),"GoldBrush");
     }
 
     private static TabletAction ActionFor(TabletRun? run) => run?.Status switch
@@ -262,23 +315,10 @@ public partial class TabletAnalysisView : UserControl
         AutomationProperties.SetName(c.Action,$"{c.Action.Content} {c.Plan.Base}");
         AutomationProperties.SetName(c.View,"View details for "+c.Plan.Base);
         c.View.Visibility=Show(run!=null);
-        int singles=c.Plan.Affixes.Length, pairs=c.Plan.Combinations(2).Count();
-        var plan=$"{c.Samples} saved {(c.Samples==1?"offer":"offers")} · {c.Plan.Uses} uses · Available\n{singles} affixes + {pairs} pairs · {singles+pairs} local searches";
+        c.Badge.Visibility=Show(run is { FinishedEarly:true, Status:TabletStatus.Completed });
         c.Status.Foreground=(Brush)FindResource(run?.Status==TabletStatus.Completed?
             (run.Maxima.Count==0?"PendingBrush":"SuccessBrush"):"MutedBrush");
-        AutomationProperties.SetName(c.Frame,c.Plan.Base+" · "+c.Status.Text);
-        c.Info.Foreground=(Brush)FindResource("MutedBrush");
-        if (worker.UsesMarket) plan=$"1 live search · {c.Plan.Uses} uses · Available\n{singles} affixes + {pairs} pairs checked locally";
-        if (FullScan || run is { FullScan:true,Active:true })
-            plan=$"{singles+pairs} live searches · {c.Plan.Uses} uses\n{singles} singles + {pairs} pairs · Available";
-        c.Info.Text=worker.UsesMarket ? plan : c.Samples==0 ? $"Use Price Check with Available sellers first.\n{plan}" : plan;
-        if (c.Last is { Offers.Count:>0 } && !(FullScan && run?.Status==TabletStatus.Completed))
-        {
-            var top=TabletPricing.Rank(c.Last.Results.Values.Where(r=>r.Size==1 && r.Price!=null)).Take(4).ToArray();
-            c.Info.Text=(run?.Id==c.Last.Id?"Top singles":"Last completed")+
-                (top.Length<4?$" · Only {top.Length} priced":"")+"\n"+
-                string.Join("\n",top.Select(r=>$"{c.Plan.Label(r.Result.Key)} · {Price(r.Result.Price)} · {r.Score:0.##}/100"))+"\n"+plan;
-        }
+        AutomationProperties.SetName(c.Frame,c.Plan.Base+" · "+c.Status.Text+(run?.FinishedEarly==true?" · Finished early":""));
         Reveal(c);
     }
 
@@ -391,7 +431,7 @@ public partial class TabletAnalysisView : UserControl
 
     private void Action_Click(object sender,RoutedEventArgs e)
     {
-        if (selected!=null) Start(selected,sender==Cancel?TabletAction.Cancel:sender==Recalculate?
+        if (selected!=null) Start(selected,sender==FinishEarly?TabletAction.FinishEarly:sender==Cancel?TabletAction.Cancel:sender==Recalculate?
             TabletAction.Recalculate:ActionFor(selected.Run));
     }
     private void Previous_Click(object sender,RoutedEventArgs e) { if (selected!=null) View(selected,!prior); }

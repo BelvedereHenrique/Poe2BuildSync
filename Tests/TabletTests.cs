@@ -162,6 +162,80 @@ public sealed class TabletTests : IDisposable
     }
 
     [Fact]
+    public async Task FinishEarlyCancelsInFlightFetchAndUsesPartialListingsForEstimates()
+    {
+        var plan=Plan(4);
+        var clock=new Clock();
+        int calls=0;
+        var fetching=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var worker=new TabletAnalysis(Store,async (_,search,token)=>
+        {
+            calls++;
+            if (calls==1) return new TabletPage([Offer("partial",12,"Exalted Orb","A","B","C","D")],"next");
+            fetching.SetResult();
+            await Task.Delay(Timeout.Infinite,token);
+            throw new Exception("Unexpected continuation");
+        },clock);
+        worker.Changed+=r=>{ if (r.BlockedUntil is {} until) clock.Value=until; };
+        var task=worker.Execute(plan,TabletAction.Analyze,fullScan:true);
+        await fetching.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await worker.Execute(plan,TabletAction.FinishEarly);
+        await task.WaitAsync(TimeSpan.FromSeconds(10));
+        var run=Store.ReadTablet(plan.Context,true)!;
+        Assert.True(run.FinishedEarly);
+        Assert.Equal(2,calls);
+        Assert.Equal(0,run.Done);
+        Assert.Null(run.Next);
+        Assert.Null(run.BlockedUntil);
+        Assert.Equal(12,run.Results["A|B|C"].Price);
+        Assert.Equal(12,run.Results["A|B|C|D"].Price);
+        Assert.True(run.Results["A"].Truncated);
+        await worker.Execute(plan,TabletAction.Recalculate);
+        Assert.True(Store.ReadTablet(plan.Context,true)!.FinishedEarly);
+        Assert.Equal(2,calls);
+    }
+
+    [Fact]
+    public async Task PausedScanCanFinishAndShareOffline()
+    {
+        var catalog=TabletCatalog.Current;
+        var plan=catalog.Plan(catalog.Bases[0],"Standard");
+        int calls=0;
+        var worker=new TabletAnalysis(Store,(p,s,t)=>
+        {
+            calls++;
+            var ids=p.Combinations(4).First(k=>k.Split('|').Contains(s.Key)).Split('|');
+            return Task.FromResult(new TabletPage([Offer("early",7,"Exalted Orb",ids) with { Base=p.Base }]));
+        });
+        worker.Changed+=r=>{ if (r.Done==1 && r.Phase==1 && r.Status==TabletStatus.Running) _=worker.Execute(plan,TabletAction.Pause); };
+        await worker.Execute(plan,TabletAction.Analyze,fullScan:true);
+        Assert.Equal(TabletStatus.Paused,Store.ReadTablet(plan.Context)!.Status);
+        await worker.Execute(plan,TabletAction.FinishEarly);
+        var run=Store.ReadTablet(plan.Context,true)!;
+        Assert.Equal(1,calls);
+        var imported=TabletSharing.Decode(TabletSharing.Encode(run));
+        Assert.True(imported.FinishedEarly);
+        Assert.Equal(1,imported.Done);
+        Assert.Equal(7,imported.Maxima[4]);
+        var summary=Store.ReadTablet(plan.Context,summary:true)!;
+        Assert.Equal(4,summary.Results.Count);
+        Assert.Contains(summary.Results.Values,r=>r.Size>1);
+    }
+
+    [Fact]
+    public void RequestTimingSupportsFixedAndRandomIntervals()
+    {
+        var random=new Random(124);
+        Assert.False(new TabletDelay(2,5).Valid);
+        Assert.False(new TabletDelay(7,5).Valid);
+        Assert.False(new TabletDelay(3,double.NaN).Valid);
+        Assert.Equal(TimeSpan.FromSeconds(8),new TabletDelay(8,8).Draw(random));
+        var delays=Enumerable.Range(0,100).Select(_=>new TabletDelay(4,9).Draw(random)).ToArray();
+        Assert.All(delays,d=>Assert.InRange(d.TotalSeconds,4,9));
+        Assert.True(delays.Distinct().Count()>1);
+    }
+
+    [Fact]
     public async Task FullOverseerScanResumesAfterRepeatedPenaltiesAtTheSamePage()
     {
         var clock=new Clock();
@@ -238,10 +312,10 @@ public sealed class TabletTests : IDisposable
     {
         var random=new Random(42);
         var now=DateTimeOffset.UnixEpoch;
-        var waits=Enumerable.Range(0,100).Select(_=>TradeMarket.TabletDeadline(now,now,random)-now).ToArray();
+        var waits=Enumerable.Range(0,100).Select(_=>TradeMarket.TabletDeadline(now,now,random,new())-now).ToArray();
         Assert.All(waits,wait=>Assert.InRange(wait.TotalSeconds,3,6));
         Assert.True(waits.Distinct().Count()>1);
-        Assert.Equal(now.AddMinutes(2),TradeMarket.TabletDeadline(now,now.AddMinutes(2),random));
+        Assert.Equal(now.AddMinutes(2),TradeMarket.TabletDeadline(now,now.AddMinutes(2),random,new(4,4)));
     }
 
     [Fact]
@@ -256,7 +330,7 @@ public sealed class TabletTests : IDisposable
         for(int i=0;i<19;i++)
         {
             var now=start.AddSeconds(i*3);
-            var deadline=TradeMarket.TabletDeadline(now,Next(i*3,i+1),Random.Shared);
+            var deadline=TradeMarket.TabletDeadline(now,Next(i*3,i+1),Random.Shared,new());
             Assert.InRange((deadline-now).TotalSeconds,3,6);
         }
         Assert.Equal(start.AddSeconds(60),Next(57,20));

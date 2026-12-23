@@ -79,12 +79,19 @@ internal static class TabletMarket
     }
 }
 
+internal sealed record TabletDelay(double Minimum=3,double Maximum=6)
+{
+    internal bool Valid => Minimum>=TradeMarket.SearchCooldown.TotalSeconds && Minimum<=Maximum && Maximum<=600;
+    internal TimeSpan Draw(Random random) => TimeSpan.FromSeconds(Minimum+(Maximum-Minimum)*random.NextDouble());
+}
+
 internal static partial class TradeMarket
 {
     private static DateTimeOffset _tabletNext;
-    internal static DateTimeOffset TabletDeadline(DateTimeOffset now,DateTimeOffset earliest,Random random)
+    internal static volatile TabletDelay Delay = new();
+    internal static DateTimeOffset TabletDeadline(DateTimeOffset now,DateTimeOffset earliest,Random random,TabletDelay delay)
     {
-        var drawn=now.AddMilliseconds(random.Next(3000,6001));
+        var drawn=now+delay.Draw(random);
         return drawn>earliest ? drawn : earliest;
     }
 
@@ -97,7 +104,7 @@ internal static partial class TradeMarket
         finally
         {
             lock (PacingLock)
-                _tabletNext=TabletDeadline(DateTimeOffset.UtcNow,_tabletNext,Random.Shared);
+                _tabletNext=TabletDeadline(DateTimeOffset.UtcNow,_tabletNext,Random.Shared,Delay);
         }
     }
     internal record TabletCursor(string Query,string[] Remaining);

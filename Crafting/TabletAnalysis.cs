@@ -8,13 +8,14 @@ namespace Poe2BuildSync.Crafting;
 
 internal enum TabletStatus { Running, Paused, Interrupted, Canceled, Errors, Completed }
 internal enum SearchStatus { Pending, Done, Failed }
-internal enum TabletAction { Analyze, Resume, Retry, Recalculate, Pause, Cancel }
+internal enum TabletAction { Analyze, Resume, Retry, Recalculate, Pause, Cancel, FinishEarly }
 internal record TabletSearch(string Key, SearchStatus Status = SearchStatus.Pending, string? Cursor = null,
     int Attempts = 0, bool Truncated = false, string? Error = null, DateTimeOffset? At = null,
     DateTimeOffset? Retry = null, int Failures = 0)
 {
     public ImmutableHashSet<string> Ids { get; init; } = [];
     public int? Total { get; init; }
+    public bool Skipped { get; init; }
 }
 
 internal record TabletRun(Guid Id, TabletPlan Plan, TabletRates Rates, DateTimeOffset Started, int SampleSize)
@@ -32,6 +33,7 @@ internal record TabletRun(Guid Id, TabletPlan Plan, TabletRates Rates, DateTimeO
     public int Requests { get; init; }
     public bool Local { get; init; }
     public bool FullScan { get; init; }
+    public bool FinishedEarly { get; init; }
     public int RateLimits { get; init; }
     public double SpacingSeconds { get; init; } = TradeMarket.SearchCooldown.TotalSeconds;
     public TabletLookupState? Market { get; init; }
@@ -41,15 +43,15 @@ internal record TabletRun(Guid Id, TabletPlan Plan, TabletRates Rates, DateTimeO
     public TabletValidation? Validation { get; init; }
     [JsonIgnore] public ImmutableDictionary<string,TabletResult> Results { get; init; } = ImmutableDictionary<string,TabletResult>.Empty;
     internal bool Active => Status is TabletStatus.Running or TabletStatus.Paused or TabletStatus.Interrupted;
-    internal int Done => Searches.Values.Count(s=>s.Status != SearchStatus.Pending);
+    internal int Done => Searches.Values.Count(s=>s.Status != SearchStatus.Pending && !s.Skipped);
     internal int Failed => Searches.Values.Count(s=>s.Status == SearchStatus.Failed);
-    internal int Empty => Searches.Values.Count(s=>s.Status == SearchStatus.Done && s.Ids.Count==0 &&
+    internal int Empty => Searches.Values.Count(s=>s.Status == SearchStatus.Done && !s.Skipped && s.Ids.Count==0 &&
         Results.GetValueOrDefault(s.Key)?.Raw is null or 0);
     internal string? CompletionNotice()
     {
         if (Status is not (TabletStatus.Completed or TabletStatus.Errors) ||
             Ended is not {} finished || finished-Started<=TimeSpan.FromMinutes(1)) return null;
-        var outcome=Status==TabletStatus.Errors ? $"finished with {Failed} failed searches" :
+        var outcome=FinishedEarly ? "finished early" : Status==TabletStatus.Errors ? $"finished with {Failed} failed searches" :
             Maxima.Count==0 ? "finished with no eligible prices" : "is complete";
         return $"{Plan.Base} analysis {outcome}. {Plan.League} · {Plan.Platform} · {Done} checks.";
     }
@@ -80,6 +82,7 @@ internal sealed class TabletAnalysis(ProjectStore store, TabletFetch? fetch = nu
     private sealed class Job
     {
         internal readonly CancellationTokenSource Stop = new();
+        internal readonly CancellationTokenSource Finish = new();
         internal volatile TabletStatus End = TabletStatus.Paused;
     }
     private readonly ConcurrentDictionary<string,Job> jobs = new();
@@ -126,6 +129,11 @@ internal sealed class TabletAnalysis(ProjectStore store, TabletFetch? fetch = nu
         Guid? expected = null,string target = "",bool fullScan = false)
     {
         var context = plan.Context;
+        if (action==TabletAction.FinishEarly && jobs.TryGetValue(context,out var running))
+        {
+            running.Finish.Cancel();
+            return Task.CompletedTask;
+        }
         if (action is TabletAction.Pause or TabletAction.Cancel && jobs.TryGetValue(context,out var current))
         {
             current.End = action == TabletAction.Cancel ? TabletStatus.Canceled : TabletStatus.Paused;
@@ -173,10 +181,11 @@ internal sealed class TabletAnalysis(ProjectStore store, TabletFetch? fetch = nu
                     var id = Guid.NewGuid();
                     var copy = new TabletRun(id,plan,rates,Now,sampleSize) { Owner=owner, Local=old.Local,
                         Offers=old.Offers.ToImmutableDictionary(p=>p.Key,p=>p.Value.ForRun(id,rates)),
-                        Searches=old.Searches, Phase=3, Market=old.Market,FullScan=old.FullScan };
+                        Searches=old.Searches, Phase=3, Market=old.Market,FullScan=old.FullScan,FinishedEarly=old.FinishedEarly };
                     run = Save(null,copy,Rebuild(copy));
                 }
                 else if (old != null && (action == TabletAction.Resume && old.Active ||
+                         action == TabletAction.FinishEarly && old.Active && old.FullScan && old.Phase<=2 ||
                          action == TabletAction.Retry && old.Status==TabletStatus.Errors))
                 {
                     if ((!old.FullScan && old.Local != (fetch==null)) || old.Algorithm!=TabletPricing.Version ||
@@ -190,6 +199,7 @@ internal sealed class TabletAnalysis(ProjectStore store, TabletFetch? fetch = nu
                             Phase=1, Position=0, Validation=null };
                         run = Save(old,next,Rebuild(next),true);
                     }
+                    else if (action==TabletAction.FinishEarly) run = FinishOffline(old,next);
                     else run = Save(old,next);
                 }
                 else
@@ -212,14 +222,35 @@ internal sealed class TabletAnalysis(ProjectStore store, TabletFetch? fetch = nu
     {
         var rows = new Dictionary<string,TabletResult>();
         foreach (var s in run.Searches.Values.Where(s=>s.Status==SearchStatus.Done).OrderBy(s=>s.Key.Contains('|')))
-            rows[s.Key] = TabletPricing.Observe(s.Key,s.Ids.Select(id=>run.Offers[id]),run.SampleSize,
+            rows[s.Key] = s.Skipped && s.Ids.Count==0
+                ? new TabletResult(s.Key,null,TabletQuality.Low,"Not searched",run.Saved,[],Truncated:true)
+                : TabletPricing.Observe(s.Key,s.Ids.Select(id=>run.Offers[id]),run.SampleSize,
                 s.Truncated,s.At ?? run.Saved,rows);
+        foreach (var s in run.Searches.Values.Where(s=>s.Status==SearchStatus.Failed))
+            rows[s.Key]=new TabletResult(s.Key,null,TabletQuality.Low,s.Error??"Search failed",s.At??run.Saved,[]);
         return rows.Values.ToArray();
+    }
+
+    private TabletRun FinishOffline(TabletRun old,TabletRun run)
+    {
+        // Check the remaining combinations against verified listings, including partial pages.
+        var searches=run.Searches.ToBuilder();
+        foreach (var s in run.Searches.Values.Where(s=>s.Status==SearchStatus.Pending))
+        {
+            var ids=s.Key.Split('|');
+            var matches=run.Offers.Values.Where(o=>ids.All(o.Perfect.Contains)).Select(o=>o.Id);
+            searches[s.Key]=s with { Status=SearchStatus.Done, Skipped=true, Truncated=true,
+                Cursor=null, Retry=null, Error=null, Ids=s.Ids.Union(matches), At=Now };
+        }
+        var next=run with { FinishedEarly=true, Searches=searches.ToImmutable(), Phase=3, Position=0,
+            BlockedUntil=null, Error=null };
+        return Save(old,next,Rebuild(next),true);
     }
 
     private async Task Work(TabletRun run, Job job)
     {
-        var token = job.Stop.Token;
+        using var network=CancellationTokenSource.CreateLinkedTokenSource(job.Stop.Token,job.Finish.Token);
+        var token = run.FullScan && run.Phase<=2 ? network.Token : job.Stop.Token;
         try
         {
             if (run.Phase==0 && run.Market is {} market)
@@ -355,6 +386,7 @@ internal sealed class TabletAnalysis(ProjectStore store, TabletFetch? fetch = nu
                         .Where(r=>r.Size==2 && r.Key.Split('|').Contains(search.Key)));
                 run=Save(run,next with { Offers=offers, Searches=run.Searches.SetItem(search.Key,search) },changes.ToArray());
             }
+            token=job.Stop.Token;
             for (var size=Math.Max(3,run.Phase); size<=4; size++)
             {
                 token.ThrowIfCancellationRequested();
@@ -374,11 +406,16 @@ internal sealed class TabletAnalysis(ProjectStore store, TabletFetch? fetch = nu
             token.ThrowIfCancellationRequested();
             var validation=TabletPricing.Validate(run);
             token.ThrowIfCancellationRequested();
-            Save(run,run with { Status=run.Failed>0?TabletStatus.Errors:TabletStatus.Completed, Owner="",
+            Save(run,run with { Status=run.Failed>0 && !run.FinishedEarly?TabletStatus.Errors:TabletStatus.Completed, Owner="",
                 Validation=validation, Phase=5, Ended=Now });
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
+            if (job.Finish.IsCancellationRequested && !job.Stop.IsCancellationRequested && run.FullScan && run.Phase<=2)
+            {
+                await Work(FinishOffline(run,run),job);
+                return;
+            }
             Save(run,run with { Status=job.End, Owner="", Ended=job.End==TabletStatus.Canceled ? Now : null });
         }
     }

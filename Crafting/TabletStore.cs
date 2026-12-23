@@ -102,7 +102,9 @@ internal sealed partial class ProjectStore
         cmd.Parameters.AddWithValue("$p",published);
         if (cmd.ExecuteScalar() is not string json) return null;
         var run = JsonSerializer.Deserialize<TabletRun>(json)!;
-        cmd.CommandText = "SELECT data FROM TabletRows WHERE run=$id" + (summary ? " AND instr(key,'|')=0" : "");
+        cmd.CommandText = "SELECT data FROM TabletRows WHERE run=$id" + (summary ? """
+             ORDER BY json_extract(data,'$.Price') DESC, json_extract(data,'$.Quality') DESC, key LIMIT 4
+            """ : "");
         cmd.Parameters.AddWithValue("$id",run.Id.ToString());
         using var reader = cmd.ExecuteReader();
         var results = ImmutableDictionary.CreateBuilder<string,TabletResult>();

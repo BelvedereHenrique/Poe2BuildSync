@@ -175,6 +175,8 @@ public partial class MainWindow : Window
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
         _settings = await _configuration.LoadSettingsAsync();
+        var delay=new Crafting.TabletDelay(_settings.TabletDelayMin,_settings.TabletDelayMax);
+        Crafting.TradeMarket.Delay=delay.Valid ? delay : new();
         if (_settings.Profiles.Count == 0)
             _settings.Profiles.Add(new CharacterProfile(Guid.Empty, "Default")
             {
@@ -677,6 +679,12 @@ public partial class MainWindow : Window
         overlay.SetShortcuts(Shortcut(OverlayAction.Analyze), Shortcut(OverlayAction.Crafting), Shortcut(OverlayAction.Gear));
         overlay.SetInterfaceSize(_settings.InterfaceSize);
         overlay.SetSaveProfile(ActiveProfile.Name);
+        overlay.Crafting.Tablets.DelayChanged=async delay=>
+        {
+            _settings.TabletDelayMin=delay.Minimum;
+            _settings.TabletDelayMax=delay.Maximum;
+            await SaveAppearanceAsync();
+        };
         overlay.Crafting.Guides = () => _builds.SelectMany(build => build.Variants.SelectMany(variant =>
             variant.ReferenceGear.Where(item => Crafting.Armour.GuideSlot(item.Slot) != null).Select(item =>
                 Crafting.GuideSnapshot.From(build, variant, item, 1)))).ToArray();
