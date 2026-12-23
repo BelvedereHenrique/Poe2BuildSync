@@ -61,6 +61,8 @@ public partial class PriceCheckView : System.Windows.Controls.UserControl
         ItemName.Text = item?.Name ?? "Hover over an item and try again";
         ItemBase.Text = item?.BaseType == item?.Name ? "" : item?.BaseType ?? "";
         ItemStates.Text = string.Join("  ·  ",item?.States ?? []);
+        ItemBase.Visibility = ItemBase.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ItemStates.Visibility = ItemStates.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         Status.Text = item == null ? "No English item text was copied." : "Choose the details that matter, then search. Prices are asking prices from online sellers.";
         _league = item != null && !string.IsNullOrWhiteSpace(leagueOverride) ? leagueOverride : null;
         SearchButton.IsEnabled = _league != null;
@@ -113,37 +115,75 @@ public partial class PriceCheckView : System.Windows.Controls.UserControl
         {
             "category" => 0, "type" => 1, "name" => 2, "rarity" => 3, "quality" => 4, "ilvl" => 6, _ => 5
         })) AddFilter(Filters, filter);
+        var stats = groups["Modifiers"].Concat(groups["Socket effects"]).ToArray();
+        if (stats.Length > 0 || item.Unsearchable.Length > 0)
+        {
+            var toggle = new System.Windows.Controls.Button
+            {
+                FontSize = 12, MinHeight = 24, MinWidth = 82, Padding = new Thickness(7, 2, 7, 2),
+                Margin = new Thickness(5, 0, 0, 0),
+                ToolTip = "Toggle modifier and socket-effect filters"
+            };
+            int first = _filterInputs.Count;
+            var modifiers = AddSection(Filters, "Modifiers", true, stats.Length > 0 ? toggle : null);
+            foreach (var filter in groups["Modifiers"]) AddFilter(modifiers, filter);
+            if (groups.Contains("Socket effects"))
+            {
+                modifiers.Children.Add(new TextBlock
+                {
+                    Text = "Socket effects", FontWeight = FontWeights.SemiBold, Margin = new Thickness(1, 4, 0, 1)
+                });
+                foreach (var filter in groups["Socket effects"]) AddFilter(modifiers, filter);
+            }
+            var selections = _filterInputs.Skip(first).Select(input => input.Selection).ToArray();
+            void RefreshToggle()
+            {
+                var caption = selections.Length > 0 && selections.All(selection => selection.IsChecked == true)
+                    ? "Clear all" : "Enable all";
+                toggle.Content = caption;
+                System.Windows.Automation.AutomationProperties.SetName(toggle, caption + " affix filters");
+            }
+            foreach (var selection in selections)
+            {
+                selection.Checked += (_, _) => RefreshToggle();
+                selection.Unchecked += (_, _) => RefreshToggle();
+            }
+            toggle.Click += (_, _) =>
+            {
+                bool enabled = selections.Any(selection => selection.IsChecked != true);
+                foreach (var selection in selections) selection.IsChecked = enabled;
+            };
+            RefreshToggle();
+            foreach (var modifier in item.Unsearchable)
+                modifiers.Children.Add(new TextBlock
+                {
+                    Text = $"{modifier.Source} · {modifier.Text}", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 1, 0, 1),
+                    Foreground = (System.Windows.Media.Brush)FindResource("PendingBrush"),
+                    ToolTip = "Visible on the item. No verified trade filter."
+                });
+        }
+
+        var more = AddSection(Filters, "More filters", false);
         var properties = groups[""].Where(filter=>filter.Numeric).ToArray();
         if (properties.Length > 0)
         {
-            Filters.Children.Add(new TextBlock
-            {
-                Text = "Item properties", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0,12,0,4)
-            });
+            var panel = AddSection(more, "Item properties", true);
             foreach (var filter in properties.OrderBy(filter=>filter.Field=="quality" ? 0 : filter.Field=="ilvl" ? 2 : 1))
-                AddFilter(Filters,filter);
+                AddFilter(panel, filter);
         }
         if (item.GrantedSkills.Length > 0)
         {
-            var skills = AddSection("Granted skills", true);
+            var skills = AddSection(more, "Granted skills", true);
             foreach (var skill in item.GrantedSkills)
                 skills.Children.Add(new TextBlock { Text = skill, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,3,0,3) });
         }
-        foreach (var name in new[] { "Requirements", "Miscellaneous", "Endgame filters", "Socket effects", "Modifiers", "Pseudo filters" })
+        foreach (var name in new[] { "Requirements", "Miscellaneous", "Endgame filters", "Pseudo filters" })
         {
-            if (!groups.Contains(name) && (name != "Modifiers" || item.Unsearchable.Length == 0)) continue;
-            var panel = AddSection(name, name is "Socket effects" or "Modifiers" or "Pseudo filters");
+            if (!groups.Contains(name)) continue;
+            var panel = AddSection(more, name, name == "Pseudo filters");
             foreach (var filter in groups[name]) AddFilter(panel, filter);
-            if (name == "Modifiers")
-                foreach (var modifier in item.Unsearchable)
-                    panel.Children.Add(new TextBlock
-                    {
-                        Text = $"{modifier.Source} · {modifier.Text}", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4,4,0,3),
-                        Foreground = (System.Windows.Media.Brush)FindResource("PendingBrush"),
-                        ToolTip = "Visible on the item. No verified trade filter."
-                    });
         }
-        var trade = AddSection("Trade filters", false);
+        var trade = AddSection(more, "Trade filters", false);
         AddPicker(trade, "Seller status", _seller,
         [
             new("available","Available"), new("securable","Instant buyout"), new("onlineleague","Online in this league"),
@@ -155,12 +195,12 @@ public partial class PriceCheckView : System.Windows.Controls.UserControl
                 .Select(id => new TradeOption(id, TradeMarket.CurrencyName(id)))).ToArray());
     }
 
-    private StackPanel AddSection(string title, bool open)
+    private StackPanel AddSection(StackPanel parent, string title, bool open, System.Windows.Controls.Button? action = null)
     {
-        var panel = new StackPanel { Margin = new Thickness(8,4,0,4) };
-        Filters.Children.Add(new Expander
+        var panel = new StackPanel { Margin = new Thickness(4,2,0,2) };
+        parent.Children.Add(new Expander
         {
-            Header = title, Content = panel, IsExpanded = open, Margin = new Thickness(0,8,0,0),
+            Header = title, Content = panel, Tag = action, IsExpanded = open, Margin = new Thickness(0,4,0,0),
             Style = (Style)FindResource("PriceSection")
         });
         return panel;
@@ -202,7 +242,7 @@ public partial class PriceCheckView : System.Windows.Controls.UserControl
         }
         var selection = new CheckBox
         {
-            Tag = filter, IsChecked = filter.Default, Margin = new Thickness(0,3,0,3),
+            Tag = filter, IsChecked = filter.Default, MinHeight = 22, Margin = new Thickness(0,1,0,1),
             Content = label, VerticalAlignment = VerticalAlignment.Center, Style = (Style)FindResource("PriceFilterCheck")
         };
         if (filter.Value is PriceOption current)
@@ -238,7 +278,7 @@ public partial class PriceCheckView : System.Windows.Controls.UserControl
         };
         bounds.Children.Add(min);
         bounds.Children.Add(max);
-        var row = new DockPanel { MinHeight = 32, Margin = new Thickness(0,2,0,2) };
+        var row = new DockPanel { MinHeight = 25, Margin = new Thickness(0,1,0,1) };
         DockPanel.SetDock(bounds,Dock.Right);
         row.Children.Add(bounds);
         row.Children.Add(selection);
@@ -251,7 +291,7 @@ public partial class PriceCheckView : System.Windows.Controls.UserControl
             {
                 Tag = label.StartsWith("Min") ? "Min" : "Max",
                 Text = value?.ToString(CultureInfo.InvariantCulture) ?? "",
-                FontSize = 12, Padding = new Thickness(3,3,3,3),
+                FontSize = 12, MinHeight = 22, Padding = new Thickness(3,1,3,1),
                 Margin = new Thickness(0,0,4,0), ToolTip = label
             };
             System.Windows.Automation.AutomationProperties.SetName(box, $"{label} · {filter.Label}");

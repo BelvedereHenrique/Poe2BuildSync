@@ -42,12 +42,14 @@
         <Setter.Value>
           <ControlTemplate TargetType="Expander">
             <StackPanel>
+              <DockPanel>
+              <ContentPresenter DockPanel.Dock="Right" Content="{TemplateBinding Tag}" VerticalAlignment="Center"/>
               <ToggleButton IsChecked="{Binding IsExpanded,RelativeSource={RelativeSource TemplatedParent},Mode=TwoWay}"
                             Content="{TemplateBinding Header}" Foreground="{TemplateBinding Foreground}">
                 <ToggleButton.Template>
                   <ControlTemplate TargetType="ToggleButton">
                     <Border x:Name="HeaderPlate" Background="{StaticResource SidebarBrush}" BorderBrush="{StaticResource LineBrush}"
-                            BorderThickness="0,1,0,0" Padding="6,7">
+                            BorderThickness="0,1,0,0" Padding="5,4">
                       <DockPanel>
                         <Path x:Name="Chevron" DockPanel.Dock="Right" Data="M0,0 L4,4 L0,8" Stroke="{StaticResource GoldBrush}"
                               StrokeThickness="1.5" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="10,0,4,0"/>
@@ -68,6 +70,7 @@
                   </ControlTemplate>
                 </ToggleButton.Template>
               </ToggleButton>
+              </DockPanel>
               <ContentPresenter x:Name="SectionBody" ContentSource="Content" Visibility="Collapsed"/>
             </StackPanel>
             <ControlTemplate.Triggers>
@@ -118,9 +121,9 @@
     <Grid>
       <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
       <DockPanel Margin="0,0,14,0">
-        <Border DockPanel.Dock="Top" Background="{StaticResource PanelBrush}" Padding="9" Margin="0,0,0,6">
+        <Border DockPanel.Dock="Top" Background="{StaticResource PanelBrush}" Padding="7,5" Margin="0,0,0,4">
           <DockPanel>
-            <Image x:Name="ScannedIcon" DockPanel.Dock="Right" Width="45" Height="58" Stretch="Uniform" Margin="8,0,0,0"
+            <Image x:Name="ScannedIcon" DockPanel.Dock="Right" Width="36" Height="40" Stretch="Uniform" Margin="8,0,0,0"
                    Visibility="Collapsed" RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="Scanned item artwork"/>
             <StackPanel VerticalAlignment="Center">
               <TextBlock x:Name="ItemName" Foreground="{StaticResource GoldBrush}" FontFamily="{StaticResource SerifFont}" FontSize="18" TextWrapping="Wrap"/>
@@ -129,19 +132,20 @@
             </StackPanel>
           </DockPanel>
         </Border>
-        <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
-          <TextBlock x:Name="LeagueName" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
-          <Button x:Name="SearchButton" Content="Search listings" Style="{StaticResource PrimaryButton}" Click="Search_Click"/>
-        </StackPanel>
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,5,0,0">
+          <Button x:Name="SearchButton" DockPanel.Dock="Right" Content="Search listings" Style="{StaticResource PrimaryButton}" Click="Search_Click"/>
+          <TextBlock x:Name="LeagueName" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+                     VerticalAlignment="Center" Margin="0,0,8,0"/>
+        </DockPanel>
+        <ScrollViewer x:Name="FilterScroll" VerticalScrollBarVisibility="Auto">
           <StackPanel x:Name="Filters"/>
         </ScrollViewer>
       </DockPanel>
       <Border Grid.Column="1" Background="{StaticResource PanelBrush}" Padding="10">
         <DockPanel>
-          <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+          <StackPanel DockPanel.Dock="Top" Margin="0,0,0,7">
             <TextBlock Text="Market listings" FontSize="18"/>
-            <TextBlock x:Name="Status" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,0"
+            <TextBlock x:Name="Status" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,3,0,0"
                        AutomationProperties.LiveSetting="Polite"/>
           </StackPanel>
           <Button x:Name="OpenTrade" DockPanel.Dock="Bottom" Content="Open on official trade" Click="OpenTrade_Click"
@@ -150,10 +154,10 @@
             <ItemsControl x:Name="Results">
               <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                  <Border Background="{StaticResource SidebarBrush}" CornerRadius="3" Margin="0,0,0,10">
+                  <Border Background="{StaticResource SidebarBrush}" CornerRadius="3" Margin="0,0,0,6">
                     <StackPanel>
                       <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ListingBanner}"/>
-                      <Grid Margin="10,8">
+                      <Grid Margin="9,5">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="104"/></Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="1" Margin="8,0,0,0">
                           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
@@ -196,12 +200,13 @@
                         </StackPanel>
                         <StackPanel>
                           <ItemsControl ItemsSource="{Binding Properties}">
-                            <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/></DataTemplate></ItemsControl.ItemTemplate>
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,10,0"/></DataTemplate></ItemsControl.ItemTemplate>
                           </ItemsControl>
                           <TextBlock Text="{Binding ItemLevel}" Foreground="{StaticResource MutedBrush}" FontSize="12"/>
                           <TextBlock Text="{Binding Requirements}" Foreground="{StaticResource MutedBrush}" FontSize="12" TextWrapping="Wrap"/>
                           <TextBlock Text="{Binding States}" Foreground="{StaticResource PendingBrush}" FontWeight="SemiBold" FontSize="12" TextWrapping="Wrap"/>
-                          <Border Margin="0,5,0,1" Padding="4,4" BorderThickness="0,1,0,1" BorderBrush="{StaticResource SocketDivider}">
+                          <Border Margin="0,4,0,1" Padding="4,2" BorderThickness="0,1,0,1" BorderBrush="{StaticResource SocketDivider}">
                             <Border.Style>
                               <Style TargetType="Border">
                                 <Style.Triggers><DataTrigger Binding="{Binding HasSocketEffects}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
@@ -215,26 +220,16 @@
                               </ItemsControl.ItemTemplate>
                             </ItemsControl>
                           </Border>
-                          <Border Margin="0,6,0,0" Padding="0,5,0,0" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0">
+                          <Border Margin="0,4,0,0" Padding="0,3,0,0" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0">
                             <Border.Style>
                               <Style TargetType="Border">
                                 <Style.Triggers><DataTrigger Binding="{Binding HasModifiers}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
                               </Style>
                             </Border.Style>
-                            <StackPanel>
-                            <TextBlock Text="Affixes" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,3"/>
-                            <ItemsControl ItemsSource="{Binding Modifiers}">
+                            <ItemsControl ItemsSource="{Binding Modifiers}" AutomationProperties.Name="Affixes">
                               <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                  <StackPanel Margin="0,1,0,4">
-                                    <TextBlock Text="{Binding Source}" FontSize="11" Foreground="{StaticResource PendingBrush}">
-                                      <TextBlock.Style>
-                                        <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-                                          <Style.Triggers><DataTrigger Binding="{Binding Source}" Value="Explicit"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
-                                        </Style>
-                                      </TextBlock.Style>
-                                    </TextBlock>
-                                    <DockPanel Background="Transparent" ToolTip="{Binding RollTooltip}">
+                                  <DockPanel Background="Transparent" ToolTip="{Binding RollTooltip}" Margin="0,1">
                                       <TextBlock DockPanel.Dock="Right" Text="{Binding Tier}" FontSize="12" FontWeight="SemiBold" Margin="8,0,0,0">
                                         <TextBlock.Style>
                                           <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
@@ -244,6 +239,14 @@
                                               <DataTrigger Binding="{Binding Side}" Value="Prefix"><Setter Property="Foreground" Value="#F1AD9F"/></DataTrigger>
                                               <DataTrigger Binding="{Binding Side}" Value="Suffix"><Setter Property="Foreground" Value="#A7CBF4"/></DataTrigger>
                                             </Style.Triggers>
+                                          </Style>
+                                        </TextBlock.Style>
+                                      </TextBlock>
+                                      <TextBlock DockPanel.Dock="Left" Text="{Binding Source}" FontSize="11" VerticalAlignment="Center"
+                                                 Foreground="{StaticResource PendingBrush}" Margin="0,0,6,0">
+                                        <TextBlock.Style>
+                                          <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                            <Style.Triggers><DataTrigger Binding="{Binding Source}" Value="Explicit"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
                                           </Style>
                                         </TextBlock.Style>
                                       </TextBlock>
@@ -258,12 +261,10 @@
                                           </Style>
                                         </TextBlock.Style>
                                       </TextBlock>
-                                    </DockPanel>
-                                  </StackPanel>
+                                  </DockPanel>
                                 </DataTemplate>
                               </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            </StackPanel>
                           </Border>
                         </StackPanel>
                       </Grid>

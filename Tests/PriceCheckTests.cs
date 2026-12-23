@@ -355,6 +355,55 @@ public class PriceCheckTests
         Assert.Contains(ring.Filters, filter => filter.Field == "category" && !filter.Default);
     }
 
+    [Theory]
+    [InlineData(true, 10)]
+    [InlineData(false, 1)]
+    public void DeliriumTabletCombinesTheEncounterAndRemainingUses(bool advanced, int remaining)
+    {
+        var implicitHeader = advanced ? "{ Implicit Modifier }\n" : "";
+        var suffix = advanced ? "" : " (implicit)";
+        var item = PriceItem.Parse($$"""
+            Item Class: Tablets
+            Rarity: Magic
+            Brimming Delirium Tablet of the Cartographer
+            --------
+            Item Level: 73
+            --------
+            {{implicitHeader}}Adds a Mirror of Delirium to a Map{{suffix}}
+            {{remaining}} {{(remaining == 1 ? "use" : "uses")}} remaining{{suffix}}
+            --------
+            { Prefix Modifier }
+            Map has 26(25-30)% increased number of Rare Monsters
+            { Suffix Modifier }
+            40(35-40)% increased Quantity of Waystones found in Map
+            --------
+            Can be used in a personal Map Device to add modifiers to a Map.
+            """)!;
+        var encounter = Assert.Single(item.Filters, filter => filter.Group == "stat:implicit");
+        Assert.Equal(new PriceRange(remaining), encounter.Value);
+        Assert.Equal("Delirium Tablet", item.BaseType);
+        Assert.Contains(item.Filters, filter => filter.Field == "type" && filter.Default);
+        Assert.DoesNotContain(item.Filters, filter => filter.Label.StartsWith("Can be used") || filter.Group == "pseudo");
+        var stats = TradeMarket.ParsePriceStats("""
+            {"result":[{"id":"implicit","entries":[
+                {"id":"implicit.stat_3879011313","text":"Adds a Mirror of Delirium to a Map \n# use remaining"}
+            ]},{"id":"explicit","entries":[
+                {"id":"explicit.stat_3793155082","text":"Map has #% increased number of Rare Monsters"},
+                {"id":"explicit.stat_2777224821","text":"#% increased Quantity of Waystones found in Map"}
+            ]}]}
+            """);
+        using var search = JsonDocument.Parse(PriceItem.Query(item.Filters.Where(f =>
+            f.Default || f.Field == "category" || f.Group.StartsWith("stat:")), stats));
+        var query = search.RootElement.GetProperty("query");
+        Assert.Equal("Delirium Tablet", query.GetProperty("type").GetString());
+        Assert.Equal("map.tablet", query.GetProperty("filters").GetProperty("type_filters").GetProperty("filters")
+            .GetProperty("category").GetProperty("option").GetString());
+        var modifiers = query.GetProperty("stats")[0].GetProperty("filters");
+        Assert.Equal(new[] { ("implicit.stat_3879011313", remaining), ("explicit.stat_3793155082", 26), ("explicit.stat_2777224821", 40) },
+            modifiers.EnumerateArray().Select(filter => (filter.GetProperty("id").GetString()!,
+                filter.GetProperty("value").GetProperty("min").GetInt32())));
+    }
+
     [Fact]
     public void ExquisiteVestUsesTheVerifiedSpiritStatWhenTheCatalogHasTwoMatches()
     {

@@ -373,15 +373,35 @@ public class CraftingTests
                 Assert.True(overlay.PriceCheck.SearchButton.IsEnabled);
                 Assert.Contains(overlay.PriceCheck.Filters.Children.OfType<CheckBox>(),
                     filter => filter.IsChecked == true && filter.Tag is PriceFilter { Field: "type" });
-                Assert.Equal(new[] { "Requirements", "Miscellaneous", "Modifiers", "Trade filters" },
+                Assert.Equal(new[] { "Modifiers", "More filters" },
                     overlay.PriceCheck.Filters.Children.OfType<System.Windows.Controls.Expander>().Select(group => group.Header));
                 var modifierGroup = overlay.PriceCheck.Filters.Children.OfType<System.Windows.Controls.Expander>()
                     .Single(group => Equals(group.Header,"Modifiers"));
+                var more = overlay.PriceCheck.Filters.Children.OfType<System.Windows.Controls.Expander>()
+                    .Single(group => Equals(group.Header, "More filters"));
+                Assert.False(more.IsExpanded);
+                Assert.Contains(Assert.IsType<StackPanel>(more.Content).Children.OfType<System.Windows.Controls.Expander>(),
+                    group => Equals(group.Header, "Requirements"));
                 var modifier = Assert.IsType<StackPanel>(modifierGroup.Content).Children.OfType<DockPanel>().First();
                 Assert.IsType<CheckBox>(modifier.Children[1]);
                 var inputs = Assert.IsType<System.Windows.Controls.Primitives.UniformGrid>(modifier.Children[0]);
                 Assert.Equal(Dock.Right,DockPanel.GetDock(inputs));
                 Assert.Equal(2,inputs.Children.OfType<TextBox>().Count());
+                var enable = Assert.IsType<Button>(modifierGroup.Tag);
+                var affixes = Assert.IsType<StackPanel>(modifierGroup.Content).Children.OfType<DockPanel>()
+                    .SelectMany(row => row.Children.OfType<CheckBox>()).ToArray();
+                Assert.NotEmpty(affixes);
+                Assert.Equal("Enable all", enable.Content);
+                var minValue = inputs.Children.OfType<TextBox>().First().Text;
+                enable.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert.Equal("Clear all", enable.Content);
+                Assert.All(affixes, affix => Assert.True(affix.IsChecked));
+                enable.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert.Equal("Enable all", enable.Content);
+                Assert.All(affixes, affix => Assert.False(affix.IsChecked));
+                Assert.Equal(minValue, inputs.Children.OfType<TextBox>().First().Text);
+                Assert.Contains(overlay.PriceCheck.Filters.Children.OfType<CheckBox>(),
+                    filter => filter.IsChecked == true && filter.Tag is PriceFilter { Field: "type" });
                 if (Environment.GetEnvironmentVariable("REVIEW_DIR") is { } previewDir)
                 {
                     overlay.PriceCheck.Results.ItemsSource = new[]
@@ -393,15 +413,23 @@ public class CraftingTests
                     };
                     var priceView = overlay.PriceCheck;
                     priceView.Visibility = Visibility.Visible;
-                    priceView.Measure(new Size(870,600));
-                    priceView.Arrange(new Rect(0,0,870,600));
-                    priceView.UpdateLayout();
-                    var render = new RenderTargetBitmap(870,600,96,96,PixelFormats.Pbgra32);
-                    render.Render(priceView);
-                    var encoder = new PngBitmapEncoder();
-                    encoder.Frames.Add(BitmapFrame.Create(render));
-                    using var stream = File.Create(Path.Combine(previewDir,"price-check.png"));
-                    encoder.Save(stream);
+                    CapturePriceCheck(870, 600, "price-check.png");
+                    CapturePriceCheck(840, 420, "price-check-short.png");
+                    Assert.True(priceView.FilterScroll.ExtentHeight <= priceView.FilterScroll.ViewportHeight + 1,
+                        "The compact sidebar should fit without scrolling with these filters.");
+
+                    void CapturePriceCheck(int width, int height, string file)
+                    {
+                        priceView.Measure(new Size(width, height));
+                        priceView.Arrange(new Rect(0, 0, width, height));
+                        priceView.UpdateLayout();
+                        var render = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+                        render.Render(priceView);
+                        var encoder = new PngBitmapEncoder();
+                        encoder.Frames.Add(BitmapFrame.Create(render));
+                        using var stream = File.Create(Path.Combine(previewDir, file));
+                        encoder.Save(stream);
+                    }
                 }
                 Assert.False(overlay.PriceCheck.BindItem("Not an item","Standard"));
                 Assert.False(overlay.PriceCheck.SearchButton.IsEnabled);

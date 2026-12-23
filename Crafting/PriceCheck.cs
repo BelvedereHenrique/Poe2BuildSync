@@ -33,6 +33,7 @@ internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? Bas
     private static readonly Regex RollRange = new(
         @"(?<value>[+-]?\d+(?:\.\d+)?)\(\s*(?<low>[+-]?\d+(?:\.\d+)?)\s*[-–—]\s*(?<high>[+-]?\d+(?:\.\d+)?)\s*\)");
     private static readonly Regex Number = new(@"[+-]?\d+(?:\.\d+)?");
+    private static readonly Regex TabletUses = new(@"^(?<uses>\d+) uses? remaining$", RegexOptions.IgnoreCase);
     private static readonly Regex Requirement = new(@"\b(?:Level\s+(?<value>\d+)|(?<value>\d+)\s+(?<attribute>Str(?:ength)?|Dex(?:terity)?|Int(?:elligence)?))\b", RegexOptions.IgnoreCase);
     private static readonly Dictionary<string, (string Group, string Field)> Properties = new()
     {
@@ -64,7 +65,19 @@ internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? Bas
         ["Spears"] = "weapon.spear", ["Claws"] = "weapon.claw", ["Flails"] = "weapon.flail",
         ["Warstaves"] = "weapon.warstaff", ["Quarterstaves"] = "weapon.warstaff",
         ["Foci"] = "armour.focus", ["Focuses"] = "armour.focus", ["Bucklers"] = "armour.buckler",
-        ["Talismans"] = "weapon.talisman", ["Fishing Rods"] = "weapon.rod"
+        ["Talismans"] = "weapon.talisman", ["Fishing Rods"] = "weapon.rod",
+        ["Tablets"] = "map.tablet", ["Tablet"] = "map.tablet", ["Precursor Tablets"] = "map.tablet"
+    };
+    private static readonly Dictionary<string, string> TabletEncounters = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Abyss Tablet"] = "Adds Abysses to a Map",
+        ["Breach Tablet"] = "Adds an Otherworldy Breach to a Map",
+        ["Delirium Tablet"] = "Adds a Mirror of Delirium to a Map",
+        ["Expedition Tablet"] = "Adds a Kalguuran Expedition to a Map",
+        ["Irradiated Tablet"] = "Adds Irradiated to a Map",
+        ["Overseer Tablet"] = "Empowers the Map Boss of a Map",
+        ["Ritual Tablet"] = "Adds Ritual Altars to a Map",
+        ["Temple Tablet"] = "Adds Vaal Beacons to a Map"
     };
 
     internal static PriceItem? Parse(string raw)
@@ -75,12 +88,21 @@ internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? Bas
         var unsearchable = new List<TradeModifier>();
         var grantedSkills = new List<string>();
         var states = new HashSet<string>();
-        var hasBaseFilter = item.BaseType != null && rarity != "magic";
+        Categories.TryGetValue(item.Class, out var category);
+        bool tablet = category == "map.tablet";
+        var baseType = item.BaseType;
+        if (tablet && rarity == "magic")
+        {
+            var matches = TabletEncounters.Keys.Where(name =>
+                $" {item.Name} ".Contains($" {name} ", StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
+            if (matches is [var match]) baseType = match;
+        }
+        var hasBaseFilter = baseType != null && (rarity != "magic" || tablet && TabletEncounters.ContainsKey(baseType));
         if (hasBaseFilter)
-            filters.Add(new($"Base type · {item.BaseType}", "identity", "type", item.BaseType, true));
+            filters.Add(new($"Base type · {baseType}", "identity", "type", baseType, true));
         if (item.UniqueName != null) filters.Add(new(item.UniqueName, "identity", "name", item.UniqueName, true));
         var needsDefault = !hasBaseFilter && item.UniqueName == null;
-        if (Categories.TryGetValue(item.Class, out var category))
+        if (category != null)
             filters.Add(new($"Class · {item.Class}", "type_filters", "category", new { option = category }, needsDefault));
         if (rarity is "normal" or "magic" or "rare" or "unique")
             filters.Add(new($"Rarity · {rarity}", "type_filters", "rarity", new { option = rarity }, needsDefault && category == null));
@@ -149,6 +171,12 @@ internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? Bas
                 grantedSkills.Add(original);
                 continue;
             }
+            if (tablet && TryTabletFilter(advanced, ref index) is { } tabletFilter)
+            {
+                filters.Add(tabletFilter);
+                continue;
+            }
+            if (tablet && original == "Can be used in a personal Map Device to add modifiers to a Map.") continue;
             var property = Regex.Match(original, @"^([^:]+):\s*\+?(\d+(?:\.\d+)?)");
             if (property.Success && Properties.TryGetValue(property.Groups[1].Value, out var definition) &&
                 decimal.TryParse(property.Groups[2].Value, NumberStyles.Number, CultureInfo.InvariantCulture, out var min))
@@ -213,8 +241,37 @@ internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? Bas
             }
         }
         filters.AddRange(pseudo.Filters());
-        return new(item.Name, CombineFilters(filters).ToArray(), item.BaseType, item.UniqueName, rarity == "magic")
+        return new(item.Name, CombineFilters(filters).ToArray(), baseType, item.UniqueName, rarity == "magic")
         { States = states.ToArray(), Unsearchable = unsearchable.ToArray(), GrantedSkills = grantedSkills.Distinct().ToArray() };
+    }
+
+    private static PriceFilter? TryTabletFilter(string[] lines, ref int index)
+    {
+        static string WithoutImplicit(string line) => line.EndsWith(" (implicit)", StringComparison.OrdinalIgnoreCase)
+            ? line[..^" (implicit)".Length] : line;
+        static int? Uses(string line) => int.TryParse(TabletUses.Match(WithoutImplicit(line)).Groups["uses"].Value,
+            NumberStyles.None, CultureInfo.InvariantCulture, out var uses) ? uses : null;
+
+        var current = WithoutImplicit(lines[index]);
+        if (Uses(current) is int remaining)
+            return Numeric($"{remaining} uses remaining", "pseudo", "pseudo.pseudo_number_of_uses_remaining", new(remaining));
+        var encounter = current.Equals("Adds an Otherworldly Breach to a Map", StringComparison.OrdinalIgnoreCase)
+            ? TabletEncounters["Breach Tablet"]
+            : TabletEncounters.Values.FirstOrDefault(value => value.Equals(current, StringComparison.OrdinalIgnoreCase));
+        if (encounter == null) return null;
+
+        // The trade catalog uses the singular form for every numerical roll.
+        var shape = TradeMarket.Normalize($"{encounter} # use remaining");
+        if (index + 1 >= lines.Length || Uses(lines[index + 1]) is not int count)
+            return new(current, "stat:implicit", shape, null) { Source = "Implicit", TradeCategory = "map.tablet" };
+
+        index++;
+        return Numeric($"{current} · {count} {(count == 1 ? "use" : "uses")} remaining",
+            "stat:implicit", shape, new(count)) with
+        {
+            Source = "Implicit", TradeCategory = "map.tablet",
+            RolledText = FormattableString.Invariant($"{encounter} {count} use remaining")
+        };
     }
 
     // The trade catalog shares these exact descriptions between local and global IDs.
