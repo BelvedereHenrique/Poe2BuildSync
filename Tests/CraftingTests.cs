@@ -297,8 +297,16 @@ public class CraftingTests
             try
             {
                 using var dir = new TemporaryStore();
+                // Pump UI updates without launching the application's StartupUri.
+                var hooks = System.Windows.Threading.Dispatcher.CurrentDispatcher.Hooks;
+                System.Windows.Threading.DispatcherOperation? startup = null;
+                void Posted(object? sender, System.Windows.Threading.DispatcherHookEventArgs args) => startup ??= args.Operation;
+                hooks.OperationPosted += Posted;
                 var app = new App();
+                hooks.OperationPosted -= Posted;
+                startup?.Abort();
                 app.InitializeComponent();
+                TabletRender.Check();
                 CheckWelcomeTour();
                 var primary = new Button { Content = "Open gear dashboard", Style = (Style)app.FindResource("PrimaryButton") };
                 primary.Measure(new Size(280,80));

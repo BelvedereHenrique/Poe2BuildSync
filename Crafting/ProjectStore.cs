@@ -23,7 +23,7 @@ internal sealed partial class ProjectStore(string path)
             using var command = db.CreateCommand();
             command.CommandText = "PRAGMA user_version";
             var version = (long)command.ExecuteScalar()!;
-            if (version > 6) throw new InvalidDataException("This database requires a newer app.");
+            if (version > 8) throw new InvalidDataException("This database requires a newer app.");
             if (version == 0)
             {
                 command.CommandText = """
@@ -102,6 +102,21 @@ internal sealed partial class ProjectStore(string path)
                     BEGIN IMMEDIATE;
                     CREATE TABLE RollWeights(id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL);
                     PRAGMA user_version=6;
+                    COMMIT;
+                    """;
+                command.ExecuteNonQuery();
+            }
+            if (version < 7)
+            {
+                command.CommandText = TabletSchema;
+                command.ExecuteNonQuery();
+            }
+            if (version < 8)
+            {
+                command.CommandText = """
+                    BEGIN IMMEDIATE;
+                    CREATE TABLE IF NOT EXISTS TabletImports (digest TEXT PRIMARY KEY, label TEXT NOT NULL, data BLOB NOT NULL);
+                    PRAGMA user_version=8;
                     COMMIT;
                     """;
                 command.ExecuteNonQuery();

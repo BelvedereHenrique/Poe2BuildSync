@@ -180,29 +180,76 @@ internal sealed class ItemIconService
             url.AbsolutePath.StartsWith("/image/Art/", StringComparison.Ordinal)) &&
         url.AbsolutePath.EndsWith(".png", StringComparison.OrdinalIgnoreCase);
 
-    private static async Task<ImageSource?> LoadImageAsync(Uri url)
+    internal async Task<ImageSource?> TabletAsync(string name, bool online)
+    {
+        // Only catalog base names reach this cache. Offline fixtures never contact the CDN.
+        var root = online ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Poe2BuildSync","IconCache") : AppContext.BaseDirectory;
+        var path = Path.Combine(root,Path.GetFileName(name));
+        var large = path + ".webp";
+        var small = path + ".png";
+        if (await CachedTablet(large) is {} original) return original;
+        var fallback = await CachedTablet(small);
+        if (!online) return fallback;
+        var url = await GetUrlAsync(name,null,CancellationToken.None);
+        if (url == null) return fallback;
+        // The game's generated inventory thumbnails are only 47 px. PoE2DB exposes
+        // the 108 px artwork under the same asset name. Never reuse a thumbnail as HD.
+        var stem = Path.GetFileNameWithoutExtension(url.AbsolutePath);
+        if (stem.StartsWith("PrecursorTablet",StringComparison.Ordinal) && stem.All(char.IsAsciiLetter))
+        {
+            var source = new Uri($"https://cdn.poe2db.tw/image/Art/2DItems/Currency/PrecursorTablets/{stem}.webp");
+            if (await LoadImageAsync(source,large) is {} full) return full;
+        }
+        return fallback ?? await LoadImageAsync(url,small);
+    }
+
+    private static async Task<ImageSource?> CachedTablet(string path)
+    {
+        try
+        {
+            if (File.Exists(path) && new FileInfo(path).Length <= 512*1024)
+                return Decode(await File.ReadAllBytesAsync(path),native:true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FormatException or NotSupportedException) { }
+        return null;
+    }
+
+    private static async Task<ImageSource?> LoadImageAsync(Uri url,string? cache=null)
     {
         try
         {
             using var response = await Http.GetAsync(url);
-            if (!response.IsSuccessStatusCode || response.Content.Headers.ContentType?.MediaType != "image/png")
+            var mime = cache?.EndsWith(".webp",StringComparison.Ordinal)==true ? "image/webp" : "image/png";
+            if (!response.IsSuccessStatusCode || response.Content.Headers.ContentType?.MediaType != mime)
                 return null;
             var bytes = await response.Content.ReadAsByteArrayAsync();
             if (bytes.Length == 0 || bytes.Length > 512 * 1024) return null;
-            using var stream = new MemoryStream(bytes, writable: false);
-            var bitmap = new BitmapImage();
-            bitmap.BeginInit();
-            bitmap.CacheOption = BitmapCacheOption.OnLoad;
-            bitmap.DecodePixelWidth = 144;
-            bitmap.StreamSource = stream;
-            bitmap.EndInit();
-            bitmap.Freeze();
-            return bitmap;
+            var image = Decode(bytes,native:cache!=null);
+            if (cache != null)
+            {
+                try { await File.WriteAllBytesAsync(cache,bytes); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            }
+            return image;
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or IOException
             or FormatException or NotSupportedException)
         {
             return null;
         }
+    }
+
+    private static BitmapImage Decode(byte[] bytes,bool native=false)
+    {
+            using var stream = new MemoryStream(bytes, writable: false);
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            if (!native) bitmap.DecodePixelWidth = 144;
+            bitmap.StreamSource = stream;
+            bitmap.EndInit();
+            bitmap.Freeze();
+            return bitmap;
     }
 }

@@ -1,0 +1,477 @@
+using System.IO;
+using System.Net;
+using System.Net.Http;
+using Poe2BuildSync.Crafting;
+using Xunit;
+
+namespace Poe2BuildSync.Tests;
+
+public sealed class TabletTests : IDisposable
+{
+    private readonly string directory=Directory.CreateTempSubdirectory().FullName;
+    private ProjectStore Store=>new(Path.Combine(directory,"test.db"));
+    public void Dispose()=>Directory.Delete(directory,true);
+    private sealed class Clock : TimeProvider
+    {
+        public DateTimeOffset Value=DateTimeOffset.UnixEpoch;
+        public override DateTimeOffset GetUtcNow()=>Value;
+    }
+    private static TabletPlan Plan(int count=6)=>new("fixture","Test Tablet","Standard","PC",10,100,
+        Enumerable.Range(0,count).Select(i=>new TabletAffix(((char)('A'+i)).ToString(),i<count/2,i.ToString(),
+            "default",1,[$"Effect {(char)('A'+i)} 10"],"",false,[])).ToArray());
+    private static TabletOffer Offer(string id,decimal amount,string currency="Exalted Orb",params string[] perfect)=>
+        new(id,"account"+id,"Test Tablet",10,[],perfect,amount,currency,1,DateTimeOffset.UnixEpoch);
+    private static TabletRates Rates=>new("Standard",default,"test",new(){["Exalted Orb"]=1,["Divine Orb"]=100});
+    private static TabletResult Row(string key,decimal? price)=>new(key,price,TabletQuality.High,"",default,[]);
+
+    [Fact]
+    public void LegalSetsAndPerfectRolls()
+    {
+        var p=Plan();
+        Assert.Equal(new[]{6,15,18,9},Enumerable.Range(1,4).Select(n=>p.Combinations(n).Count()));
+        var all=Plan(33);
+        Assert.Equal(561,all.Combinations(1).Count()+all.Combinations(2).Count());
+        p.Affixes[1]=p.Affixes[1] with { Group=p.Affixes[0].Group, Lines=["10% less cost","Gain 2"], Range="(5-10)% less cost, Gain (1-2)" };
+        Assert.DoesNotContain("A|B",p.Combinations(2));
+        Assert.Equal(["B"],p.Perfect(p.Match(["10% less cost","Gain 2"]).Rolls));
+        Assert.Empty(p.Perfect(p.Match(["10% less cost","Gain 1"]).Rolls));
+        var catalog=TabletCatalog.Current;
+        Assert.Equal(8,catalog.Bases.Length);
+        var ritual=catalog.Plan(catalog.Bases.Single(b=>b.Name=="Ritual Tablet"),"Standard");
+        var inverse=ritual.Affixes.First(a=>a.LowerIsBetter);
+        Assert.Contains("30% reduced",inverse.Target);
+        Assert.Contains(inverse.Id,ritual.Perfect(ritual.Match(inverse.Lines).Rolls));
+        var overseer=catalog.Plan(catalog.Bases.Single(b=>b.Name=="Overseer Tablet"),"Standard");
+        Assert.Empty(overseer.Perfect(overseer.Match(["Map contains an additional Strongbox"]).Rolls));
+        Assert.Single(overseer.Perfect(overseer.Match(["Map contains 2 additional Strongboxes"]).Rolls));
+    }
+
+    [Fact]
+    public void PositiveFractionsMediansAndScores()
+    {
+        TabletResult Observe(params TabletOffer[] offers)=>TabletPricing.Observe("A",offers.Select(o=>o.Normalize(Rates)),5,false,default,new Dictionary<string,TabletResult>());
+        Assert.Equal(25,Observe(Offer("1",.2m,"Divine Orb"),Offer("2",30)).Price);
+        var offers=new[]{1,10,11,12,13,100}.Select(i=>Offer(i.ToString(),i)).ToArray();
+        var result=Observe([..offers,offers[0],offers[0] with { Id="more",Amount=2 }]);
+        Assert.Equal(11,result.Price);
+        Assert.True(result.Dispersed);
+        Assert.Equal(6,result.Sellers);
+        Assert.Equal("Missing exchange rate",Observe(Offer("1",1,"unknown")).Reason);
+        Assert.Null(Observe().Price);
+        Assert.Equal(new decimal?[]{100,50,1.25m,null},TabletPricing.Rank([Row("A",80),Row("B",40),Row("C",1),Row("D",null)]).Select(r=>r.Score));
+    }
+
+    [Fact]
+    public void PairEstimatorRequiresCoverage()
+    {
+        var rows=new Dictionary<string,TabletResult>{{"A|B",Row("A|B",10)}};
+        Assert.Null(TabletPricing.Infer("A|B|C",rows,default).Price);
+        rows["A|C"]=Row("A|C",20);
+        rows["B|C"]=Row("B|C",40);
+        Assert.Equal(20m,TabletPricing.Infer("A|B|C",rows,default).Price!.Value,8);
+        var six=TabletPricing.Pairs(["A","B","C","D"]).ToDictionary(k=>k,k=>Row(k,25));
+        Assert.Equal(25,TabletPricing.Infer("A|B|C|D",six,default).Price);
+    }
+
+    private static Task<TabletPage> Fetch(TabletPlan plan,TabletSearch search,CancellationToken token)
+    {
+        var ids=search.Key.Split('|');
+        Assert.InRange(ids.Length,1,2);
+        return Task.FromResult(new TabletPage([Offer(search.Key,search.Key=="A|B"?99:1,"Exalted Orb",ids)]));
+    }
+
+    [Fact]
+    public async Task PagePauseRestartReplayCancelAndRefresh()
+    {
+        var p=Plan();
+        var clock=new Clock();
+        var waiting=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var worker=new TabletAnalysis(Store,async (plan,s,t)=>
+        {
+            if(s.Cursor!=null) { waiting.SetResult(); await Task.Delay(-1,t); }
+            return (await Fetch(plan,s,t)) with { Cursor="page2" };
+        },clock);
+        var work=worker.Execute(p,TabletAction.Analyze);
+        await waiting.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await worker.Execute(p,TabletAction.Analyze);
+        var checkpoint=Store.ReadTablet(p.Context)!;
+        Assert.Equal("page2",checkpoint.Searches["A"].Cursor);
+        Assert.Equal(1,checkpoint.Results["A"].Price);
+        await worker.Execute(p,TabletAction.Pause);
+        await work;
+        Assert.Equal(TabletStatus.Paused,Store.ReadTablet(p.Context)!.Status);
+        worker=new(Store,Fetch,clock);
+        await worker.Execute(p,TabletAction.Resume);
+        var complete=Store.ReadTablet(p.Context,true)!;
+        Assert.Equal(checkpoint.Id,complete.Id);
+        Assert.Single(complete.Results["A"].Sample);
+        Assert.Equal(48,complete.Results.Count);
+        Assert.Equal(99,complete.Results["A|B"].Factor);
+        Assert.Null(Store.ReadTablet((p with {League="Other"}).Context));
+        worker=new(Store,(_,_,_)=>throw new HttpRequestException("access",null,HttpStatusCode.Forbidden),clock);
+        await worker.Execute(p,TabletAction.Analyze);
+        Assert.Equal(complete.Id,Store.ReadTablet(p.Context,true)!.Id);
+        await worker.Execute(p,TabletAction.Cancel);
+        var canceled=Store.ReadTablet(p.Context)!;
+        Assert.Equal(TabletStatus.Canceled,canceled.Status);
+        await new TabletAnalysis(Store,Fetch,clock).Execute(p,TabletAction.Analyze);
+        Assert.NotEqual(canceled.Id,Store.ReadTablet(p.Context,true)!.Id);
+    }
+
+    [Fact]
+    public async Task DurableFailureAndInterruptedBatch()
+    {
+        var p=Plan(12);
+        var worker=new TabletAnalysis(Store,Fetch,new Clock());
+        string? failure=null;
+        worker.Fault+=(_,message)=>failure=message;
+        worker.BeforeCommit=r=> { if (r.Phase==3 && r.Position>100) throw new IOException("disk full"); };
+        await worker.Execute(p,TabletAction.Analyze);
+        Assert.Contains("Could not save progress",failure);
+        var restart=new TabletAnalysis(Store,(_,_,_)=>throw new Exception("Repeated search"),new Clock());
+        restart.Recover();
+        var partial=Store.ReadTablet(p.Context)!;
+        Assert.Equal(100,partial.Position);
+        Assert.Equal(TabletStatus.Interrupted,partial.Status);
+        await restart.Execute(p,TabletAction.Resume);
+        Assert.Equal(Enumerable.Range(1,4).Sum(n=>p.Combinations(n).Count()),Store.ReadTablet(p.Context,true)!.Results.Count);
+    }
+
+    [Fact]
+    public async Task TransientFailuresAreBoundedAndOnlyFailuresAreRetried()
+    {
+        var clock=new Clock();
+        var p=Plan();
+        var worker=new TabletAnalysis(Store,(plan,s,t)=>s.Key=="A"?throw new IOException("timeout"):Fetch(plan,s,t),clock);
+        worker.Changed+=run=>
+        {
+            if ((run.Next?.Retry ?? run.BlockedUntil) is {} deadline)
+            {
+                Assert.True(deadline>clock.Value);
+                clock.Value=deadline;
+            }
+        };
+        await worker.Execute(p,TabletAction.Analyze);
+        var failed=Store.ReadTablet(p.Context)!;
+        Assert.Equal(TabletStatus.Errors,failed.Status);
+        Assert.Equal(4,failed.Searches["A"].Attempts);
+        int calls=0;
+        await new TabletAnalysis(Store,(plan,s,t)=>{ calls++; return Fetch(plan,s,t); },clock).Execute(p,TabletAction.Retry);
+        Assert.Equal(1,calls);
+        Assert.Equal(99,Store.ReadTablet(p.Context,true)!.Results["A|B"].Factor);
+    }
+
+    [Fact]
+    public async Task FullOverseerScanResumesAfterRepeatedPenaltiesAtTheSamePage()
+    {
+        var clock=new Clock();
+        var catalog=TabletCatalog.Current;
+        var plan=catalog.Plan(catalog.Bases.Single(b=>b.Name=="Overseer Tablet"),"Standard");
+        var order=plan.Combinations(1).Concat(plan.Combinations(2)).ToArray();
+        Assert.Equal(523,order.Length);
+        var calls=new List<string>();
+        var penalties=0;
+        var earliest=clock.Value;
+        var worker=new TabletAnalysis(Store,(p,s,t)=>
+        {
+            Assert.True(clock.Value>=earliest);
+            if (s.Cursor==null) calls.Add(s.Key);
+            if (s.Key==order[0])
+            {
+                if (s.Cursor==null) return Task.FromResult(new TabletPage([], "page1", Total:1));
+                Assert.Equal("page1",s.Cursor);
+                if (penalties++<5)
+                {
+                    earliest=clock.Value.AddMinutes(3);
+                    throw new MarketDelay(earliest);
+                }
+                var offer=Offer("live",.01m,"Exalted Orb",s.Key) with { Base=p.Base };
+                return Task.FromResult(new TabletPage([offer]));
+            }
+            return Task.FromResult(new TabletPage([]));
+        },clock);
+        var peak=0d;
+        worker.Changed+=run=>
+        {
+            peak=Math.Max(peak,run.SpacingSeconds);
+            if (run.BlockedUntil is {} until && until>clock.Value) clock.Value=until;
+        };
+        await worker.Execute(plan,TabletAction.Analyze,fullScan:true);
+        var result=Store.ReadTablet(plan.Context,true)!;
+        Assert.True(result.FullScan);
+        Assert.Equal(order.Order(),calls.Order());
+        Assert.All(calls.Take(plan.Affixes.Length),k=>Assert.DoesNotContain('|',k));
+        Assert.Equal(523,result.Done);
+        Assert.Equal(5,result.RateLimits);
+        Assert.Equal(529,result.Requests);
+        Assert.Equal(.01m,result.Results[order[0]].Price);
+        Assert.Equal(0,result.Failed);
+        Assert.True(peak>result.SpacingSeconds);
+    }
+
+    [Fact]
+    public async Task RestartDuringRateLimitPreservesDeadline()
+    {
+        var p=Plan(2);
+        var clock=new Clock();
+        var deadline=clock.Value.AddMinutes(2);
+        var worker=new TabletAnalysis(Store,(_,_,_)=>throw new MarketDelay(deadline),clock);
+        worker.Changed+=run=> { if (run.RateLimits==1) throw new IOException("interrupted"); };
+        await worker.Execute(p,TabletAction.Analyze,fullScan:true);
+        Assert.Equal(deadline,Store.ReadTablet(p.Context)!.BlockedUntil);
+        var restart=new TabletAnalysis(Store,(plan,s,t)=>
+        {
+            Assert.True(clock.Value>=deadline);
+            return Fetch(plan,s,t);
+        },clock);
+        restart.Recover();
+        restart.Changed+=run=>
+        {
+            if (run.BlockedUntil is {} until) clock.Value=until;
+        };
+        await restart.Execute(p,TabletAction.Resume);
+        Assert.Equal(3,Store.ReadTablet(p.Context,true)!.Done);
+    }
+
+    [Fact]
+    public void TabletRequestsDrawFreshDelaysAndRespectLongerWaits()
+    {
+        var random=new Random(42);
+        var now=DateTimeOffset.UnixEpoch;
+        var waits=Enumerable.Range(0,100).Select(_=>TradeMarket.TabletDeadline(now,now,random)-now).ToArray();
+        Assert.All(waits,wait=>Assert.InRange(wait.TotalSeconds,3,6));
+        Assert.True(waits.Distinct().Count()>1);
+        Assert.Equal(now.AddMinutes(2),TradeMarket.TabletDeadline(now,now.AddMinutes(2),random));
+    }
+
+    [Fact]
+    public void HeaderPacingUsesTheMostConstrainedWindow()
+    {
+        var spacing=TradeMarket.HeaderSpacing(k=>k switch {
+            "X-Rate-Limit-Rules"=>"Ip",
+            "X-Rate-Limit-Ip"=>"10:10:30,20:60:120",
+            "X-Rate-Limit-Ip-State"=>"3:10:0,18:60:0",_=>null });
+        Assert.Equal(TimeSpan.FromSeconds(30),spacing);
+    }
+
+    [Fact]
+    public async Task TradePagesRetryTheSameFetchWithoutRepeatingTheSearch()
+    {
+        var catalog=TabletCatalog.Current;
+        var plan=catalog.Plan(catalog.Bases[0],"Standard");
+        plan=plan with { Affixes=[plan.Affixes.Single(a=>a.Target=="7% increased Pack Size in Map")] };
+        var stats=TradeMarket.ParsePriceStats("""
+            {"result":[{"id":"explicit","entries":[{"id":"explicit.pack","text":"#% increased Pack Size in Map"}]}]}
+            """);
+        var clock=new Clock();
+        var paths=new List<string>();
+        Task<string> Reply(HttpMethod method,string path,string? body)
+        {
+            paths.Add(path);
+            if (method==HttpMethod.Post)
+            {
+                Assert.Contains("\"min\":7,\"max\":7",body);
+                return Task.FromResult("""{"id":"q","total":11,"result":["1","2","3","4","5","6","7","8","9","10","11"]}""");
+            }
+            if (paths.Count==3) throw new MarketDelay(clock.Value.AddSeconds(35));
+            var ids=path.Split('?')[0].Split('/').Last().Split(',');
+            return Task.FromResult(System.Text.Json.JsonSerializer.Serialize(new { result=ids.Select(id=>new
+            {
+                id,listing=new {price=new {amount=1,currency="exalted"}},
+                item=new {baseType=plan.Base,frameType=2,implicitMods=new[]{"10 uses remaining"},
+                    explicitMods=new[]{id=="11"?"6% increased Pack Size in Map":"7% increased Pack Size in Map"}}
+            })}));
+        }
+        var worker=new TabletAnalysis(Store,(p,s,_)=>TradeMarket.ReadTabletPage(p,s,stats,Reply),clock);
+        bool partial=false;
+        worker.Changed+=run=>
+        {
+            if (run.BlockedUntil is {} until) clock.Value=until;
+            if (run.Next?.Cursor!=null && run.Offers.Count==10 && run.Results.Values.Single().Price==1) partial=true;
+        };
+        await worker.Execute(plan,TabletAction.Analyze,fullScan:true);
+        Assert.True(partial);
+        Assert.Equal(4,paths.Count);
+        Assert.Equal(paths[2],paths[3]);
+        var report=Store.ReadTablet(plan.Context,true)!;
+        Assert.Equal(10,report.Offers.Count);
+        Assert.Equal(4,report.Requests);
+        Assert.Equal(1,report.RateLimits);
+    }
+
+    [Fact]
+    public async Task ManualTradeStartsWithoutSamplesAndPublishesVerifiedPrices()
+    {
+        var catalog=TabletCatalog.Current;
+        var plan=catalog.Plan(catalog.Bases[0],"Standard");
+        var stats=TradeMarket.ParsePriceStats("""
+            {"result":[{"id":"explicit","entries":[
+                {"id":"explicit.stat_1","text":"Map has #% increased number of Rare Monsters"},
+                {"id":"explicit.stat_2","text":"#% increased Quantity of Waystones found in Map"}
+            ]}]}
+            """);
+        var ids=plan.Affixes.Where(a=>a.Target.Contains("number of Rare Monsters") ||
+            a.Target.Contains("Quantity of Waystones found")).Select(a=>a.Id).ToArray();
+        Assert.Equal(2,ids.Length);
+        var pair=string.Join('|',ids);
+        var query=System.Text.Json.Nodes.JsonNode.Parse(TabletMarket.Query(plan,pair,stats))!["query"]!;
+        Assert.Equal("and",query["stats"]![1]!["type"]!.ToString());
+        Assert.Equal(2,query["stats"]![1]!["filters"]!.AsArray().Count);
+        Assert.Contains("\"type\":\"count\"",TabletMarket.Query(plan,"",stats));
+        Assert.Throws<NotSupportedException>(()=>TabletMarket.Query(plan,plan.Combinations(3).First(),stats));
+        var calls=new List<string>();
+        var worker=new TabletAnalysis(Store,lookup:(p,key,progress,token)=>
+        {
+            calls.Add(key);
+            progress(new("Searching trade",Sent:true));
+            progress(new("Fetching listings",Sent:true,Total:30));
+            return Task.FromResult(new MarketCheck(p.League,key,"",30,Listings(),DateTimeOffset.UtcNow));
+        });
+        Assert.Empty(Store.Samples(plan));
+        await worker.Execute(plan,TabletAction.Analyze);
+        var first=Store.ReadTablet(plan.Context,true)!;
+        Assert.Equal(2,first.Requests);
+        Assert.Equal(1,first.Market!.Matched);
+        Assert.Equal(.5m,first.Results[pair].Price);
+        await worker.Execute(plan,TabletAction.Analyze,target:pair);
+        var second=Store.ReadTablet(plan.Context,true)!;
+        Assert.Equal(new[]{"",pair},calls);
+        Assert.Single(second.Offers);
+        Assert.Equal(pair,second.Market!.Key);
+    }
+
+    internal static TabletPlan Seed(ProjectStore store)
+    {
+        var catalog=TabletCatalog.Current;
+        var plan=catalog.Plan(catalog.Bases[0],"Standard");
+        var listing=Listings();
+        Assert.Equal(1,store.CaptureTablets(new("Standard","","",1,listing,DateTimeOffset.UtcNow)));
+        return plan;
+    }
+
+    private static MarketListing[] Listings()=>TradeMarket.ParseListings("""
+            {"result":[{"id":"sample","listing":{"account":{"name":"private"},"price":{"amount":0.5,"currency":"exalted"}},
+             "item":{"baseType":"Breach Tablet","frameType":2,"implicitMods":["Adds an Otherworldly Breach to a Map\n10 uses remaining"],
+             "explicitMods":["Map has 35% increased number of Rare Monsters","40% increased Quantity of Waystones found in Map","7% increased Pack Size in Map"]}}]}
+            """);
+
+    [Fact]
+    public void NotificationRequiresAFinishedRunLongerThanOneMinute()
+    {
+        var start=DateTimeOffset.UnixEpoch;
+        var run=new TabletRun(Guid.NewGuid(),Plan(),Rates,start,5)
+        {
+            Status=TabletStatus.Completed,Ended=start.AddMinutes(1)
+        };
+        Assert.Null(run.CompletionNotice());
+        run=run with { Ended=start.AddMinutes(1).AddTicks(1) };
+        Assert.Contains("Test Tablet",run.CompletionNotice());
+        Assert.Contains("failed",(run with { Status=TabletStatus.Errors }).CompletionNotice());
+        foreach (var status in new[]{TabletStatus.Paused,TabletStatus.Interrupted,TabletStatus.Canceled,TabletStatus.Running})
+            Assert.Null((run with { Status=status }).CompletionNotice());
+    }
+
+    [Fact]
+    public async Task SharedReportsRoundTripWithoutIdentitiesOrReplacingLocalRuns()
+    {
+        var plan=Seed(Store);
+        await new TabletAnalysis(Store).Execute(plan,TabletAction.Analyze);
+        var original=Store.ReadTablet(plan.Context,true)!;
+        var file=Path.Combine(directory,"price.tablet.json");
+        TabletSharing.Export(original,file);
+        var json=File.ReadAllText(file);
+        Assert.DoesNotContain("private",json);
+        Assert.DoesNotContain(original.Offers.Values.Single().Seller!,json);
+        Assert.DoesNotContain("\"sample\"",json);
+        Assert.DoesNotContain("Cursor",json);
+        var imported=Store.ImportReport(file);
+        Assert.Equal(original.Plan.Context,imported.Plan.Context);
+        Assert.Equal(original.Ended,imported.Ended);
+        Assert.NotEqual(original.Id,imported.Id);
+        Assert.Equal(original.Id,Store.ReadTablet(plan.Context,true)!.Id);
+        Store.ImportReport(file);
+        var index=Assert.Single(Store.SharedReports());
+        var reopened=Store.OpenSharedReport(index.Digest);
+        Assert.Equal(original.Results.Count,reopened.Results.Count);
+        Assert.All(reopened.Offers.Values,o=>Assert.Null(o.Seller));
+        foreach (int size in Enumerable.Range(1,4))
+        {
+            var before=TabletPricing.Rank(original.Results.Values.Where(r=>r.Size==size));
+            var after=TabletPricing.Rank(reopened.Results.Values.Where(r=>r.Size==size));
+            Assert.Equal(before.Select(r=>(r.Result.Key,r.Result.Price,r.Score,r.Result.Quality)),
+                after.Select(r=>(r.Result.Key,r.Result.Price,r.Score,r.Result.Quality)));
+        }
+        File.WriteAllText(file,json.Replace("\"Format\":1","\"Format\":2"));
+        Assert.Throws<InvalidDataException>(()=>Store.ImportReport(file));
+        File.WriteAllText(file,"{");
+        Assert.Throws<InvalidDataException>(()=>Store.ImportReport(file));
+        Assert.Single(Store.SharedReports());
+        Assert.Throws<InvalidOperationException>(()=>TabletSharing.Encode(original with { Status=TabletStatus.Running }));
+    }
+
+    [Fact]
+    public async Task LocalEndToEndAndClipboard()
+    {
+        var plan=Seed(Store);
+        await new TabletAnalysis(Store).Execute(plan,TabletAction.Analyze);
+        var run=Store.ReadTablet(plan.Context,true)!;
+        Assert.Equal(0,run.Requests);
+        Assert.Equal(3,run.Results.Values.Count(r=>r.Size==1 && r.Price!=null));
+        Assert.Equal(1,run.Results.Values.Count(r=>r.Size==3 && r.Price!=null));
+        Assert.DoesNotContain("private",System.Text.Json.JsonSerializer.Serialize(run));
+        var comparison=TabletAnalysisView.Evaluate("""
+            Item Class: Tablets
+            Rarity: Magic
+            Brimming Breach Tablet
+            --------
+            Item Level: 73
+            --------
+            Map has 26% increased number of Rare Monsters
+            ""","Standard",Store);
+        Assert.Contains("Perfect-roll reference",comparison);
+        Assert.Contains("Different",comparison);
+        Assert.Contains("0.5 Ex",comparison);
+    }
+
+    [Fact]
+    public async Task RecalculationDoesNotFetchOrReplaceOriginalDuringPublication()
+    {
+        var plan=Plan(4);
+        var clock=new Clock();
+        int calls=0;
+        var worker=new TabletAnalysis(Store,(p,s,t)=>
+        {
+            calls++;
+            return Task.FromResult(new TabletPage([Offer(s.Key,0.2m,"Divine Orb",s.Key.Split('|'))]));
+        },clock);
+        await worker.Execute(plan,TabletAction.Analyze);
+        var old=Store.ReadTablet(plan.Context,true)!;
+        Assert.Empty(old.Maxima);
+        Assert.Equal("Analyzed · No prices",old.State);
+        await worker.Execute(plan,TabletAction.Recalculate,3,Rates);
+        var updated=Store.ReadTablet(plan.Context,true)!;
+        Assert.Equal(10,calls);
+        Assert.Equal(20,updated.Maxima[1]);
+        Assert.NotEqual(old.Id,updated.Id);
+        Assert.Equal(3,updated.SampleSize);
+        Assert.NotEqual(old.Offers["A"].Seller,updated.Offers["A"].Seller);
+    }
+
+    [Fact]
+    public async Task EmptyCheckpointSurvivesLostNotification()
+    {
+        var p=Plan(4);
+        var worker=new TabletAnalysis(Store,(_,_,_)=>Task.FromResult(new TabletPage([])),new Clock());
+        worker.Changed+=run=> { if (run.Done==1) throw new IOException("lost notification"); };
+        await worker.Execute(p,TabletAction.Analyze);
+        var saved=Store.ReadTablet(p.Context)!;
+        Assert.Equal(1,saved.Empty);
+        var restart=new TabletAnalysis(Store,Fetch,new Clock());
+        restart.Recover();
+        await restart.Execute(p,TabletAction.Resume);
+        var result=Store.ReadTablet(p.Context,true)!;
+        Assert.Equal(1,result.Empty);
+        Assert.Null(result.Results["A"].Price);
+        Assert.Equal(10,result.Requests);
+    }
+}

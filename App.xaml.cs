@@ -2,6 +2,19 @@ namespace Poe2BuildSync;
 
 public partial class App : System.Windows.Application
 {
+    protected override void OnStartup(System.Windows.StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                if (Crafting.ProjectStore.Tablets.Exists) Crafting.TabletAnalysis.Shared.Recover();
+            }
+            // Opening Tablet Analysis retries recovery and reports storage errors inline.
+            catch (Exception ex) { System.Diagnostics.Trace.TraceWarning("Tablet recovery failed. {0}", ex.Message); }
+        });
+    }
 }
 
 public static class ButtonPresentation

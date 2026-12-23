@@ -27,8 +27,7 @@ public partial class CraftingView : System.Windows.Controls.UserControl
     private bool _loading = true;
     private bool _renaming;
 
-    public CraftingView() : this(new ProjectStore(Path.Combine(Environment.GetFolderPath(
-        Environment.SpecialFolder.LocalApplicationData), "Poe2BuildSync", "crafting.db"))) { }
+    public CraftingView() : this(ProjectStore.Tablets) { }
 
     internal CraftingView(ProjectStore store)
     {
@@ -53,10 +52,30 @@ public partial class CraftingView : System.Windows.Controls.UserControl
         RuleLabel(null);
     }
 
+    private void ShowCraftingSection(bool tablets)
+    {
+        if (!tablets) Tablets.Leave();
+        ProjectContent.Visibility = When(!tablets);
+        Tablets.Visibility = When(tablets);
+        ArmourTab.Style = (Style)FindResource(tablets ? "Nav" : "NavActive");
+        TabletsButton.Style = (Style)FindResource(tablets ? "NavActive" : "Nav");
+    }
+
+    private void ArmourTab_Click(object sender, RoutedEventArgs e) => ShowCraftingSection(false);
+
+    private void Tablets_Click(object sender, RoutedEventArgs e)
+    {
+        if (Tablets.Visibility == Visibility.Visible) return;
+        ShowCraftingSection(true);
+        if (_store == ProjectStore.Tablets) Tablets.Open(_league);
+        else Tablets.Open(_league,_store,new TabletAnalysis(_store));
+    }
+
     private Target Blank => new(_catalog.Version, null, null, [], _catalog.Slot);
 
     internal void Open(CharacterProfile profile, string league = "")
     {
+        ShowCraftingSection(false);
         CancelMarketSearch();
         _league = league;
         _marketNote = null;
@@ -79,6 +98,7 @@ public partial class CraftingView : System.Windows.Controls.UserControl
     {
         league ??= "";
         if (_league == league) return;
+        if (Tablets.Visibility == Visibility.Visible) Tablets.Open(league);
         CancelMarketSearch();
         _league = league;
         _market = null;

@@ -1,0 +1,127 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using Poe2BuildSync.Crafting;
+using Xunit;
+
+namespace Poe2BuildSync.Tests;
+
+internal static class TabletRender
+{
+    internal static void Check()
+    {
+        var dir=Directory.CreateTempSubdirectory();
+        var previous=SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+        try
+        {
+            var store=new ProjectStore(Path.Combine(dir.FullName,"tablet.db"));
+            var plan=TabletTests.Seed(store);
+            var view=new CraftingView(store);
+            view.Open(new Models.CharacterProfile(Guid.NewGuid(),"Test"),plan.League);
+            Assert.Contains(view.TabletsButton,view.CraftingMenu.Children.Cast<UIElement>());
+            Render(view,685,"crafting-menu");
+            view.TabletsButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var page=view.Tablets;
+            Assert.Equal(Visibility.Visible,page.Visibility);
+            Assert.Same(view.FindResource("NavActive"),view.TabletsButton.Style);
+            Assert.Equal(Visibility.Collapsed,page.Return.Visibility);
+            Assert.Equal(8,page.Tiles.Children.Count);
+            var frame=(Border)page.Tiles.Children[0];
+            var center=(Grid)((DockPanel)frame.Child).Children[1];
+            var buttons=(StackPanel)((DockPanel)center.Children[1]).Children[0];
+            var analyze=(Button)buttons.Children[0];
+            Wait(()=>analyze.IsEnabled);
+            var emptyCenter=(Grid)((DockPanel)((Border)page.Tiles.Children[1]).Child).Children[1];
+            var emptyPanel=(DockPanel)emptyCenter.Children[1];
+            Assert.False(((Button)((StackPanel)emptyPanel.Children[0]).Children[0]).IsEnabled);
+            Assert.Contains("Price Check",((TextBlock)((ScrollViewer)emptyPanel.Children[1]).Content).Text);
+            Assert.Null(store.ReadTablet(plan.Context));
+            Render(view,418,"gallery");
+            Assert.Equal(frame.ActualWidth,frame.ActualHeight);
+            Render(view,1050,"wide");
+            Assert.True(page.Tiles.Children[3].TranslatePoint(new Point(),page.Tiles).X>600);
+            frame.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0)
+                { RoutedEvent=UIElement.MouseEnterEvent });
+            Assert.Equal(Visibility.Visible,analyze.Visibility);
+            Render(view,418,"hover");
+            analyze.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            analyze.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(Visibility.Visible,page.Report.Visibility);
+            Wait(()=>page.Phase.Text.Contains("Analyzing") && page.Rows.Items.Count>0);
+            Render(view,690,"live");
+            page.Return.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Wait(()=>((Button)buttons.Children[1]).Visibility==Visibility.Visible);
+            ((Button)buttons.Children[1]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Wait(()=>page.Phase.Text.Contains("Analyzed") && page.Counts.Text.StartsWith("3 priced"));
+            Assert.Equal(Visibility.Visible,page.ExportButton.Visibility);
+            var file=Path.Combine(dir.FullName,"shared.tablet.json");
+            TabletSharing.Export(store.ReadTablet(plan.Context,true)!,file);
+            store.ImportReport(file);
+            Render(view,418,"report");
+            Render(view,1050,"result");
+            page.Return.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Render(view,690,"completed");
+            var limited=new TabletAnalysis(store,(_,_,_)=>throw new MarketDelay(DateTimeOffset.UtcNow.AddMinutes(2)),
+                lookup:(_,_,_,_)=>throw new Exception("Unexpected broad search"));
+            page.Open("Standard",store,limited);
+            var fullTile=(Border)page.Tiles.Children[1];
+            var fullCenter=(Grid)((DockPanel)fullTile.Child).Children[1];
+            var fullButton=(Button)((StackPanel)((DockPanel)fullCenter.Children[1]).Children[0]).Children[0];
+            Wait(()=>fullButton.IsEnabled);
+            Assert.Single(page.ImportedReports.Items.Cast<TabletImport>());
+            ((Button)page.Library.Children[0]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Wait(()=>page.Phase.Text.Contains("Shared report") && page.Counts.Text.StartsWith("3 priced"));
+            Assert.Equal(Visibility.Collapsed,page.Primary.Visibility);
+            Assert.Equal(Visibility.Collapsed,page.Recalculate.Visibility);
+            Render(view,418,"imported");
+            page.Return.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.False(page.Batch.IsChecked);
+            page.Batch.IsChecked=true;
+            page.Batch.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal("Start full scan",fullButton.Content);
+            Render(view,418,"scan-narrow");
+            Render(view,1050,"scan-wide");
+            fullButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Wait(()=>page.Progress.Text.Contains("Rate limited"));
+            Assert.Contains("Full scan",page.MarketStatus.Text);
+            Render(view,690,"cooldown");
+            page.Cancel.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Wait(()=>page.Phase.Text.Contains("Canceled"));
+            page.Return.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            view.ArmourTab.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Same(view.FindResource("NavActive"),view.ArmourTab.Style);
+            Assert.Equal(Visibility.Collapsed,page.Visibility);
+            Assert.Equal(Visibility.Visible,view.ProjectContent.Visibility);
+        }
+        finally { SynchronizationContext.SetSynchronizationContext(previous); dir.Delete(true); }
+    }
+
+    private static void Wait(Func<bool> done)
+    {
+        var deadline=DateTime.UtcNow.AddSeconds(50);
+        while(!done())
+        {
+            Assert.True(DateTime.UtcNow<deadline,"Timed out waiting for a committed Tablet view");
+            Dispatcher.CurrentDispatcher.Invoke(()=>{},DispatcherPriority.ApplicationIdle);
+            Thread.Sleep(10);
+        }
+    }
+
+    private static void Render(FrameworkElement view,int width,string name)
+    {
+        const int height=780;
+        view.Measure(new Size(width,height));
+        view.Arrange(new Rect(0,0,width,height));
+        view.UpdateLayout();
+        var bitmap=new RenderTargetBitmap(width,height,96,96,PixelFormats.Pbgra32);
+        bitmap.Render(view);
+        var encoder=new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using var file=File.Create(Path.Combine(AppContext.BaseDirectory,"tablet-"+name+".png"));
+        encoder.Save(file);
+    }
+}

@@ -14,6 +14,10 @@ Download the Windows installer from [GitHub Releases](https://github.com/Belvede
 
 You can resync individual guides or all guides at once. The app can check for guide updates and resync them automatically if enabled. Closing the main window keeps the app running in the system tray. To quit, choose **Exit** from the tray menu.
 
+## Tablet Analysis
+
+Open **Crafting → Tablet Analysis** to compare perfect-roll asking prices from user-initiated trade searches. Choose a Tablet on the square dashboard to inspect observed singles and pairs or estimated triples and quadruples. See [Tablet Analysis](docs/tablet-analysis.md) for collection, offline comparison and recovery.
+
 ## Compare equipment
 
 1. In **Analyze**, select a synced build variant.

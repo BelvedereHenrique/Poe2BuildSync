@@ -52,14 +52,33 @@ public partial class MainWindow : Window
         _updateTimer.Tick += async (_, _) => await CheckForUpdatesAsync();
         _appUpdateTimer.Tick += async (_, _) => await CheckAppUpdateAsync(manual: false);
         _tray = CreateTrayIcon();
+        Crafting.TabletAnalysis.Shared.Changed += OnTabletSaved;
         Closing += MainWindow_Closing;
         System.Windows.Application.Current.SessionEnding += (_, _) => _exiting = true; // never block logoff/shutdown
-        Closed += (_, _) => { _updateTimer.Stop(); _appUpdateTimer.Stop(); _tray.Dispose(); };
+        Closed += (_, _) =>
+        {
+            Crafting.TabletAnalysis.Shared.Changed -= OnTabletSaved;
+            _updateTimer.Stop();
+            _appUpdateTimer.Stop();
+            _tray.Dispose();
+        };
         StartShowListener();
         BuildsList.ItemsSource = _builds;
         _builds.CollectionChanged += (_, _) => RefreshGrid();
         SourceInitialized += (_, _) => UseDarkTitleBar();
         Loaded += MainWindow_Loaded;
+    }
+
+    private void OnTabletSaved(Crafting.TabletRun run)
+    {
+        if (run.CompletionNotice() is not {} message) return;
+        Dispatcher.InvokeAsync(() =>
+        {
+            if (_exiting) return;
+            SetStatus(message);
+            try { _tray.ShowBalloonTip(8000, "Tablet Analysis", message, Forms.ToolTipIcon.Info); }
+            catch (InvalidOperationException) { /* Windows notifications may be unavailable. */ }
+        });
     }
 
     private void ResizeForScale(double scale)

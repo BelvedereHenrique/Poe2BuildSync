@@ -360,8 +360,9 @@ public partial class PriceCheckView : System.Windows.Controls.UserControl
         Status.Text = "Searching official PoE2 trade…";
         try
         {
+            var seller = _seller.SelectedValue as string ?? "available";
             var result = await TradeMarket.CheckItem(league, selected.ToArray(),
-                _seller.SelectedValue as string ?? "available", _currency.SelectedValue as string, request.Token,
+                seller, _currency.SelectedValue as string, request.Token,
                 retry =>
                 {
                     if (_request == request) Status.Text = $"Search queued · starts after {retry.ToLocalTime():HH:mm:ss}.";
@@ -374,6 +375,18 @@ public partial class PriceCheckView : System.Windows.Controls.UserControl
             Results.ItemsSource = cards;
             OpenTrade.Visibility = Visibility.Visible;
             _ = ShowListingArtworkAsync(cards);
+            if (seller == "available" && result.Listings.Any(l => (l.BaseType ?? l.Base).EndsWith(" Tablet")))
+            {
+                try
+                {
+                    var saved = await Task.Run(() => ProjectStore.Tablets.CaptureTablets(result));
+                    if (_result == result) Status.Text += $" · {saved} full-use samples saved for Tablet Analysis.";
+                }
+                catch (Exception ex)
+                {
+                    if (_result == result) Status.Text += $" Could not save Tablet samples. {ex.Message}";
+                }
+            }
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (Exception ex) when (TradeFailure(ex))

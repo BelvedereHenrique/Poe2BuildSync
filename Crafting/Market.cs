@@ -16,6 +16,8 @@ internal sealed record MarketListing(decimal Amount, string Currency, DateTimeOf
     internal string? Rarity { get; init; }
     internal string? BaseType { get; init; }
     internal string? Seller { get; init; }
+    internal string? ListingId { get; init; }
+    internal int? Quantity { get; init; } = 1;
     internal TradeItemDetails Details { get; init; } = TradeItemDetails.Empty;
 }
 
@@ -42,7 +44,7 @@ internal sealed class MarketDelay(DateTimeOffset retry)
 // The trade site has no documented API for tools. Like other community tools, this uses the site's own
 // search endpoints. It searches only when the player asks, sends an identifiable User-Agent and obeys
 // the rate limits the site returns.
-internal static class TradeMarket
+internal static partial class TradeMarket
 {
     private const string Site = "https://www.pathofexile.com";
     private static readonly HttpClient Client = new(new HttpClientHandler { AutomaticDecompression = DecompressionMethods.All })
@@ -129,6 +131,10 @@ internal static class TradeMarket
                 item.TryGetProperty("ilvl", out var level) && level.TryGetInt32(out var l) ? l : 0)
             {
                 Icon = Text("icon"), Rarity = Text("rarity"), BaseType = Text("baseType"),
+                ListingId = row.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String ? id.GetString() : null,
+                Quantity = item.TryGetProperty("stackSize", out var stack) &&
+                    (stack.ValueKind != JsonValueKind.Number || !stack.TryGetInt32(out var count) || count != 1) ||
+                    price.TryGetProperty("exchange", out _) || price.TryGetProperty("item", out _) ? null : 1,
                 Details = TradeItemDetails.Parse(item),
                 FrameType = item.TryGetProperty("frameType", out var frame) && frame.TryGetInt32(out var type) ? type : 0,
                 Seller = listing.TryGetProperty("account", out var account) && account.ValueKind == JsonValueKind.Object &&
@@ -161,7 +167,8 @@ internal static class TradeMarket
         static DateTimeOffset Max(DateTimeOffset a, DateTimeOffset b) => a > b ? a : b;
     }
 
-    private static async Task<string> Send(HttpMethod method, string path, string? body, CancellationToken token)
+    private static async Task<string> Send(HttpMethod method, string path, string? body, CancellationToken token,
+        Action? sending = null)
     {
         using var request = new HttpRequestMessage(method, Site + path);
         var version = typeof(TradeMarket).Assembly.GetName().Version?.ToString(3) ?? "1.0.0";
@@ -171,16 +178,20 @@ internal static class TradeMarket
         bool listingRequest = path.Contains("/search/") || path.Contains("/fetch/");
         if (listingRequest)
             lock (PacingLock) _cooldown = DateTimeOffset.UtcNow + SearchCooldown;
+        token.ThrowIfCancellationRequested();
+        sending?.Invoke();
         using var response = await Client.SendAsync(request, token);
         var now = DateTimeOffset.UtcNow;
         string? Header(string name) => response.Headers.TryGetValues(name, out var values) ? string.Join(",", values) : null;
-        if (listingRequest)
+        if (listingRequest || response.Headers.Contains("X-Rate-Limit-Rules"))
         {
             var until = Pause(Header, now);
             lock (PacingLock)
             {
                 _cooldown = now + SearchCooldown;
                 if (until > _next) _next = until;
+                var paced = now + HeaderSpacing(Header);
+                if (paced > _tabletNext) _tabletNext = paced;
             }
         }
         if (response.StatusCode == HttpStatusCode.TooManyRequests)
@@ -249,20 +260,36 @@ internal static class TradeMarket
             return PriceItem.Query(selected, _priceStats ?? [], seller, currency);
         }, token, waiting);
 
+    internal static Task<MarketCheck> CheckTablet(TabletPlan plan, string key,
+        Action<TabletTraffic> progress, CancellationToken token) =>
+        Search(plan.League,key,10,async () =>
+        {
+            _priceStats ??= ParsePriceStats(await SendTablet(HttpMethod.Get,"/api/trade2/data/stats",null,token,
+                () => progress(new("Loading trade filters", Sent:true))));
+            return TabletMarket.Query(plan,key,_priceStats);
+        },token,until => progress(new("Waiting for trade",Until:until)),progress);
+
     private static async Task<MarketCheck> Search(string league, string targets, int maximum,
-        Func<Task<string>> makeQuery, CancellationToken token, Action<DateTimeOffset>? waiting)
+        Func<Task<string>> makeQuery, CancellationToken token, Action<DateTimeOffset>? waiting,
+        Action<TabletTraffic>? progress = null)
     {
         if (league.Length == 0) throw new NotSupportedException("Choose a league first.");
         await SearchGate.WaitAsync(token);
         try
         {
-            var query = await SendWhenAllowed(makeQuery, includeCooldown: true, token, waiting);
-            var (id, total, hashes) = ParseSearch(await SendWhenAllowed(() => Send(HttpMethod.Post,
-                $"/api/trade2/search/poe2/{Uri.EscapeDataString(league)}", query, token),
-                includeCooldown: true, token, waiting), maximum);
-            var listings = hashes.Length == 0 ? [] : ParseListings(await SendWhenAllowed(() => Send(HttpMethod.Get,
-                $"/api/trade2/fetch/{string.Join(",", hashes)}?query={Uri.EscapeDataString(id)}", null, token),
-                includeCooldown: false, token, waiting));
+            Task<string> Paced(Func<Task<string>> request,bool cooldown) => progress==null
+                ? SendWhenAllowed(request,cooldown,token,waiting)
+                : SendWhenAllowed(request,TabletReady,TimeProvider.System,token,waiting);
+            Task<string> Request(HttpMethod method,string path,string? body,TabletTraffic state) => progress==null
+                ? Send(method,path,body,token)
+                : SendTablet(method,path,body,token,()=>progress(state));
+            var query = await Paced(makeQuery,true);
+            var (id, total, hashes) = ParseSearch(await Paced(() => Request(HttpMethod.Post,
+                $"/api/trade2/search/poe2/{Uri.EscapeDataString(league)}", query,
+                new("Searching trade", Sent:true)),true), maximum);
+            var listings = hashes.Length == 0 ? [] : ParseListings(await Paced(() => Request(HttpMethod.Get,
+                $"/api/trade2/fetch/{string.Join(",", hashes)}?query={Uri.EscapeDataString(id)}", null,
+                new($"Fetching {hashes.Length} listings", Sent:true,Total:total)),false));
             return new(league, targets,
                 $"{Site}/trade2/search/poe2/{Uri.EscapeDataString(league)}/{id}", total, listings, DateTimeOffset.UtcNow);
         }

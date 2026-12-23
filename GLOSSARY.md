@@ -25,6 +25,15 @@ The currency used to compare **market estimates** across routes. The materials c
 **Comparable item**\
 A finished item in the same league that satisfies the project's exact **affix targets** and base constraints.
 
+**Tablet reference price**\
+An asking-price benchmark for a Tablet base with specific perfect rolls and remaining uses. Singles and pairs use offers, while triples and quadruples use estimates from pairs.
+
+**Tablet score**\
+A **Tablet reference price** as a percentage of the highest priced combination with the same number of affixes in one analysis.
+
+**Imputed pair**\
+A pair without an observed **Tablet reference price** for which the higher of two observed single prices stands in during estimation.
+
 **Crafting target**\
 The properties a player wants together on one finished item.
 

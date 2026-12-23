@@ -1,0 +1,418 @@
+using Poe2BuildSync.Crafting;
+using Poe2BuildSync.Services;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Button = System.Windows.Controls.Button;
+using Image = System.Windows.Controls.Image;
+using Brush = System.Windows.Media.Brush;
+using UserControl = System.Windows.Controls.UserControl;
+
+namespace Poe2BuildSync;
+
+public sealed class TabletPanel : WrapPanel
+{
+    protected override System.Windows.Size MeasureOverride(System.Windows.Size available)
+    {
+        if (double.IsFinite(available.Width))
+        {
+            double columns=Math.Clamp(Math.Floor(available.Width/182),1,4);
+            foreach (FrameworkElement tile in Children)
+                tile.Height=tile.Width=Math.Clamp(Math.Floor(available.Width/columns)-10,1,310);
+        }
+        return base.MeasureOverride(available);
+    }
+}
+
+public partial class TabletAnalysisView : UserControl
+{
+    internal void Leave()
+    {
+        generation++;
+        Detach();
+    }
+    private readonly DispatcherTimer timer = new() { Interval=TimeSpan.FromMilliseconds(180) };
+    private readonly ItemIconService icons = new();
+    private ProjectStore store = ProjectStore.Tablets;
+    private TabletAnalysis worker = TabletAnalysis.Shared;
+    private readonly Dictionary<string,Card> cards = [];
+    private readonly Dictionary<string,TabletRun> updates = [];
+    private readonly HashSet<string> expanded = [];
+    private Card? selected;
+    private bool prior, busy, subscribed;
+    private int generation, size=1, render;
+    private string league="";
+    private static Visibility Show(bool value) => value ? Visibility.Visible : Visibility.Collapsed;
+    private static string Price(decimal? value) => value is decimal p ? (p<0.001m ? p.ToString("G") : p.ToString("0.###"))+" Ex" : "No data";
+    private static string Stamp(DateTimeOffset? at) => at?.ToLocalTime().ToString("dd MMM yyyy HH:mm:ss") ?? "—";
+    private static readonly string[] Names = ["Singles","Pairs","Triples","Quadruples"];
+    private TabletRun? imported;
+    private TabletRun? Current => imported ?? (prior ? selected?.Last : selected?.Run);
+    private bool FullScan => worker.UsesMarket && Batch.IsChecked==true;
+
+    private void Batch_Click(object sender,RoutedEventArgs e)
+    {
+        SearchMode.Text=FullScan
+            ? "Full scan · All singles and pairs. Rate-limit waits resume automatically."
+            : "Single search · One live sample, then local ranking.";
+        foreach (var card in cards.Values) Update(card);
+    }
+
+    public TabletAnalysisView()
+    {
+        InitializeComponent();
+        Batch.SizeChanged+=(_,_)=>BatchLabel.MaxWidth=Math.Max(1,Batch.ActualWidth-34);
+        Sample.ItemsSource=Enumerable.Range(1,20);
+        Sample.SelectedIndex=4;
+        Quality.ItemsSource=new[]{"All evidence","Low","Medium","High"};
+        Source.ItemsSource=new[]{"All sources","Observed","Estimate"};
+        Sort.ItemsSource=new[]{"Price ↓","Price ↑","Evidence","Affix name"};
+        Quality.SelectedIndex=Source.SelectedIndex=Sort.SelectedIndex=0;
+        foreach (var name in Names)
+        {
+            var tab=new Button { Content=name, Tag=Tabs.Children.Count+1 };
+            tab.Click+=(_,_)=> { size=(int)tab.Tag; Draw(); };
+            Tabs.Children.Add(tab);
+        }
+        Report.SizeChanged+=(_,_)=>Summary.MaxHeight=Math.Max(100,Report.ActualHeight*.70);
+        timer.Tick+=(_,_)=>Flush();
+        Loaded+=(_,_)=> { if (Visibility==Visibility.Visible) Subscribe(); };
+        Unloaded+=(_,_)=>Detach();
+    }
+
+    private void Subscribe()
+    {
+        if (subscribed) return;
+        subscribed=true;
+        worker.Changed+=Changed;
+        worker.Fault+=Failed;
+        timer.Start();
+    }
+
+    private void Detach()
+    {
+        worker.Changed-=Changed;
+        worker.Fault-=Failed;
+        timer.Stop();
+        subscribed=false;
+    }
+
+    private sealed class Card(TabletPlan plan)
+    {
+        internal readonly TabletPlan Plan=plan;
+        internal readonly Border Frame=new() { Margin=new(0,6,10,4), Padding=new(8), BorderThickness=new(1),
+            Focusable=true, Background=new SolidColorBrush(System.Windows.Media.Color.FromRgb(32,33,37)) };
+        internal readonly Grid ArtArea=new() { Margin=new(0,3,0,6) };
+        internal readonly DockPanel Detail=new();
+        internal readonly StackPanel Buttons=new();
+        internal readonly Image Icon=new() { MaxWidth=136, MaxHeight=136, Stretch=Stretch.Uniform };
+        internal readonly TextBlock Status=new() { TextAlignment=TextAlignment.Center, FontSize=13 };
+        internal readonly TextBlock Info=new() { TextAlignment=TextAlignment.Center, FontSize=13 };
+        internal readonly Button Action=new();
+        internal readonly Button View=new() { Content="View details" };
+        internal readonly ScrollViewer More=new() { VerticalScrollBarVisibility=ScrollBarVisibility.Auto, HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled };
+        internal TabletRun? Run, Last;
+        internal int Samples;
+        internal bool Pinned;
+    }
+
+    internal async void Open(string context, ProjectStore? local=null, TabletAnalysis? analysis=null)
+    {
+        var version=++generation;
+        if (local!=null && analysis!=null) { Detach(); store=local; worker=analysis; }
+        Subscribe();
+        Batch.Visibility=Show(worker.UsesMarket);
+        league=context;
+        Warning.Text=Evaluation.Text="";
+        ContextLabel.Text=league.Length==0 ? "PC · Choose a Price Check league in Settings to analyze." : $"{league}  ·  PC  ·  Non-unique Tablets  ·  Perfect rolls";
+        selected=null;
+        ShowGallery();
+        Library.Visibility=Visibility.Collapsed;
+        ImportButton.IsEnabled=false;
+        cards.Clear();
+        Tiles.Children.Clear();
+        updates.Clear();
+        var catalog=TabletCatalog.Current;
+        Coverage.Text=$"{catalog.Affixes.Length} catalog affixes · {catalog.Unresolved.Length} unresolved descriptions excluded";
+        Coverage.ToolTip=string.Join("\n",catalog.Unresolved);
+        foreach (var item in catalog.Bases)
+        {
+            var card=new Card(catalog.Plan(item,league));
+            cards[card.Plan.Context]=card;
+            AddCard(card);
+            _=Artwork(card,local==null);
+        }
+        try
+        {
+            var entries=cards.Values.ToArray();
+            var (data,imports)=await Task.Run(()=>
+            {
+                worker.Recover();
+                return (entries.Select(c=>(Card:c, Run:store.ReadTablet(c.Plan.Context,summary:true),
+                    Last:store.ReadTablet(c.Plan.Context,true,true), Samples:store.Samples(c.Plan).Length)).ToArray(),store.SharedReports());
+            });
+            if (version!=generation) return;
+            BindImports(imports);
+            foreach (var entry in data)
+            {
+                var c=entry.Card;
+                c.Samples=entry.Samples;
+                c.Last=entry.Last;
+                if (c.Run==null) c.Run=entry.Run;
+                Update(c);
+            }
+        }
+        catch(Exception ex) { Warning.Text="Could not read Tablet reports. "+ex.Message; }
+    }
+
+    private async Task Artwork(Card c,bool online)
+    {
+        c.Icon.Source=await icons.TabletAsync(c.Plan.Base,online);
+        if (c.Icon.Source is System.Windows.Media.Imaging.BitmapSource bitmap && bitmap.PixelWidth<100)
+            c.Icon.MaxHeight=c.Icon.MaxWidth=72;
+        if (c.Icon.Source!=null && c.Icon.Parent is Grid grid) grid.Children[0].Visibility=Visibility.Collapsed;
+        if (selected==c) { Art.Source=c.Icon.Source; Art.Visibility=Show(Art.Source!=null); }
+    }
+
+    private void AddCard(Card c)
+    {
+        var frame=c.Frame;
+        AutomationProperties.SetName(frame,c.Plan.Base);
+        var body=new DockPanel();
+        var art=c.ArtArea;
+        art.Children.Add(new TextBlock { Text=c.Plan.Base.Split(' ')[0], HorizontalAlignment=System.Windows.HorizontalAlignment.Center,
+            VerticalAlignment=VerticalAlignment.Center, FontFamily=new("Georgia"), FontSize=18, Foreground=(Brush)FindResource("GoldBrush") });
+        art.Children.Add(c.Icon);
+        var labels=new StackPanel();
+        labels.Children.Add(new TextBlock { Text=c.Plan.Base, FontSize=16, FontWeight=FontWeights.SemiBold,
+            TextAlignment=TextAlignment.Center, Margin=new(0,0,0,3) });
+        labels.Children.Add(c.Status);
+        DockPanel.SetDock(labels,Dock.Bottom);
+        body.Children.Add(labels);
+        c.More.Content=c.Info;
+        var buttons=c.Buttons;
+        DockPanel.SetDock(buttons,Dock.Bottom);
+        c.Action.Margin=c.View.Margin=new(0,4,0,3);
+        c.Action.Padding=c.View.Padding=new(4,5,4,5);
+        c.Action.Style=(Style)FindResource("PrimaryButton");
+        buttons.Children.Add(c.Action);
+        buttons.Children.Add(c.View);
+        c.Detail.Children.Add(buttons);
+        c.Detail.Children.Add(c.More);
+        c.More.VerticalContentAlignment=VerticalAlignment.Center;
+        var center=new Grid();
+        center.Children.Add(art);
+        center.Children.Add(c.Detail);
+        body.Children.Add(center);
+        frame.Child=body;
+        Tiles.Children.Add(frame);
+        frame.MouseEnter+=(_,_)=> { c.Pinned=true; Reveal(c); };
+        frame.MouseLeave+=(_,_)=> { c.Pinned=false; Reveal(c); };
+        frame.IsKeyboardFocusWithinChanged+=(_,_)=>Reveal(c);
+        void Activate()
+        {
+            if (c.Run!=null) View(c);
+            else { c.Pinned=true; Reveal(c); c.Action.Focus(); }
+        }
+        frame.MouseLeftButtonUp+=(_,e)=> { if (!buttons.IsMouseOver) { e.Handled=true; Activate(); } };
+        frame.KeyDown+=(_,e)=> { if (e.OriginalSource==frame && e.Key is Key.Enter or Key.Space) { e.Handled=true; Activate(); } };
+        c.Action.Click+=(_,_)=>Start(c,ActionFor(c.Run));
+        c.View.Click+=(_,_)=>View(c);
+        Update(c);
+        c.Action.IsEnabled=false;
+    }
+
+    private void Reveal(Card c)
+    {
+        bool on=c.Pinned || c.Frame.IsMouseOver || c.Frame.IsKeyboardFocusWithin;
+        c.Frame.BorderBrush=(Brush)FindResource(on?"GoldBrush":"LineBrush");
+        c.ArtArea.Visibility=Show(!on);
+        c.Detail.Visibility=Show(on);
+        c.Action.Visibility=Show(on && c.Run?.Status!=TabletStatus.Running &&
+            (FullScan || c.Run?.Status!=TabletStatus.Completed));
+    }
+
+    private static TabletAction ActionFor(TabletRun? run) => run?.Status switch
+    {
+        TabletStatus.Running=>TabletAction.Pause,
+        TabletStatus.Paused or TabletStatus.Interrupted=>TabletAction.Resume,
+        TabletStatus.Errors=>TabletAction.Retry,
+        _=>TabletAction.Analyze
+    };
+
+    private string ActionLabel(TabletRun? run) => FullScan && ActionFor(run)==TabletAction.Analyze
+        ? "Start full scan" : run?.Status switch
+    {
+        TabletStatus.Completed=>"Refresh analysis", TabletStatus.Canceled=>"Analyze again",
+        TabletStatus.Errors=>"Retry failed searches", _=>ActionFor(run).ToString()
+    };
+
+    private void Update(Card c)
+    {
+        var run=c.Run;
+        c.Icon.Opacity=c.Last==null?.6:1;
+        c.Status.Text=run==null?"Not analyzed":run.Status==TabletStatus.Completed?
+            $"{run.State}\n{Stamp(run.Ended)}":
+            $"{(run.Status==TabletStatus.Running && c.Last!=null?"Refreshing":run.State)} · {run.Done}/{run.Searches.Count}\n{run.Stage}";
+        c.Action.Content=ActionLabel(run);
+        c.Action.IsEnabled=league.Length>0 && !busy && (worker.UsesMarket || c.Samples>0 || ActionFor(run)!=TabletAction.Analyze);
+        AutomationProperties.SetName(c.Action,$"{c.Action.Content} {c.Plan.Base}");
+        AutomationProperties.SetName(c.View,"View details for "+c.Plan.Base);
+        c.View.Visibility=Show(run!=null);
+        int singles=c.Plan.Affixes.Length, pairs=c.Plan.Combinations(2).Count();
+        var plan=$"{c.Samples} saved {(c.Samples==1?"offer":"offers")} · {c.Plan.Uses} uses · Available\n{singles} affixes + {pairs} pairs · {singles+pairs} local searches";
+        c.Status.Foreground=(Brush)FindResource(run?.Status==TabletStatus.Completed?
+            (run.Maxima.Count==0?"PendingBrush":"SuccessBrush"):"MutedBrush");
+        AutomationProperties.SetName(c.Frame,c.Plan.Base+" · "+c.Status.Text);
+        c.Info.Foreground=(Brush)FindResource("MutedBrush");
+        if (worker.UsesMarket) plan=$"1 live search · {c.Plan.Uses} uses · Available\n{singles} affixes + {pairs} pairs checked locally";
+        if (FullScan || run is { FullScan:true,Active:true })
+            plan=$"{singles+pairs} live searches · {c.Plan.Uses} uses\n{singles} singles + {pairs} pairs · Available";
+        c.Info.Text=worker.UsesMarket ? plan : c.Samples==0 ? $"Use Price Check with Available sellers first.\n{plan}" : plan;
+        if (c.Last is { Offers.Count:>0 } && !(FullScan && run?.Status==TabletStatus.Completed))
+        {
+            var top=TabletPricing.Rank(c.Last.Results.Values.Where(r=>r.Size==1 && r.Price!=null)).Take(4).ToArray();
+            c.Info.Text=(run?.Id==c.Last.Id?"Top singles":"Last completed")+
+                (top.Length<4?$" · Only {top.Length} priced":"")+"\n"+
+                string.Join("\n",top.Select(r=>$"{c.Plan.Label(r.Result.Key)} · {Price(r.Result.Price)} · {r.Score:0.##}/100"))+"\n"+plan;
+        }
+        Reveal(c);
+    }
+
+    private void Changed(TabletRun run)=>Dispatcher.InvokeAsync(()=>
+    {
+        if (!cards.TryGetValue(run.Plan.Context,out var c)) return;
+        var known=updates.GetValueOrDefault(run.Plan.Context) ?? c.Run;
+        if (known?.Id==run.Id && known.Revision>=run.Revision) return;
+        updates[run.Plan.Context]=run;
+        if (busy && selected==c || !run.Active || run.Status!=TabletStatus.Running) Flush();
+    });
+
+    private void Failed(string context,string message)=>Dispatcher.InvokeAsync(()=>
+    {
+        if (!cards.ContainsKey(context)) return;
+        Flush();
+        Warning.Text=message;
+        busy=false;
+        if (selected!=null) Draw();
+        foreach (var c in cards.Values) Update(c);
+    });
+
+    private void Flush()
+    {
+        foreach (var (context,run) in updates)
+        {
+            var c=cards[context];
+            c.Run=run;
+            if (run.Status==TabletStatus.Completed) c.Last=run;
+            Update(c);
+            if (selected!=c || prior || imported!=null) continue;
+            busy=false;
+            Report.Visibility=Visibility.Visible;
+            Draw();
+        }
+        updates.Clear();
+        if (Current!=null) Timing(Current);
+    }
+
+    private async void View(Card c, bool previous=false)
+    {
+        var version=++generation;
+        selected=c;
+        prior=previous;
+        busy=false;
+        Warning.Text="";
+        Enter(c);
+        try
+        {
+            var run=await Task.Run(()=>store.ReadTablet(c.Plan.Context,previous));
+            if (version!=generation || run==null) return;
+            if (previous) c.Last=run;
+            else if (c.Run==null || c.Run.Id!=run.Id || c.Run.Revision<=run.Revision) c.Run=run;
+            Draw();
+        }
+        catch(Exception ex) { Warning.Text="Could not open report. "+ex.Message; }
+    }
+
+    private void Enter(Card c)
+    {
+        Gallery.Visibility=Visibility.Collapsed;
+        Return.Visibility=Visibility.Visible;
+        Return.Focus();
+        Report.Visibility=Visibility.Visible;
+        Art.Source=c.Icon.Source;
+        Art.Visibility=Show(Art.Source!=null);
+        Title.Text=c.Plan.Base;
+        Correction.Clear();
+        expanded.Clear();
+        Rows.ItemsSource=null;
+        Phase.Text="Opening report…";
+        MarketStatus.Text=Progress.Text=Conditions.Text=Details.Text=Counts.Text="";
+        Actions.Visibility=Visibility.Collapsed;
+        size=1;
+        render++;
+    }
+
+    private void Start(Card c, TabletAction action,string target="")
+    {
+        if (busy || imported!=null) return;
+        TabletRates? rates=null;
+        if (action==TabletAction.Recalculate && Correction.Text.Trim()!="" && c.Run is {} old)
+        {
+            var parts=Correction.Text.Split('=',StringSplitOptions.TrimEntries);
+            if (parts.Length!=2 || parts[0] is "" or "Exalted Orb" ||
+                !decimal.TryParse(parts[1],out var value) || value<=0)
+            {
+                Warning.Text="Enter a currency and a positive Ex rate, e.g. Divine Orb=100.";
+                return;
+            }
+            rates=new(league,DateTimeOffset.UtcNow,"Manual correction",new(old.Rates.Values){[parts[0]]=value});
+        }
+        busy=true;
+        generation++;
+        selected=c;
+        prior=false;
+        Warning.Text="";
+        if (Gallery.IsVisible || action is TabletAction.Analyze or TabletAction.Recalculate) Enter(c);
+        Actions.IsEnabled=false;
+        _=worker.Execute(c.Plan,action,(int)Sample.SelectedItem,rates,c.Run?.Id,target,
+            fullScan:FullScan && action==TabletAction.Analyze && target.Length==0);
+    }
+
+    private void SearchTrade_Click(object sender,RoutedEventArgs e)
+    {
+        if (!prior && worker.UsesMarket && selected is {} c && c.Run?.Status==TabletStatus.Completed &&
+            sender is Button { Tag:string key })
+            Start(c,TabletAction.Analyze,key);
+    }
+
+    private void Action_Click(object sender,RoutedEventArgs e)
+    {
+        if (selected!=null) Start(selected,sender==Cancel?TabletAction.Cancel:sender==Recalculate?
+            TabletAction.Recalculate:ActionFor(selected.Run));
+    }
+    private void Previous_Click(object sender,RoutedEventArgs e) { if (selected!=null) View(selected,!prior); }
+    private void ShowGallery()
+    {
+        imported=null;
+        busy=false;
+        prior=false;
+        render++;
+        Report.Visibility=Visibility.Collapsed;
+        Gallery.Visibility=Visibility.Visible;
+        Return.Visibility=Visibility.Collapsed;
+    }
+    private void Back_Click(object sender,RoutedEventArgs e)
+    {
+        generation++;
+        if (selected==null) return;
+        var c=selected;
+        selected=null;
+        ShowGallery();
+        Update(c);
+        c.Frame.Focus();
+    }
+}
