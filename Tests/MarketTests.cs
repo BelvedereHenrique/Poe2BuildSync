@@ -34,8 +34,8 @@ public class MarketTests
     [Fact]
     public void QueryAsksForEveryTargetAtItsLowestRollOnAnyBoots()
     {
-        var stats = TradeMarket.ParseStats(Stats);
-        Assert.Equal("explicit.stat_3299347043", stats["# to maximum life"]);
+        var stats = TradeMarket.ParsePriceStats(Stats);
+        Assert.Equal("explicit.stat_3299347043", Assert.Single(stats["explicit:# to maximum life"]).Id);
         var hybrid = _catalog.Mods.Values.First(a => a.Family == "LocalEnergyShieldAndStunThreshold" && a.Text.Contains(" · "));
         var requirement = _catalog.Mods.Values.First(a => a.Family == "LocalAttributeRequirements" && a.Natural);
         var targets = new[] { _catalog.Mods["MovementVelocity5"], _catalog.Mods["IncreasedLife7"],
@@ -92,9 +92,58 @@ public class MarketTests
         {
             "X-Rate-Limit-Rules" => "Ip", "X-Rate-Limit-Ip" => limits, "X-Rate-Limit-Ip-State" => state, _ => null
         }, now);
-        Assert.Equal(now.AddSeconds(6), Next("5:10:60,15:60:300", "1:10:0,1:60:0"));
+        Assert.Equal(now, Next("5:10:60,15:60:300", "1:10:0,1:60:0"));
         Assert.Equal(now.AddSeconds(60), Next("5:10:60,15:60:300", "2:10:0,15:60:0"));
         Assert.Equal(now.AddSeconds(300), Next("5:10:60,15:60:300", "5:10:0,15:60:300"));
-        Assert.Equal(now.AddSeconds(6), TradeMarket.Pause(_ => null, now));
+        Assert.Equal(now, TradeMarket.Pause(_ => null, now));
+        Assert.StartsWith("Trade rate limit", new MarketDelay(now.AddSeconds(60)).Message);
+    }
+
+    [Fact]
+    public async Task QueuedSearchResumesAfterBothCooldownAndServerRetry()
+    {
+        Assert.Equal(TimeSpan.FromSeconds(2.5), TradeMarket.SearchCooldown);
+        var first = DateTimeOffset.UtcNow.AddMilliseconds(25);
+        var retry = first;
+        var status = new List<DateTimeOffset>();
+        var calls = 0;
+        var result = await TradeMarket.SendWhenAllowed(() =>
+        {
+            Assert.True(DateTimeOffset.UtcNow >= retry);
+            if (++calls == 1)
+            {
+                retry = DateTimeOffset.UtcNow.AddMilliseconds(25);
+                throw new MarketDelay(retry);
+            }
+            return Task.FromResult("searched");
+        }, () => first, TimeProvider.System, CancellationToken.None, status.Add);
+        Assert.Equal("searched", result);
+        Assert.Equal(2, calls);
+        Assert.Contains(retry, status);
+    }
+
+    [Fact]
+    public async Task CancellingAQueuedSearchSendsNoRequest()
+    {
+        using var request = new CancellationTokenSource();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => TradeMarket.SendWhenAllowed<string>(
+            () => throw new InvalidOperationException("The queued search was sent after cancellation."),
+            () => DateTimeOffset.UtcNow.AddSeconds(3), TimeProvider.System, request.Token,
+            _ => request.Cancel()));
+    }
+
+    [Fact]
+    public void CraftingUsesTheSameVerifiedSpiritFilter()
+    {
+        var catalog = new BootCatalog(slot: ArmourSlot.BodyArmour);
+        var stats = TradeMarket.ParsePriceStats("""
+            {"result":[{"id":"explicit","entries":[
+                {"id":"explicit.stat_2704225257","text":"# to Spirit"},
+                {"id":"explicit.stat_3981240776","text":"# to Spirit"}
+            ]}]}
+            """);
+        var result = TradeMarket.Query([catalog.Mods["IncreasedSpirit6"]], stats, ArmourSlot.BodyArmour);
+        Assert.Contains("explicit.stat_3981240776", result);
+        Assert.DoesNotContain("explicit.stat_2704225257", result);
     }
 }

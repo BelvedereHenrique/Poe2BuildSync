@@ -314,7 +314,6 @@ public partial class PriceCheckView : System.Windows.Controls.UserControl
         CancelArtwork(ref _listingArtwork);
         using var request = new CancellationTokenSource();
         _request = request;
-        SearchButton.IsEnabled = false;
         _result = null;
         Results.ItemsSource = null;
         OpenTrade.Visibility = Visibility.Collapsed;
@@ -322,7 +321,11 @@ public partial class PriceCheckView : System.Windows.Controls.UserControl
         try
         {
             var result = await TradeMarket.CheckItem(league, selected.ToArray(),
-                _seller.SelectedValue as string ?? "available", _currency.SelectedValue as string, request.Token);
+                _seller.SelectedValue as string ?? "available", _currency.SelectedValue as string, request.Token,
+                retry =>
+                {
+                    if (_request == request) Status.Text = $"Search queued · starts after {retry.ToLocalTime():HH:mm:ss}.";
+                });
             if (request.IsCancellationRequested || _request != request) return;
             _result = result;
             Status.Text = result.Total == 0 ? "No matching listings. Try fewer filters." :

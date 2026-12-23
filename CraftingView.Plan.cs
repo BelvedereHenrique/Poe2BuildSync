@@ -19,7 +19,7 @@ public partial class CraftingView
     private decimal? _left;
     private string? _marketNote, _updateNote;
     private bool _binding;
-    private bool _checkingMarket;
+    private CancellationTokenSource? _marketRequest;
     private Action? _finish;
 
     internal bool Planning => _busy;
@@ -186,17 +186,22 @@ public partial class CraftingView
 
     private async void CheckMarket_Click(object sender, RoutedEventArgs e)
     {
-        if (_project == null || _league.Length == 0 || _checkingMarket) return;
+        if (_project == null || _league.Length == 0) return;
         var league = _league;
         var targets = _project.Target.Mods.Where(_catalog.Mods.ContainsKey).Select(id => _catalog.Mods[id]).ToArray();
         var session = Session;
-        _checkingMarket = true;
-        CheckMarket.IsEnabled = false;
-        MarketLine.Text = "Searching the trade site…";
+        _marketRequest?.Cancel();
+        using var request = new CancellationTokenSource();
+        _marketRequest = request;
+        bool IsCurrent() => _marketRequest == request && !request.IsCancellationRequested && session == Session && league == _league;
+        _marketNote = MarketLine.Text = "Searching the trade site…";
         try
         {
-            var check = await TradeMarket.Check(league,targets,CancellationToken.None,_catalog.Slot);
-            if (session == Session && league == _league)
+            var check = await TradeMarket.Check(league, targets, request.Token, _catalog.Slot, retry =>
+            {
+                if (IsCurrent()) _marketNote = MarketLine.Text = $"Search queued · starts after {retry.ToLocalTime():HH:mm:ss}.";
+            });
+            if (IsCurrent())
             {
                 _market = check;
                 _marketNote = null;
@@ -205,11 +210,22 @@ public partial class CraftingView
         catch (Exception ex) when (ex is NotSupportedException or HttpRequestException or OperationCanceledException or IOException
             or System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException)
         {
-            if (session == Session && league == _league)
+            if (IsCurrent())
                 _marketNote = ex is HttpRequestException ? $"The trade site did not answer · {ex.Message}" : ex.Message;
         }
-        finally { _checkingMarket = false; }
+        finally
+        {
+            if (_marketRequest == request) _marketRequest = null;
+        }
         if (RoutePage.Visibility == Visibility.Visible) DrawPlan();
+    }
+
+    private void CancelMarketSearch()
+    {
+        if (_marketRequest == null) return;
+        _marketRequest.Cancel();
+        _marketRequest = null;
+        _marketNote = null;
     }
 
     private void OpenTrade_Click(object sender, RoutedEventArgs e)
@@ -242,7 +258,7 @@ public partial class CraftingView
             : "Candidates · " + string.Join(" · ",market.Listings.Select(l => $"{l.Amount:0.##} {l.CurrencyName.Replace(" Orb","")}")) + $" · {market.Total:N0} listed. Verify exact tier, base and rolls before buying.");
         OpenTrade.Visibility = When(market != null);
         CheckMarket.Content = market == null ? "Check the market" : "Check again";
-        CheckMarket.IsEnabled = _league.Length > 0 && !_checkingMarket;
+        CheckMarket.IsEnabled = _league.Length > 0;
         MarketLeague.Text = _league.Length == 0 ? "Trade league unavailable" : _league;
         OddsStatus.Text = _updateNote ?? string.Join(" · ",new[]
         {

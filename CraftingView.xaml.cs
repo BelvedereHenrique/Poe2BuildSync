@@ -35,6 +35,10 @@ public partial class CraftingView : System.Windows.Controls.UserControl
         _catalog = _boots;
         _store = store;
         InitializeComponent();
+        RoutePage.IsVisibleChanged += (_, _) =>
+        {
+            if (!RoutePage.IsVisible) CancelMarketSearch();
+        };
         Priority.ItemsSource = new[] { "Fewer materials", "Narrower roll pool" };
         Priority.SelectedIndex = 0;
         Filter.ItemsSource = new[] { "All sources", "Prefixes", "Suffixes", "Special sources" };
@@ -53,6 +57,7 @@ public partial class CraftingView : System.Windows.Controls.UserControl
 
     internal void Open(CharacterProfile profile, string league = "")
     {
+        CancelMarketSearch();
         _league = league;
         _marketNote = null;
         _analysisCancel?.Cancel();
@@ -74,6 +79,7 @@ public partial class CraftingView : System.Windows.Controls.UserControl
     {
         league ??= "";
         if (_league == league) return;
+        CancelMarketSearch();
         _league = league;
         _market = null;
         _marketNote = null;
@@ -116,6 +122,7 @@ public partial class CraftingView : System.Windows.Controls.UserControl
     private void LoadProject(CraftProject? project)
     {
         _loading = true;
+        if (_project?.Id != project?.Id || _project?.Revision != project?.Revision) CancelMarketSearch();
         if (_project?.Id != project?.Id) _family = null;
         var catalog = CatalogFor(project?.Target.Slot ?? ArmourSlot.Boots);
         if (_catalog != catalog)

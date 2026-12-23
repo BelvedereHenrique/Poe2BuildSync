@@ -19,6 +19,9 @@ internal sealed record PriceFilter(string Label, string Group, string Field, obj
     internal bool Perfect { get; init; }
     internal string? Source { get; init; }
     internal PriceStatScope Scope { get; init; }
+    internal string? KnownTradeId { get; init; }
+    internal string? TradeCategory { get; init; }
+    internal string? RolledText { get; init; }
 }
 
 internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? BaseType, string? UniqueName, bool Magic)
@@ -189,9 +192,11 @@ internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? Bas
             }
             bool perfect = perfectBlock && source is "explicit" or "fractured" or "desecrated";
             var shape = TradeMarket.Normalize(line);
+            var knownTradeId = rarity is "magic" or "rare" ? VerifiedTradeStats.EquipmentSpiritId(source, shape, category) : null;
             filters.Add(new PriceFilter(display, "stat:" + source, shape, value, perfect)
                 { Numeric = !unscalable && numbers.Count > 0, Perfect = perfect, Source = sourceLabel,
-                  Scope = ScopeFor(shape, category, properties) });
+                  Scope = ScopeFor(shape, category, properties), KnownTradeId = knownTradeId,
+                  TradeCategory = category, RolledText = line });
         }
         if (rarity is "normal" or "magic" or "rare" or "unique")
         {
@@ -269,7 +274,7 @@ internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? Bas
     internal static PriceFilter Numeric(string label, string group, string field, PriceRange range) =>
         new(label, group, field, range) { Numeric = true };
 
-    internal static string Query(IEnumerable<PriceFilter> selected, IReadOnlyDictionary<string,string> stats,
+    internal static string Query(IEnumerable<PriceFilter> selected, IReadOnlyDictionary<string,TradeStat[]> stats,
         string seller = "available", string? currency = null)
     {
         var query = new Dictionary<string, object?> { ["status"] = new { option = seller } };
@@ -284,13 +289,8 @@ internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? Bas
                 modifiers.Add(new { id = filter.Field, value = filter.Value });
             else if (filter.Group.StartsWith("stat:", StringComparison.Ordinal))
             {
-                var key = filter.Group[5..] + ":" + filter.Field;
-                stats.TryGetValue(key,out var global);
-                stats.TryGetValue(key+" (local)",out var local);
-                var id = global == null ? local : local == null ? global : filter.Scope switch
-                {
-                    PriceStatScope.Local => local, PriceStatScope.Global => global, _ => null
-                };
+                var id = VerifiedTradeStats.Resolve(stats, filter.Group[5..], filter.Field, filter.Scope,
+                    filter.TradeCategory, filter.RolledText, filter.KnownTradeId);
                 if (string.IsNullOrEmpty(id))
                     throw new NotSupportedException($"No unambiguous trade filter for {filter.Label}. Clear that filter to search.");
                 modifiers.Add(filter.Value == null ? (object)new { id } : new { id, value = filter.Value });

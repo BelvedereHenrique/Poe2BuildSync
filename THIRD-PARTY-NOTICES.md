@@ -30,6 +30,10 @@ SOFTWARE.
 
 ## RePoE PoE2 crafting data
 
+The trade stat class mapping is derived from the [Path of Building PoE 2 v0.27.0 data export](https://repoe-fork.github.io/pob-data/poe2/).
+It records concrete item classes from QueryMods for labels that share a normalized description in TradeSiteStats.
+Searches still check those IDs against the current trade catalog before submitting them.
+
 The embedded body armour, helmet, glove and boot catalogs are derived from base_items.json, mods.json and augments.json.
 These files match the [MIT-licensed RePoE revision](https://github.com/repoe-fork/poe2/tree/6e752dda80a771424015c815def302642758bf30/data).
 Game content remains the property of Grinding Gear Games. The upstream license follows verbatim.

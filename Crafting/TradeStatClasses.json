@@ -1,0 +1,19 @@
+{
+  "explicit.stat_1379411836": ["Amulet","Chest","Ring"],
+  "explicit.stat_1416406066": ["Chest"],
+  "explicit.stat_2375316951": ["1HAxe","1HMace","1HSword","2HAxe","2HMace","2HSword","Bow","Claw","Crossbow","Dagger","Flail","Quarterstaff","Spear","Talisman","Trap"],
+  "explicit.stat_2886964002": ["Staff"],
+  "explicit.stat_3146310524": ["Quarterstaff"],
+  "explicit.stat_3217704906": ["Focus"],
+  "explicit.stat_3981240776": ["Amulet","Chest","Staff"],
+  "explicit.stat_3984865854": ["Sceptre"],
+  "explicit.stat_586295982": ["Wand"],
+  "explicit.stat_587431675": ["Amulet","Gloves","Helmet"],
+  "implicit.stat_3336230913": ["1HMace","Amulet","Quarterstaff","Wand"],
+  "rune.stat_1379411836": ["Helmet"],
+  "rune.stat_1416406066": ["1HAxe","1HMace","1HSword","2HAxe","2HMace","2HSword","Bow","Claw","Crossbow","Dagger","Flail","Quarterstaff","Spear","Staff","Talisman","Trap","Wand"],
+  "rune.stat_2704225257": ["Chest"],
+  "rune.stat_2897413282": ["Helmet"],
+  "rune.stat_3981240776": ["1HAxe","1HMace","1HSword","2HAxe","2HMace","2HSword","Bow","Claw","Crossbow","Dagger","Flail","Quarterstaff","Spear","Talisman","Trap"],
+  "rune.stat_3984865854": ["Sceptre"]
+}

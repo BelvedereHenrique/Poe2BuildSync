@@ -323,7 +323,7 @@ public class PriceCheckTests
         Assert.Equal(22, modifiers[0].GetProperty("value").GetProperty("min").GetInt32());
         Assert.Equal(20, modifiers[1].GetProperty("value").GetProperty("min").GetInt32());
         Assert.False(modifiers[2].TryGetProperty("value",out _));
-        Assert.Throws<NotSupportedException>(() => PriceItem.Query(item.Filters, new Dictionary<string,string>()));
+        Assert.Throws<NotSupportedException>(() => PriceItem.Query(item.Filters, new Dictionary<string,TradeStat[]>()));
         var link = new Uri(PriceItem.CraftOfExileUrl(Ring));
         Assert.Equal("beta.craftofexile.com", link.Host);
         Assert.Equal("?game=poe2&eimport=" + Ring, Uri.UnescapeDataString(link.Query));
@@ -347,12 +347,93 @@ public class PriceCheckTests
             """)!;
         var selected = Assert.Single(item.Filters, filter => filter.Default);
         Assert.Equal("category", selected.Field);
-        using var search = JsonDocument.Parse(PriceItem.Query([selected], new Dictionary<string, string>()));
+        using var search = JsonDocument.Parse(PriceItem.Query([selected], new Dictionary<string, TradeStat[]>()));
         Assert.Equal("weapon.dagger", search.RootElement.GetProperty("query").GetProperty("filters")
             .GetProperty("type_filters").GetProperty("filters").GetProperty("category").GetProperty("option").GetString());
         var ring = PriceItem.Parse(Ring)!;
         Assert.Contains(ring.Filters, filter => filter.Field == "type" && filter.Default);
         Assert.Contains(ring.Filters, filter => filter.Field == "category" && !filter.Default);
+    }
+
+    [Fact]
+    public void ExquisiteVestUsesTheVerifiedSpiritStatWhenTheCatalogHasTwoMatches()
+    {
+        const string vest = """
+            Item Class: Body Armours
+            Rarity: Rare
+            Doom Ward
+            Exquisite Vest
+            --------
+            Evasion Rating: 459 (augmented)
+            --------
+            Item Level: 72
+            --------
+            { Prefix Modifier "Duchess'" (Tier: 3) }
+            +52(51-53) to Spirit
+            """;
+        const string otherId = "explicit.stat_2704225257";
+        const string expectedId = "explicit.stat_3981240776";
+        var stats = TradeMarket.ParsePriceStats("""
+            {"result":[{"id":"explicit","entries":[
+              {"id":"explicit.stat_2704225257","text":"# to Spirit"},
+              {"id":"explicit.stat_3981240776","text":"# to Spirit"}
+            ]}]}
+            """);
+        var spirit = Assert.Single(PriceItem.Parse(vest)!.Filters, f => f.Field == "# to spirit");
+        AssertTradeIdAndMinimum(spirit);
+        var amulet = vest.Replace("Body Armours", "Amulets").Replace("Exquisite Vest", "Amber Amulet")
+            .Replace("+52(51-53)", "+48(47-50)");
+        AssertTradeIdAndMinimum(Assert.Single(PriceItem.Parse(amulet)!.Filters, f => f.Field == "# to spirit"));
+        var sceptre = vest.Replace("Body Armours", "Sceptres").Replace("Exquisite Vest", "Rattling Sceptre");
+        var unknown = Assert.Single(PriceItem.Parse(sceptre)!.Filters, f => f.Field == "# to spirit");
+        Assert.Throws<NotSupportedException>(() => PriceItem.Query([unknown], stats));
+        stats["explicit:# to spirit"] = [new(otherId, "# to Spirit")];
+        Assert.Throws<NotSupportedException>(() => PriceItem.Query([spirit], stats));
+
+        void AssertTradeIdAndMinimum(PriceFilter filter)
+        {
+            using var search = JsonDocument.Parse(PriceItem.Query([filter], stats));
+            var stat = search.RootElement.GetProperty("query").GetProperty("stats")[0].GetProperty("filters")[0];
+            Assert.Equal(expectedId, stat.GetProperty("id").GetString());
+            Assert.Equal(Assert.IsType<PriceRange>(filter.Value).Min, stat.GetProperty("value").GetProperty("min").GetDecimal());
+        }
+    }
+
+    [Theory]
+    [InlineData("Staves", "Screamcatcher", "Roaring Staff", "explicit.stat_2886964002")]
+    [InlineData("Foci", "Spell Focus", "Twig Focus", "explicit.stat_3217704906")]
+    [InlineData("Wands", "Spell Wand", "Bone Wand", "explicit.stat_586295982")]
+    public void TradeCatalogResolvesMoreSpellDamageByVerifiedItemClass(string itemClass, string name, string basis, string id)
+    {
+        var raw = $"Item Class: {itemClass}\nRarity: Unique\n{name}\n{basis}\n--------\nItem Level: 80\n--------\n{{ Unique Modifier }}\n86% more Spell Damage";
+        var modifier = Assert.Single(PriceItem.Parse(raw)!.Filters, f => f.Group == "stat:explicit");
+        var stats = TradeMarket.ParsePriceStats("""
+            {"result":[{"id":"explicit","entries":[
+                {"id":"explicit.stat_586295982","text":"#% more Spell Damage"},
+                {"id":"explicit.stat_3217704906","text":"#% more Spell Damage"},
+                {"id":"explicit.stat_2886964002","text":"#% more Spell Damage"}
+            ]}]}
+            """);
+        Assert.Contains(id, PriceItem.Query([modifier], stats));
+        stats["explicit:#% more spell damage"] = [..stats["explicit:#% more spell damage"],
+            new("explicit.stat_unverified", "#% more Spell Damage")];
+        Assert.Throws<NotSupportedException>(() => PriceItem.Query([modifier], stats));
+    }
+
+    [Fact]
+    public void MatchingTradeTemplatesKeepsLiteralNumbers()
+    {
+        var stats = TradeMarket.ParsePriceStats("""
+            {"result":[{"id":"explicit","entries":[
+                {"id":"explicit.stat_720908147","text":"#% increased Attack Speed per 20 Dexterity"},
+                {"id":"explicit.stat_2241560081","text":"#% increased Attack Speed per 25 Dexterity"}
+            ]}]}
+            """);
+        const string shape = "#% increased attack speed per # dexterity";
+        Assert.Equal("explicit.stat_2241560081", VerifiedTradeStats.Resolve(stats, "explicit", shape, PriceStatScope.Unknown,
+            "armour.chest", "3% increased Attack Speed per 25 Dexterity"));
+        Assert.Null(VerifiedTradeStats.Resolve(stats, "explicit", shape, PriceStatScope.Unknown,
+            "armour.chest", "3% increased Attack Speed per 30 Dexterity"));
     }
 
     [Fact]
@@ -394,7 +475,7 @@ public class PriceCheckTests
         using var search = JsonDocument.Parse(PriceItem.Query(
             [Filter("type"), Filter("ward") with { Value = new PriceRange(90,110) }, Filter("dex"),
              Filter("pseudo.pseudo_total_elemental_resistance"), Filter("corrupted")],
-            new Dictionary<string,string>(), "securable", "divine"));
+            new Dictionary<string,TradeStat[]>(), "securable", "divine"));
         var query = search.RootElement.GetProperty("query");
         var groups = query.GetProperty("filters");
         Assert.Equal(90,groups.GetProperty("equipment_filters").GetProperty("filters").GetProperty("ward").GetProperty("min").GetInt32());

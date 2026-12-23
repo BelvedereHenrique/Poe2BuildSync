@@ -34,7 +34,7 @@ public class ArmourTests
         var planner = new RoutePlanner(catalog);
         var plan = planner.Plan(project);
         Assert.Contains(plan.Routes,r=>r.Steps.Any(s=>s.Method.Currency=="Greater Essence of the Body" && s.Roll.Id==life));
-        var stats = new Dictionary<string,string> { ["# to maximum life"]="explicit.stat_3299347043" };
+        var stats = new Dictionary<string,TradeStat[]> { ["explicit:# to maximum life"] = [new("explicit.stat_3299347043", "# to maximum Life")] };
         Assert.Contains(category, TradeMarket.Query([catalog.Mods[life]],stats,slot));
         Assert.Throws<InvalidDataException>(()=>Listing.Verify(catalog,project,raw.Replace(header,"Boots")));
         var flags = project with { Details = new() { AllowBatch=true, AllowTiered=true, AllowOmens=true, AllowRemoval=true } };

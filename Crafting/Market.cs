@@ -33,7 +33,8 @@ internal sealed record MarketCheck(string League, string Targets, string Link, i
         verifiedMatch && price > 0 && (budget == null || price <= budget) && craft is > 0 && (double)price < craft;
 }
 
-internal sealed class MarketDelay(DateTimeOffset retry) : IOException($"The trade site asks for a pause until {retry.ToLocalTime():HH:mm:ss}.")
+internal sealed class MarketDelay(DateTimeOffset retry)
+    : IOException($"Trade rate limit. Try again after {retry.ToLocalTime():HH:mm:ss}.")
 {
     internal DateTimeOffset Retry { get; } = retry;
 }
@@ -46,11 +47,13 @@ internal static class TradeMarket
     private const string Site = "https://www.pathofexile.com";
     private static readonly HttpClient Client = new(new HttpClientHandler { AutomaticDecompression = DecompressionMethods.All })
         { Timeout = TimeSpan.FromSeconds(30), MaxResponseContentBufferSize = 16 * 1024 * 1024 };
-    private static Dictionary<string, string>? _stats;
-    private static Dictionary<string, string>? _priceStats;
+    private static Dictionary<string, TradeStat[]>? _priceStats;
     private static (string[] Names, DateTimeOffset Fetched) _leagues;
     private static readonly SemaphoreSlim SearchGate = new(1);
+    private static readonly object PacingLock = new();
+    internal static readonly TimeSpan SearchCooldown = TimeSpan.FromSeconds(2.5);
     private static DateTimeOffset _next;
+    private static DateTimeOffset _cooldown;
 
     internal static string CurrencyName(string id) => id switch
     {
@@ -63,24 +66,11 @@ internal static class TradeMarket
         Regex.Replace(text, @"\(?[+-]?\d+(\.\d+)?(\s*[-–—]\s*\d+(\.\d+)?)?\)?", "#"), @"\+(?=#)", ""), @"\s+", " ")
         .Trim().ToLowerInvariant();
 
-    internal static Dictionary<string, string> ParseStats(string json)
-    {
-        using var doc = JsonDocument.Parse(json);
-        var result = new Dictionary<string, string>();
-        foreach (var group in doc.RootElement.GetProperty("result").EnumerateArray())
-        {
-            if (group.GetProperty("id").GetString() != "explicit") continue;
-            foreach (var entry in group.GetProperty("entries").EnumerateArray())
-                result.TryAdd(Normalize(entry.GetProperty("text").GetString() ?? ""), entry.GetProperty("id").GetString()!);
-        }
-        if (result.Count == 0) throw new InvalidDataException("The trade site returned no searchable stats.");
-        return result;
-    }
-
     // Each target becomes one filter per stat line at the lowest roll of its tier, so higher tiers also match.
-    internal static string Query(IEnumerable<Affix> targets, IReadOnlyDictionary<string, string> stats, ArmourSlot slot = ArmourSlot.Boots)
+    internal static string Query(IEnumerable<Affix> targets, IReadOnlyDictionary<string, TradeStat[]> stats, ArmourSlot slot = ArmourSlot.Boots)
     {
         var filters = new List<object>();
+        var category = slot == ArmourSlot.BodyArmour ? "armour.chest" : "armour." + slot.ToString().ToLowerInvariant();
         foreach (var target in targets)
         foreach (var line in target.Text.Split(" · "))
         {
@@ -88,10 +78,15 @@ internal static class TradeMarket
             if (!number.Success) throw new NotSupportedException($"No trade filter for {target.Text}.");
             var minimum = decimal.Parse(number.Groups[1].Value, CultureInfo.InvariantCulture);
             var shape = Normalize(line);
-            if (stats.TryGetValue(shape + " (local)", out var id) || stats.TryGetValue(shape, out id))
+            var source = target.Special == "Desecration" ? "desecrated" : "explicit";
+            var scope = target.Family.StartsWith("Local", StringComparison.Ordinal) ? PriceStatScope.Local : PriceStatScope.Global;
+            var id = VerifiedTradeStats.Resolve(stats, source, shape, scope, category,
+                knownId: target.Natural ? VerifiedTradeStats.EquipmentSpiritId(source, shape, category) : null);
+            if (id != null)
                 filters.Add(new { id, value = new { min = minimum } });
-            else if (shape.Contains(" reduced ") && stats.TryGetValue(shape.Replace(" reduced ", " increased "), out id))
-                filters.Add(new { id, value = new { max = -minimum } });
+            else if (shape.Contains(" reduced ") &&
+                VerifiedTradeStats.Resolve(stats, source, shape.Replace(" reduced ", " increased "), scope, category) is { } increased)
+                filters.Add(new { id = increased, value = new { max = -minimum } });
             else throw new NotSupportedException($"No trade filter for {target.Text}.");
         }
         if (filters.Count == 0) throw new NotSupportedException("Choose a target first.");
@@ -101,7 +96,7 @@ internal static class TradeMarket
             {
                 status = new { option = "online" },
                 stats = new[] { new { type = "and", filters } },
-                filters = new { type_filters = new { filters = new { category = new { option = slot == ArmourSlot.BodyArmour ? "armour.chest" : "armour." + slot.ToString().ToLowerInvariant() } } } }
+                filters = new { type_filters = new { filters = new { category = new { option = category } } } }
             },
             sort = new { price = "asc" }
         });
@@ -147,7 +142,7 @@ internal static class TradeMarket
     // Reads "hits:period:penalty" windows. A full window or an active penalty sets the earliest next request.
     internal static DateTimeOffset Pause(Func<string, string?> header, DateTimeOffset now)
     {
-        var next = now.AddSeconds(6);
+        var next = now;
         foreach (var rule in (header("X-Rate-Limit-Rules") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             var limits = (header($"X-Rate-Limit-{rule}") ?? "").Split(',');
@@ -173,31 +168,42 @@ internal static class TradeMarket
         var identifier = Environment.GetEnvironmentVariable("POE2BUILDSYNC_CLIENT_ID") ?? "Poe2BuildSync";
         request.Headers.UserAgent.ParseAdd($"OAuth {identifier}/{version} (contact: https://github.com/BelvedereHenrique/Poe2BuildSync/issues)");
         if (body != null) request.Content = new StringContent(body, Encoding.UTF8, "application/json");
+        bool listingRequest = path.Contains("/search/") || path.Contains("/fetch/");
+        if (listingRequest)
+            lock (PacingLock) _cooldown = DateTimeOffset.UtcNow + SearchCooldown;
         using var response = await Client.SendAsync(request, token);
         var now = DateTimeOffset.UtcNow;
         string? Header(string name) => response.Headers.TryGetValues(name, out var values) ? string.Join(",", values) : null;
-        if (path.Contains("/search/") || path.Contains("/fetch/"))
+        if (listingRequest)
         {
             var until = Pause(Header, now);
-            if (until > _next) _next = until;
+            lock (PacingLock)
+            {
+                _cooldown = now + SearchCooldown;
+                if (until > _next) _next = until;
+            }
         }
         if (response.StatusCode == HttpStatusCode.TooManyRequests)
         {
             var until = response.Headers.RetryAfter?.Date ?? now.Add(response.Headers.RetryAfter?.Delta ?? TimeSpan.FromMinutes(1));
-            if (until > _next) _next = until;
-            throw new MarketDelay(_next);
+            lock (PacingLock)
+            {
+                if (until > _next) _next = until;
+                throw new MarketDelay(_next);
+            }
         }
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadAsStringAsync(token);
     }
 
-    // One search and one fetch per call. Never called in the background.
-    internal static async Task<MarketCheck> Check(string league, Affix[] targets, CancellationToken token, ArmourSlot slot = ArmourSlot.Boots)
+    // The user explicitly starts each search. Waiting never starts an additional search on its own.
+    internal static async Task<MarketCheck> Check(string league, Affix[] targets, CancellationToken token,
+        ArmourSlot slot = ArmourSlot.Boots, Action<DateTimeOffset>? waiting = null)
         => await Search(league, string.Join("|", targets.Select(t => t.Id)), 3, async () =>
         {
-            _stats ??= ParseStats(await Send(HttpMethod.Get, "/api/trade2/data/stats", null, token));
-            return Query(targets, _stats, slot);
-        }, token);
+            _priceStats ??= ParsePriceStats(await Send(HttpMethod.Get, "/api/trade2/data/stats", null, token));
+            return Query(targets, _priceStats, slot);
+        }, token, waiting);
 
     internal static async Task<string[]> Leagues(CancellationToken token)
     {
@@ -223,44 +229,72 @@ internal static class TradeMarket
             ?? leagues.FirstOrDefault(name => name.Equals("Standard", StringComparison.OrdinalIgnoreCase));
     }
 
-    internal static Dictionary<string,string> ParsePriceStats(string text)
+    internal static Dictionary<string,TradeStat[]> ParsePriceStats(string text)
     {
         using var doc = JsonDocument.Parse(text);
         return doc.RootElement.GetProperty("result").EnumerateArray().SelectMany(group =>
             group.GetProperty("entries").EnumerateArray().Select(entry =>
-                (Group: group.GetProperty("id").GetString(), Id: entry.GetProperty("id").GetString()!,
-                 Text: Normalize(entry.GetProperty("text").GetString() ?? ""))))
-            .GroupBy(entry => $"{entry.Group}:{entry.Text}")
-            // Preserve an ambiguous key so the resolver cannot fall back to the opposite scope.
-            .ToDictionary(group => group.Key, group => group.Select(entry => entry.Id).Distinct().Take(2).Count() == 1
-                ? group.First().Id : "");
+                (Group: group.GetProperty("id").GetString(), Stat: new TradeStat(entry.GetProperty("id").GetString()!,
+                 entry.GetProperty("text").GetString() ?? ""))))
+            .GroupBy(entry => $"{entry.Group}:{Normalize(entry.Stat.Template)}")
+            .ToDictionary(group => group.Key, group => group.Select(entry => entry.Stat).Distinct().ToArray());
     }
 
-    internal static Task<MarketCheck> CheckItem(string league, PriceFilter[] selected, string seller, string? currency, CancellationToken token) =>
+    internal static Task<MarketCheck> CheckItem(string league, PriceFilter[] selected, string seller, string? currency,
+        CancellationToken token, Action<DateTimeOffset>? waiting = null) =>
         Search(league, "", 10, async () =>
         {
             if (selected.Any(filter => filter.Group.StartsWith("stat:", StringComparison.Ordinal)))
                 _priceStats ??= ParsePriceStats(await Send(HttpMethod.Get, "/api/trade2/data/stats", null, token));
             return PriceItem.Query(selected, _priceStats ?? [], seller, currency);
-        }, token);
+        }, token, waiting);
 
     private static async Task<MarketCheck> Search(string league, string targets, int maximum,
-        Func<Task<string>> makeQuery, CancellationToken token)
+        Func<Task<string>> makeQuery, CancellationToken token, Action<DateTimeOffset>? waiting)
     {
         if (league.Length == 0) throw new NotSupportedException("Choose a league first.");
         await SearchGate.WaitAsync(token);
         try
         {
-            if (DateTimeOffset.UtcNow < _next) throw new MarketDelay(_next);
-            var query = await makeQuery();
-            var (id, total, hashes) = ParseSearch(await Send(HttpMethod.Post,
-                $"/api/trade2/search/poe2/{Uri.EscapeDataString(league)}", query, token), maximum);
-            var listings = hashes.Length == 0 ? [] : ParseListings(await Send(HttpMethod.Get,
-                $"/api/trade2/fetch/{string.Join(",", hashes)}?query={Uri.EscapeDataString(id)}", null, token));
+            var query = await SendWhenAllowed(makeQuery, includeCooldown: true, token, waiting);
+            var (id, total, hashes) = ParseSearch(await SendWhenAllowed(() => Send(HttpMethod.Post,
+                $"/api/trade2/search/poe2/{Uri.EscapeDataString(league)}", query, token),
+                includeCooldown: true, token, waiting), maximum);
+            var listings = hashes.Length == 0 ? [] : ParseListings(await SendWhenAllowed(() => Send(HttpMethod.Get,
+                $"/api/trade2/fetch/{string.Join(",", hashes)}?query={Uri.EscapeDataString(id)}", null, token),
+                includeCooldown: false, token, waiting));
             return new(league, targets,
                 $"{Site}/trade2/search/poe2/{Uri.EscapeDataString(league)}/{id}", total, listings, DateTimeOffset.UtcNow);
         }
         finally { SearchGate.Release(); }
+    }
+
+    private static Task<T> SendWhenAllowed<T>(Func<Task<T>> send, bool includeCooldown,
+        CancellationToken token, Action<DateTimeOffset>? waiting) =>
+        SendWhenAllowed(send, () =>
+        {
+            lock (PacingLock) return includeCooldown && _cooldown > _next ? _cooldown : _next;
+        }, TimeProvider.System, token, waiting);
+
+    internal static async Task<T> SendWhenAllowed<T>(Func<Task<T>> send, Func<DateTimeOffset> nextAllowed,
+        TimeProvider time, CancellationToken token, Action<DateTimeOffset>? waiting = null)
+    {
+        var retry = DateTimeOffset.MinValue;
+        for (int attempt = 0; ; attempt++)
+        {
+            while (true)
+            {
+                token.ThrowIfCancellationRequested();
+                var allowed = nextAllowed();
+                if (retry > allowed) allowed = retry;
+                var delay = allowed - time.GetUtcNow();
+                if (delay <= TimeSpan.Zero) break;
+                waiting?.Invoke(allowed);
+                await Task.Delay(delay, time, token);
+            }
+            try { return await send(); }
+            catch (MarketDelay ex) when (attempt == 0) { retry = ex.Retry; }
+        }
     }
 
     internal static void Open(string link)
