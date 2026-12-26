@@ -135,6 +135,7 @@ public partial class TabletAnalysisView : UserControl
         internal readonly Grid ArtArea=new() { Margin=new(0,3,0,6) };
         internal readonly StackPanel Detail=new() { MaxWidth=216, Margin=new(6) };
         internal readonly Border Shade=new() { Background=new SolidColorBrush(System.Windows.Media.Color.FromArgb(218,6,8,11)) };
+        internal readonly TabletScanBorder ScanBorder=new();
         internal readonly StackPanel Buttons=new();
         internal readonly Image Icon=new() { MaxWidth=136, MaxHeight=136, Stretch=Stretch.Uniform };
         internal readonly TextBlock Status=new() { TextAlignment=TextAlignment.Center, FontSize=13 };
@@ -233,6 +234,7 @@ public partial class TabletAnalysisView : UserControl
         c.Shade.Child=new Viewbox { Child=c.Detail, StretchDirection=StretchDirection.DownOnly };
         frame.SizeChanged+=(_,_)=>c.Detail.MaxWidth=Math.Max(164,frame.ActualWidth-14);
         layers.Children.Add(c.Shade);
+        layers.Children.Add(c.ScanBorder);
         c.Detail.Children.Add(c.Info);
         var buttons=c.Buttons;
         c.Action.Margin=c.View.Margin=new(0,9,0,0);
@@ -263,7 +265,9 @@ public partial class TabletAnalysisView : UserControl
     private void Reveal(Card c)
     {
         bool on=c.Pinned || c.Frame.IsMouseOver || c.Frame.IsKeyboardFocusWithin;
-        c.Frame.BorderBrush=(Brush)FindResource(on?"GoldBrush":"LineBrush");
+        bool running=c.Run?.Status==TabletStatus.Running;
+        c.Frame.BorderBrush=running ? TabletScanBorder.TrackBrush : (Brush)FindResource(on?"GoldBrush":"LineBrush");
+        c.ScanBorder.Visibility=Show(running);
         c.Shade.Visibility=Show(on);
         c.Action.Visibility=Show(on && c.Run==null);
         if (!on) return;

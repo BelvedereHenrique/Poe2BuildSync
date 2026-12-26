@@ -108,9 +108,20 @@ internal static class TabletRender
             Wait(()=>page.Progress.Text.Contains("Rate limited"));
             Assert.Contains("Full scan",page.MarketStatus.Text);
             Render(view,690,"cooldown");
+            var scanBorder=((Grid)fullTile.Child).Children.OfType<TabletScanBorder>().Single();
+            Assert.Equal(Visibility.Visible,scanBorder.Visibility);
+            Assert.Same(TabletScanBorder.TrackBrush,fullTile.BorderBrush);
+            page.Return.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            fullTile.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0)
+                { RoutedEvent=UIElement.MouseEnterEvent });
+            Assert.Same(TabletScanBorder.TrackBrush,fullTile.BorderBrush);
+            Render(view,690,"running-tile");
+            ((Button)((StackPanel)Preview(fullTile).Children[1]).Children[1]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Wait(()=>page.Progress.Text.Contains("Rate limited"));
             Assert.Equal(Visibility.Visible,page.FinishEarly.Visibility);
             page.FinishEarly.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Wait(()=>page.Phase.Text.Contains("Finished early") && page.ExportButton.Visibility==Visibility.Visible);
+            Assert.Equal(Visibility.Collapsed,scanBorder.Visibility);
             page.Return.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Render(view,690,"early");
             view.ArmourTab.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
