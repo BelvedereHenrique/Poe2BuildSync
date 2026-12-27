@@ -84,14 +84,21 @@ public partial class TabletAnalysisView : UserControl
     {
         SearchMode.Text=FullScan
             ? "Full scan · All singles and pairs. Rate-limit waits resume automatically."
-            : "Single search · One live sample, then local ranking.";
+            : "Quick sample · Up to 10 listings. Enable full scan to search every single and pair.";
         foreach (var card in cards.Values) Update(card);
+    }
+
+    private void ReportBatch_Click(object sender,RoutedEventArgs e)
+    {
+        Batch_Click(sender,e);
+        if (Current is {} run) Primary.Content=ActionLabel(run);
     }
 
     public TabletAnalysisView()
     {
         InitializeComponent();
         Batch.SizeChanged+=(_,_)=>BatchLabel.MaxWidth=Math.Max(1,Batch.ActualWidth-34);
+        ReportBatch.SizeChanged+=(_,_)=>ReportBatchLabel.MaxWidth=Math.Max(1,ReportBatch.ActualWidth-34);
         Sample.ItemsSource=Enumerable.Range(1,20);
         Sample.SelectedIndex=4;
         Quality.ItemsSource=new[]{"All evidence","Low","Medium","High"};
@@ -303,7 +310,8 @@ public partial class TabletAnalysisView : UserControl
     private string ActionLabel(TabletRun? run) => FullScan && ActionFor(run)==TabletAction.Analyze
         ? "Start full scan" : run?.Status switch
     {
-        TabletStatus.Completed=>"Refresh analysis", TabletStatus.Canceled=>"Analyze again",
+        TabletStatus.Completed=>"Refresh sample", TabletStatus.Canceled=>"Analyze again",
+        null when worker.UsesMarket=>"Quick sample",
         TabletStatus.Errors=>"Retry failed searches", _=>ActionFor(run).ToString()
     };
 

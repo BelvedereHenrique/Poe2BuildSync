@@ -6,7 +6,14 @@ using System.Text.RegularExpressions;
 
 namespace Poe2BuildSync.Crafting;
 
-internal record TabletTraffic(string Stage, bool Sent=false, int? Total=null, DateTimeOffset? Until=null);
+internal record TabletFilterIssue(string Affix, string Line, string[] CandidateIds);
+internal sealed class TabletFilterException(TabletFilterIssue issue) : NotSupportedException(
+    $"No trade filter matches {issue.Line}.")
+{
+    internal TabletFilterIssue Issue { get; } = issue;
+}
+internal record TabletTraffic(string Stage, bool Sent=false, int? Total=null, DateTimeOffset? Until=null,
+    TabletFilterIssue? FilterIssue=null);
 internal delegate Task<MarketCheck> TabletLookup(TabletPlan plan,string key,Action<TabletTraffic> progress,CancellationToken token);
 internal record TabletLookupState(string Key,string Stage="Queued for trade",int? Total=null,
     int? Returned=null,int Matched=0,DateTimeOffset? Checked=null);
@@ -15,7 +22,8 @@ internal static class TabletMarket
 {
     // A blank key requests any one perfect roll for the single-search mode.
     // A selected row requires every line in that single or pair.
-    internal static string Query(TabletPlan plan,string key,Dictionary<string,TradeStat[]> stats)
+    internal static string Query(TabletPlan plan,string key,Dictionary<string,TradeStat[]> stats,
+        Action<TabletFilterIssue>? reportFilter=null)
     {
         if (plan.Platform!="PC") throw new NotSupportedException("Trade lookup requires the PC market.");
         var ids=key.Length==0 ? [] : key.Split('|');
@@ -30,39 +38,75 @@ internal static class TabletMarket
         var root=JsonNode.Parse(PriceItem.Query(common,stats))!;
         var groups=root["query"]!["stats"]!.AsArray();
         var filters=new JsonArray();
+        var broadIds=new HashSet<string>();
+        // A single ID can have both Area and Map templates. Keep both until the text matches.
         var index=stats.Where(kv=>kv.Key.StartsWith("explicit:",StringComparison.Ordinal))
-            .SelectMany(kv=>kv.Value).DistinctBy(stat=>stat.Id)
+            .SelectMany(kv=>kv.Value)
             .ToLookup(stat=>Shape(stat.Template));
         foreach (var affix in plan.Affixes.Where(a=>ids.Length==0 || ids.Contains(a.Id)))
         {
             foreach (var line in affix.Lines)
             {
-                var candidates=index[Shape(line)].ToArray();
+                var candidates=index[Shape(line)].DistinctBy(stat=>stat.Id).ToArray();
                 if (candidates.Length!=1)
                 {
-                    if (ids.Length==0) continue;
-                    throw new NotSupportedException($"Trade has no unambiguous filter for {line}. Select another row.");
+                    var issue=new TabletFilterIssue(affix.Id,line,candidates.Select(c=>c.Id).ToArray());
+                    if (ids.Length>0 && candidates.Length==0) throw new TabletFilterException(issue);
+                    reportFilter?.Invoke(issue);
+                    if (candidates.Length==0) continue;
                 }
-                var stat=candidates[0];
-                var filter=new JsonObject { ["id"]=stat.Id };
-                var numbers=Regex.Matches(line,@"[+-]?\d+(?:\.\d+)?");
-                // Presence alone for fixed and multi-number descriptions. Verify all
-                // rolls on the returned item, including negative underlying stats.
-                if (stat.Template.Count(c=>c=='#')==1 && numbers.Count==1 && !affix.LowerIsBetter &&
-                    decimal.TryParse(numbers[0].Value,NumberStyles.Number,CultureInfo.InvariantCulture,out var roll))
-                    filter["value"]=new JsonObject { ["min"]=roll,["max"]=roll };
-                filters.Add(filter);
+
+                // For a targeted pair, each ambiguous line must independently match
+                // at least one ID. Every returned listing is still checked locally.
+                var alternatives=ids.Length>0 && candidates.Length>1 ? new JsonArray() : filters;
+                foreach (var stat in candidates)
+                {
+                    if (ids.Length==0 && !broadIds.Add(stat.Id)) continue;
+                    // A shared ID may cover multiple target rolls on the same base.
+                    bool presenceOnly=affix.LowerIsBetter || ids.Length==0 && candidates.Length>1;
+                    alternatives.Add(Filter(stat,line,presenceOnly));
+                }
+                if (alternatives!=filters) groups.Add(AnyOf(alternatives));
             }
         }
-        if (filters.Count==0) throw new NotSupportedException("No matching Tablet filters in the trade catalog.");
         if (ids.Length==0)
-            groups.Add(new JsonObject { ["type"]="count",["value"]=new JsonObject { ["min"]=1 },["filters"]=filters });
-        else
+        {
+            if (filters.Count==0) throw new NotSupportedException("No matching Tablet filters in the trade catalog.");
+            groups.Add(AnyOf(filters));
+        }
+        else if (filters.Count>0)
             groups.Add(new JsonObject { ["type"]="and",["filters"]=filters });
         return root.ToJsonString();
     }
 
-    private static string Shape(string text)=>TradeMarket.Normalize(TabletPlan.Canonical(text));
+    private static JsonObject AnyOf(JsonArray filters) => new()
+    {
+        ["type"]="count", ["value"]=new JsonObject { ["min"]=1 }, ["filters"]=filters
+    };
+
+    private static JsonObject Filter(TradeStat stat,string line,bool presenceOnly)
+    {
+        var filter=new JsonObject { ["id"]=stat.Id };
+        var numbers=Regex.Matches(line,@"[+-]?\d+(?:\.\d+)?");
+        if (stat.Template.Count(c=>c=='#')==1 && numbers.Count==1 && !presenceOnly &&
+            decimal.TryParse(numbers[0].Value,NumberStyles.Number,CultureInfo.InvariantCulture,out var roll))
+            filter["value"]=new JsonObject { ["min"]=roll,["max"]=roll };
+        return filter;
+    }
+
+    // Trade sometimes displays a singular example or the positive form of a negative stat.
+    // Resolve only the filter here. Perfect rolls are checked against the actual listing.
+    private static string Shape(string text) => TradeMarket.Normalize(TabletPlan.Canonical(text)) switch
+    {
+        "the first unearthed runic monster will be a rare monster in map" =>
+            "the first # unearthed runic monster will be rare monster in map",
+        "delirium fog in map dissipates #% faster" => "delirium fog in map dissipates #% slower",
+        "rerolling favours at ritual altars in map costs #% increased tribute" =>
+            "rerolling favours at ritual altars in map costs #% reduced tribute",
+        "deferring favours at ritual altars in map costs #% increased tribute" =>
+            "deferring favours at ritual altars in map costs #% reduced tribute",
+        var shape => shape
+    };
 
     internal static TabletOffer? Offer(TabletPlan plan, MarketListing listing,DateTimeOffset at)
     {
@@ -143,11 +187,12 @@ internal static partial class TradeMarket
     {
         if (search.Cursor==null)
         {
-            var body=TabletMarket.Query(plan,search.Key,stats);
+            var alternatives=new List<TabletFilterIssue>();
+            var body=TabletMarket.Query(plan,search.Key,stats,alternatives.Add);
             var reply=await send(HttpMethod.Post,$"/api/trade2/search/poe2/{Uri.EscapeDataString(plan.League)}",body);
             var (query,total,ids)=ParseSearch(reply,int.MaxValue);
             var cursor=ids.Length==0?null:JsonSerializer.Serialize(new TabletCursor(query,ids));
-            return new([],cursor,total>ids.Length,Total:total);
+            return new([],cursor,total>ids.Length,Total:total,Alternatives:alternatives.ToArray());
         }
         var page=JsonSerializer.Deserialize<TabletCursor>(search.Cursor)??throw new InvalidDataException("Invalid trade cursor.");
         var chunk=page.Remaining.Take(10).Select(Uri.EscapeDataString);

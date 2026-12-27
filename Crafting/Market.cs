@@ -293,7 +293,8 @@ internal static partial class TradeMarket
         {
             _priceStats ??= ParsePriceStats(await SendTablet(HttpMethod.Get,"/api/trade2/data/stats",null,token,
                 () => progress(new("Loading trade filters", Sent:true))));
-            return TabletMarket.Query(plan,key,_priceStats);
+            return TabletMarket.Query(plan,key,_priceStats,
+                issue=>progress(new("Trade filters",FilterIssue:issue)));
         },token,until => progress(new("Waiting for trade",Until:until)),progress);
 
     private static async Task<MarketCheck> Search(string league, string targets, int maximum,

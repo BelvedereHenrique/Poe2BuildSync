@@ -68,7 +68,8 @@ internal record TabletRun(Guid Id, TabletPlan Plan, TabletRates Rates, DateTimeO
 }
 
 internal record TabletPage(TabletOffer[] Offers, string? Cursor = null, bool Truncated = false,
-    DateTimeOffset? Ready=null, bool Prepared=false, bool Sent=true, int? Total=null);
+    DateTimeOffset? Ready=null, bool Prepared=false, bool Sent=true, int? Total=null,
+    TabletFilterIssue[]? Alternatives=null);
 internal delegate Task<TabletPage> TabletFetch(TabletPlan plan, TabletSearch search, CancellationToken token);
 
 internal sealed class TabletAnalysis(ProjectStore store, TabletFetch? fetch = null, TimeProvider? clock = null,
@@ -121,6 +122,7 @@ internal sealed class TabletAnalysis(ProjectStore store, TabletFetch? fetch = nu
         next = next with { Revision=(old?.Revision ?? 0)+1, Saved=Now, Results=results, Maxima=maxima };
         BeforeCommit?.Invoke(next);
         store.CommitTablet(old,next,changes ?? [],reset);
+        store.LogTabletState(old,next);
         Changed?.Invoke(next);
         return next;
     }
@@ -211,6 +213,7 @@ internal sealed class TabletAnalysis(ProjectStore store, TabletFetch? fetch = nu
             }
             catch (Exception ex)
             {
+                store.LogTablet(expected,plan.Base,"worker-error",new { operation=action.ToString(),error=ex.GetType().Name });
                 Fault?.Invoke(context,(ex is InvalidOperationException ? "" : "Could not save progress. ") +
                     ex.Message + " Reopen Tablet Analysis and retry.");
             }
@@ -262,6 +265,12 @@ internal sealed class TabletAnalysis(ProjectStore store, TabletFetch? fetch = nu
                 void Progress(TabletTraffic update)
                 {
                     token.ThrowIfCancellationRequested();
+                    if (update.FilterIssue is {} issue)
+                    {
+                        store.LogTablet(run.Id,run.Plan.Base,issue.CandidateIds.Length==0?"skipped-filter":"alternative-filters",issue);
+                        return;
+                    }
+                    store.LogTablet(run.Id,run.Plan.Base,"trade",new { market.Key,update.Stage,update.Sent,update.Total,update.Until });
                     market=market with { Stage=update.Stage,Total=update.Total??market.Total };
                     run=Save(run,run with { Market=market,Requests=run.Requests+(update.Sent?1:0),BlockedUntil=update.Until });
                 }
@@ -283,6 +292,7 @@ internal sealed class TabletAnalysis(ProjectStore store, TabletFetch? fetch = nu
                         HttpRequestException { StatusCode: {} code }=>$"Trade returned HTTP {(int)code}. Check the league or cancel and try a different search.",
                         _=>"Trade could not return listings. Check your connection and resume."
                     };
+                    store.LogTabletError(run,market.Key,ex,"paused",(ex as MarketDelay)?.Retry);
                     Save(run,run with { Status=TabletStatus.Paused,Owner="",Error=message,
                         BlockedUntil=(ex as MarketDelay)?.Retry,Market=market with { Stage="Trade paused" } });
                     return;
@@ -294,8 +304,16 @@ internal sealed class TabletAnalysis(ProjectStore store, TabletFetch? fetch = nu
                 // A new broad search starts fresh. A targeted search supplements the
                 // published sample without silently importing unrelated Price Checks.
                 var previous=wanted.Length>0 ? store.ReadTablet(run.Plan.Context,true,true) : null;
-                var offers=live.Concat(saved.Where(o=>previous?.Offers.ContainsKey(o.Id)==true && !listingIds.Contains(o.Id)))
+                var offers=live.Concat(saved.Where(o=>previous?.Offers.ContainsKey(o.Id)==true &&
+                        !listingIds.Contains(o.Id) && !wanted.All(o.Perfect.Contains)))
                     .ToImmutableDictionary(o=>o.Id,o=>o.ForRun(run.Id,run.Rates));
+                store.LogTablet(run.Id,run.Plan.Base,"sample",new
+                {
+                    market.Key,check.Total,returned=check.Listings.Length,validBaseAndUses=listingIds.Count,
+                    verified=live.Length,retained=offers.Count-live.Length,
+                    missingRates=offers.Values.Where(o=>!run.Rates.Values.ContainsKey(o.Currency))
+                        .Select(o=>o.Currency).Distinct().ToArray()
+                });
                 market=market with { Stage="Trade complete",Total=check.Total,Returned=check.Listings.Length,
                     Matched=live.Length,Checked=check.Checked };
                 run=Save(run,run with { Market=market,BlockedUntil=null,Phase=1,Offers=offers });
@@ -331,6 +349,7 @@ internal sealed class TabletAnalysis(ProjectStore store, TabletFetch? fetch = nu
                         var retry=(ex as MarketDelay)?.Retry ?? Now.AddSeconds(60);
                         if (retry<Now.AddSeconds(spacing)) retry=Now.AddSeconds(spacing);
                         search=search with { Retry=retry, Error="Rate limited" };
+                        store.LogTabletError(run,search.Key,ex,"rate-limited",retry);
                         run=Save(run,next with { Searches=run.Searches.SetItem(search.Key,search),
                             BlockedUntil=retry,RateLimits=run.RateLimits+1,SpacingSeconds=spacing });
                         continue;
@@ -348,6 +367,7 @@ internal sealed class TabletAnalysis(ProjectStore store, TabletFetch? fetch = nu
                         Retry=pause || failed ? null : Now.AddSeconds(1<<failures),
                         Cursor=expired?null:search.Cursor, Ids=expired?[]:search.Ids };
                     var row=new TabletResult(search.Key,null,TabletQuality.Low,reason,Now,[]);
+                    store.LogTabletError(run,search.Key,ex,pause?"paused":failed?"failed":"retry",search.Retry);
                     run=Save(run,next with { Searches=run.Searches.SetItem(search.Key,search), Requests=invalid?run.Requests:next.Requests,
                         Status=pause?TabletStatus.Paused:TabletStatus.Running, Owner=pause?"":run.Owner,
                         Error=pause?reason:null },failed || expired ? [row] : []);
@@ -356,6 +376,13 @@ internal sealed class TabletAnalysis(ProjectStore store, TabletFetch? fetch = nu
                 }
                 if (run.FullScan)
                 {
+                    if (page.Sent)
+                        store.LogTablet(run.Id,run.Plan.Base,"trade",new
+                        {
+                            search.Key, search.Attempts, page.Total, page.Ready, page.Truncated,
+                            operation=page.Prepared?"filters":search.Cursor==null?"search":"fetch",
+                            eligible=page.Offers.Length, more=page.Cursor!=null, page.Alternatives
+                        });
                     var spacing=page.Sent ? Math.Max(TradeMarket.SearchCooldown.TotalSeconds,run.SpacingSeconds*.95) : run.SpacingSeconds;
                     var ready=page.Ready;
                     if (page.Sent && (ready==null || ready<Now.AddSeconds(spacing))) ready=Now.AddSeconds(spacing);
@@ -381,6 +408,12 @@ internal sealed class TabletAnalysis(ProjectStore store, TabletFetch? fetch = nu
                     : TabletPricing.Observe(search.Key,links.Select(id=>offers[id]),run.SampleSize,
                         search.Truncated || page.Cursor!=null,Now,run.Results);
                 var changes=new List<TabletResult>{result};
+                if (run.FullScan && page.Cursor==null)
+                    store.LogTablet(run.Id,run.Plan.Base,"search-result",new
+                    {
+                        search.Key, search.Total, search.Truncated, result.Raw, result.Eligible,
+                        result.Sellers, result.Reason, priced=result.Price!=null
+                    });
                 if (phase==1 && run.Results.Count>0 && run.Searches.Values.Any(s=>s.Status==SearchStatus.Done && s.Key.Contains('|')))
                     changes.AddRange(Rebuild(next with { Offers=offers,Searches=run.Searches.SetItem(search.Key,search) })
                         .Where(r=>r.Size==2 && r.Key.Split('|').Contains(search.Key)));

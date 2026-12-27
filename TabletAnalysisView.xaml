@@ -16,7 +16,7 @@
   <ScrollViewer x:Name="Gallery" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
    <StackPanel>
     <TextBlock x:Name="ContextLabel" Style="{DynamicResource Heading}"/>
-    <TextBlock x:Name="SearchMode" Text="Single search · One live sample, then local ranking." Foreground="{DynamicResource MutedBrush}"/>
+    <TextBlock x:Name="SearchMode" Text="Quick sample · Up to 10 listings. Enable full scan to search every single and pair." Foreground="{DynamicResource MutedBrush}"/>
     <CheckBox x:Name="Batch" Click="Batch_Click" Margin="0,6" AutomationProperties.Name="Enable full scan with prior written approval from GGG">
      <TextBlock x:Name="BatchLabel" Text="Enable full scan. I have GGG’s prior written approval for automated trade searches." TextWrapping="Wrap"/>
     </CheckBox>
@@ -71,6 +71,10 @@
      </DockPanel>
      <TextBlock x:Name="Progress" Margin="0,6"/>
      <TextBlock x:Name="MarketStatus" Foreground="{DynamicResource GoldBrush}" Margin="0,0,0,6" AutomationProperties.LiveSetting="Polite"/>
+     <CheckBox x:Name="ReportBatch" IsChecked="{Binding IsChecked,ElementName=Batch,Mode=TwoWay}"
+               Click="ReportBatch_Click" Margin="0,0,0,6" Visibility="Collapsed">
+      <TextBlock x:Name="ReportBatchLabel" Text="{Binding Text,ElementName=BatchLabel}" TextWrapping="Wrap"/>
+     </CheckBox>
      <WrapPanel x:Name="Actions">
       <Button x:Name="Primary" Style="{DynamicResource PrimaryButton}" Click="Action_Click"/>
       <Button x:Name="FinishEarly" Content="Finish early" Click="Action_Click"

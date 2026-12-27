@@ -401,6 +401,61 @@ public sealed class TabletTests : IDisposable
     }
 
     [Fact]
+    public async Task AdditionalAbyssSearchKeepsMapAliasesAndVerifiesMagicListings()
+    {
+        var catalog=TabletCatalog.Current;
+        var plan=catalog.Plan(catalog.Bases.Single(b=>b.Name=="Abyss Tablet"),"Standard");
+        var stats=TradeMarket.ParsePriceStats("""
+            {"result":[{"id":"explicit","entries":[
+                {"id":"explicit.stat_1070816711","text":"Area contains an additional Abyss"},
+                {"id":"explicit.stat_1070816711","text":"Map contains an additional Abyss"},
+                {"id":"explicit.stat_3490187949","text":"Map contains # additional Abysses"},
+                {"id":"explicit.stat_57434274","text":"#% increased Experience gain"},
+                {"id":"explicit.stat_57434274","text":"#% increased Experience gain in Map"}
+            ]}]}
+            """);
+        const string key="TowerAbyssAdditionalChance";
+        var pair=TabletMarket.Query(plan,key+"|TowerExperienceGainIncrease1",stats);
+        Assert.Contains("explicit.stat_57434274",pair);
+        Assert.Contains("explicit.stat_1070816711",pair);
+        Assert.Contains("explicit.stat_3490187949",pair);
+        var groups=System.Text.Json.Nodes.JsonNode.Parse(pair)!["query"]!["stats"]!.AsArray();
+        Assert.Equal(2,groups.Single(g=>g!["type"]!.ToString()=="count")!["filters"]!.AsArray().Count);
+        var search=new TabletSearch(key);
+        var page=await TradeMarket.ReadTabletPage(plan,search,stats,(_,_,body)=>
+        {
+            Assert.Contains("explicit.stat_1070816711",body);
+            return Task.FromResult("""{"id":"example","total":277,"result":["one"]}""");
+        });
+        var fetched=await TradeMarket.ReadTabletPage(plan,search with { Cursor=page.Cursor },stats,(_,_,_)=>Task.FromResult("""
+            {"result":[{"id":"one","listing":{"price":{"amount":8,"currency":"chaos"}},
+                "item":{"baseType":"Abyss Tablet","frameType":1,"implicitMods":["Adds Abysses to a Map\n10 uses remaining"],
+                "explicitMods":["Map has 32% increased number of Rare Monsters","Map contains an additional Abyss"]}}]}
+            """));
+        var offer=Assert.Single(fetched.Offers);
+        Assert.Equal(key,Assert.Single(offer.Perfect));
+        Assert.Equal(8,offer.Amount);
+        Assert.Equal("Chaos Orb",offer.Currency);
+    }
+
+    [Fact]
+    public async Task TabletLogsExplainMissingFiltersWithoutRecordingListingData()
+    {
+        var plan=Plan(2);
+        var worker=new TabletAnalysis(Store,(p,s,t)=>
+        {
+            if (s.Key=="A") throw new TabletFilterException(new("A","Test roll",[]));
+            return Task.FromResult(new TabletPage([Offer("private-listing",3,"Exalted Orb",s.Key.Split('|'))],Sent:false));
+        });
+        await worker.Execute(plan,TabletAction.Analyze,fullScan:true);
+        var log=File.ReadAllText(Path.Combine(directory,"Logs","tablet-analysis.jsonl"));
+        Assert.Contains("Test roll",log);
+        Assert.Contains("search-error",log);
+        Assert.Contains("\"Failed\":1",log);
+        Assert.DoesNotContain("private-listing",log);
+    }
+
+    [Fact]
     public async Task ManualTradeStartsWithoutSamplesAndPublishesVerifiedPrices()
     {
         var catalog=TabletCatalog.Current;

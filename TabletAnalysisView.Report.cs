@@ -30,7 +30,8 @@ public partial class TabletAnalysisView
             Progress.Text=$"{run.Requests} HTTP requests · {elapsed:hh\\:mm\\:ss} elapsed{wait}";
             return;
         }
-        Progress.Text=$"{run.Done}/{run.Searches.Count} {(run.Local?"local checks":"searches")} · {run.Requests} HTTP requests · {run.Empty} empty · {run.Failed} failed\n"+
+        var empty=run.Local ? "unmatched in sample" : "without verified listings";
+        Progress.Text=$"{run.Done}/{run.Searches.Count} {(run.Local?"local checks":"searches")} · {run.Requests} HTTP requests · {run.Empty} {empty} · {run.Failed} failed\n"+
             $"{elapsed:hh\\:mm\\:ss} elapsed{eta}{wait}"+
             (run.Phase is 3 or 4?$" · {run.Position} estimates · batch {(run.Position+99)/100}":
              next!=null?$" · {run.Plan.Label(next.Key)}":"");
@@ -55,8 +56,9 @@ public partial class TabletAnalysisView
         {
             string target=m.Key==""?"Any perfect roll":p.Label(m.Key);
             MarketStatus.Text=m.Checked==null ? $"{target} · {m.Total?.ToString()??"Waiting for"} trade matches":
-                $"{target} · {m.Total} trade matches · {m.Returned} priced listings returned · {m.Matched} verified · {Stamp(m.Checked)}"+
-                (m.Matched==0?"\nNo verified listings in this sample. Try Search trade on a single or pair.":"");
+                $"{target} · {m.Total} trade matches · {m.Returned} priced listings returned · {m.Matched} verified · {Stamp(m.Checked)}";
+            if (m.Checked!=null && imported==null && !prior && run.Status==TabletStatus.Completed)
+                MarketStatus.Text+="\nUse Search trade on a row to check that combination directly.";
         }
         Phase.Text=(imported!=null?"Shared report":prior?"Last completed":"Current run")+" · "+run.State+" · "+run.Stage+
             (run.FinishedEarly?" · Finished early":"")+
@@ -68,6 +70,7 @@ public partial class TabletAnalysisView
         Primary.Content=ActionLabel(run);
         Primary.IsEnabled=worker.UsesMarket || ActionFor(run)!=TabletAction.Analyze || selected.Samples>0;
         Primary.Visibility=Show(!prior && imported==null);
+        ReportBatch.Visibility=Show(!prior && imported==null && worker.UsesMarket && run.Status==TabletStatus.Completed);
         Cancel.Visibility=Show(!prior && imported==null && run.Active);
         FinishEarly.Visibility=Show(!prior && imported==null && run.Active && run.FullScan && run.Phase<=2);
         Previous.Content=prior?"Current run":"Last completed";
@@ -169,16 +172,30 @@ public partial class TabletAnalysisView
         public string SearchName=>"Search trade for "+Name;
         public bool Priced=>Row.Price!=null;
         public string? Section=>section?"Unpriced":null;
-        public string Head=>Priced?$"#{rank.Rank}     {Price(Row.Price)}     ·     Score {rank.Score:0.##}":Row.Reason;
+        private bool NoMatch => Row.Size<=2 && Row.Reason=="Empty" && Row.Raw==0;
+        private string Reason
+        {
+            get
+            {
+                if (!NoMatch) return Row.Reason;
+                if (run.Local && run.Market?.Key!=Key) return "Not found in sample";
+                var total=run.Local ? run.Market?.Total : run.Searches.GetValueOrDefault(Key)?.Total;
+                return total==0 ? "No trade matches" : "No verified matches in returned listings";
+            }
+        }
+        public string Head=>Priced?$"#{rank.Rank}     {Price(Row.Price)}     ·     Score {rank.Score:0.##}":Reason;
         public string Name=>run.Plan.Label(Key);
-        public string Meta=>Row.At==default || !Priced && run.Searches.GetValueOrDefault(Key)?.Status==SearchStatus.Pending?"Awaiting sample":(Row.Size>2?"Estimate":"Observed")+" · "+Row.Quality+
+        public string Meta=>NoMatch && run.Local && run.Market?.Key!=Key ? $"Checked {run.Offers.Count} saved listings locally" :
+            Row.At==default || !Priced && run.Searches.GetValueOrDefault(Key)?.Status==SearchStatus.Pending?"Awaiting sample":(Row.Size>2?"Estimate":"Observed")+" · "+Row.Quality+
             (Row.At==default?"":$" · {Stamp(Row.At)}")+(Row.Truncated?" · Partial":"");
         public bool Expanded { get=>expanded.Contains(Key); set { if(value) expanded.Add(Key); else expanded.Remove(Key); } }
         public string Evidence
         {
             get
             {
-                var parts=new List<string>{Row.Reason};
+                var parts=new List<string>{Reason};
+                if (NoMatch && run.Local && run.Market?.Key!=Key)
+                    return $"{Reason}. This row was checked against the sample only. Market availability is unknown.";
                 if (Row.Size<=2)
                 {
                     parts.Add($"{Row.Raw} matches · {Row.Eligible} convertible · {Row.Sellers} after seller filtering · {Row.Sample.Length} used"+

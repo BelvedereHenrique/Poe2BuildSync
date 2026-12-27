@@ -73,6 +73,18 @@ internal static class TabletRender
             var fullTile=(Border)page.Tiles.Children[1];
             var fullButton=(Button)((StackPanel)Preview(fullTile).Children[1]).Children[0];
             Wait(()=>fullButton.IsEnabled);
+            var sampleTile=(Border)page.Tiles.Children[0];
+            var sampleButtons=(StackPanel)Preview(sampleTile).Children[1];
+            ((Button)sampleButtons.Children[1]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Wait(()=>page.ReportBatch.Visibility==Visibility.Visible);
+            Assert.Contains("unmatched in sample",page.Progress.Text);
+            page.ReportBatch.SetCurrentValue(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty,true);
+            page.ReportBatch.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal("Start full scan",page.Primary.Content);
+            page.ReportBatch.SetCurrentValue(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty,false);
+            page.ReportBatch.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal("Refresh sample",page.Primary.Content);
+            page.Return.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             var original=TradeMarket.Delay;
             try
             {

@@ -64,6 +64,7 @@ internal sealed record TabletPlan(string Version, string Base, string League, st
 
     // Singular/plural wording varies between trade listings and copied items.
     internal static string Canonical(string text) => Regex.Replace(text.Trim().ToLowerInvariant()
+        .Replace("gold found in map (gold piles)", "gold found in map")
         .Replace("an additional ", "1 additional ").Replace("a single additional ", "1 additional ")
         .Replace("abysses", "abyss").Replace("strongboxes", "strongbox").Replace("chests", "chest")
         .Replace("bosses", "boss").Replace("sentries", "sentry").Replace("+", ""),
