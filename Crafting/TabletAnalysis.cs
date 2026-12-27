@@ -287,6 +287,7 @@ internal sealed class TabletAnalysis(ProjectStore store, TabletFetch? fetch = nu
                     var message=ex switch
                     {
                         MarketDelay or NotSupportedException=>ex.Message,
+                        TradeQueryRejected rejected=>rejected.Explanation,
                         HttpRequestException { StatusCode: HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized }
                             =>"Trade denied access. Check permissions before resuming.",
                         HttpRequestException { StatusCode: {} code }=>$"Trade returned HTTP {(int)code}. Check the league or cancel and try a different search.",
@@ -361,7 +362,8 @@ internal sealed class TabletAnalysis(ProjectStore store, TabletFetch? fetch = nu
                         ex is System.Text.Json.JsonException or KeyNotFoundException or InvalidDataException);
                     var failures=search.Failures+1;
                     var failed=!pause && (invalid || failures>=4);
-                    var reason=auth ? "Permission denied. Check access before resuming." :
+                    var reason=ex is TradeQueryRejected rejected ? rejected.Explanation :
+                        auth ? "Permission denied. Check access before resuming." :
                         expired ? "Cursor expired" : invalid ? ex.Message : pause ? $"Trade query or response rejected ({code}). Check trade filters and league." : $"Search failed {code}";
                     search=search with { Error=reason, Failures=failures, Status=failed?SearchStatus.Failed:SearchStatus.Pending,
                         Retry=pause || failed ? null : Now.AddSeconds(1<<failures),

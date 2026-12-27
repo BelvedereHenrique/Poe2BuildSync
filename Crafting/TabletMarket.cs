@@ -20,7 +20,10 @@ internal record TabletLookupState(string Key,string Stage="Queued for trade",int
 
 internal static class TabletMarket
 {
-    // A blank key requests any one perfect roll for the single-search mode.
+    // Keep anonymous quick searches small even when a label expands to several IDs.
+    internal const int QuickFilterBudget = 18;
+
+    // A blank key samples a subset of filters. Prioritize this tablet's mechanics.
     // A selected row requires every line in that single or pair.
     internal static string Query(TabletPlan plan,string key,Dictionary<string,TradeStat[]> stats,
         Action<TabletFilterIssue>? reportFilter=null)
@@ -43,8 +46,12 @@ internal static class TabletMarket
         var index=stats.Where(kv=>kv.Key.StartsWith("explicit:",StringComparison.Ordinal))
             .SelectMany(kv=>kv.Value)
             .ToLookup(stat=>Shape(stat.Template));
-        foreach (var affix in plan.Affixes.Where(a=>ids.Length==0 || ids.Contains(a.Id)))
+        var targets=ids.Length==0
+            ? plan.Affixes.OrderBy(a=>a.Tag=="default")
+            : plan.Affixes.Where(a=>ids.Contains(a.Id));
+        foreach (var affix in targets)
         {
+            if (ids.Length==0 && filters.Count>=QuickFilterBudget) break;
             foreach (var line in affix.Lines)
             {
                 var candidates=index[Shape(line)].DistinctBy(stat=>stat.Id).ToArray();
@@ -61,7 +68,7 @@ internal static class TabletMarket
                 var alternatives=ids.Length>0 && candidates.Length>1 ? new JsonArray() : filters;
                 foreach (var stat in candidates)
                 {
-                    if (ids.Length==0 && !broadIds.Add(stat.Id)) continue;
+                    if (ids.Length==0 && (filters.Count>=QuickFilterBudget || !broadIds.Add(stat.Id))) continue;
                     // A shared ID may cover multiple target rolls on the same base.
                     bool presenceOnly=affix.LowerIsBetter || ids.Length==0 && candidates.Length>1;
                     alternatives.Add(Filter(stat,line,presenceOnly));

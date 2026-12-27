@@ -35,6 +35,32 @@ internal sealed record MarketCheck(string League, string Targets, string Link, i
         verifiedMatch && price > 0 && (budget == null || price <= budget) && craft is > 0 && (double)price < craft;
 }
 
+internal sealed class TradeQueryRejected : HttpRequestException
+{
+    internal int? TradeCode { get; }
+    internal bool TooComplex { get; }
+
+    internal TradeQueryRejected(string response)
+        : base("Trade rejected the search.", null, HttpStatusCode.BadRequest)
+    {
+        try
+        {
+            using var json=JsonDocument.Parse(response);
+            if (json.RootElement.ValueKind!=JsonValueKind.Object ||
+                !json.RootElement.TryGetProperty("error",out var error) || error.ValueKind!=JsonValueKind.Object) return;
+            if (error.TryGetProperty("code",out var code) && code.ValueKind==JsonValueKind.Number && code.TryGetInt32(out var value))
+                TradeCode=value;
+            TooComplex=error.TryGetProperty("message",out var message) && message.ValueKind==JsonValueKind.String &&
+                message.GetString()!.Contains("query is too complex",StringComparison.OrdinalIgnoreCase);
+        }
+        catch (JsonException) { } // A proxy can return an HTML error page.
+    }
+
+    internal string Explanation => TooComplex
+        ? "Trade rejected the search because it used too many filters (HTTP 400)."
+        : "Trade rejected the search (HTTP 400). Check the filters and league.";
+}
+
 internal sealed class MarketDelay(DateTimeOffset retry)
     : IOException($"Trade rate limit. Try again after {retry.ToLocalTime():HH:mm:ss}.")
 {
@@ -230,6 +256,8 @@ internal static partial class TradeMarket
                 throw new MarketDelay(_next);
             }
         }
+        if (response.StatusCode==HttpStatusCode.BadRequest && path.Contains("/search/"))
+            throw new TradeQueryRejected(await response.Content.ReadAsStringAsync(token));
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadAsStringAsync(token);
     }

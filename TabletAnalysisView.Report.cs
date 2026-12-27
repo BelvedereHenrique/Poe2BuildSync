@@ -54,7 +54,7 @@ public partial class TabletAnalysisView
         }
         if (run.Market is {} m)
         {
-            string target=m.Key==""?"Any perfect roll":p.Label(m.Key);
+            string target=m.Key==""?"Quick sample":p.Label(m.Key);
             MarketStatus.Text=m.Checked==null ? $"{target} · {m.Total?.ToString()??"Waiting for"} trade matches":
                 $"{target} · {m.Total} trade matches · {m.Returned} priced listings returned · {m.Matched} verified · {Stamp(m.Checked)}";
             if (m.Checked!=null && imported==null && !prior && run.Status==TabletStatus.Completed)

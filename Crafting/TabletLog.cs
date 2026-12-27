@@ -41,6 +41,8 @@ internal sealed partial class ProjectStore
             key, outcome, retry, stage = run.Market?.Stage ?? run.Stage,
             error = error.GetType().Name,
             httpStatus = (int?)(error as HttpRequestException)?.StatusCode,
+            tradeCode = (error as TradeQueryRejected)?.TradeCode,
+            rejection = (error as TradeQueryRejected)?.Explanation,
             filter = (error as TabletFilterException)?.Issue
         });
     }

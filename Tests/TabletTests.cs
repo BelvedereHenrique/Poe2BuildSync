@@ -401,6 +401,35 @@ public sealed class TabletTests : IDisposable
     }
 
     [Fact]
+    public void QuickSearchBoundsExpandedFiltersAcrossEveryTablet()
+    {
+        var catalog=TabletCatalog.Current;
+        var stats=catalog.Affixes.SelectMany(a=>a.Lines)
+            .SelectMany((line,i)=>new[]{new TradeStat($"explicit.a{i}",line),new TradeStat($"explicit.b{i}",line)})
+            .ToArray();
+        foreach (var item in catalog.Bases)
+        {
+            var plan=catalog.Plan(item,"Standard");
+            var body=TabletMarket.Query(plan,"",new() { ["explicit:test"]=stats });
+            var groups=System.Text.Json.Nodes.JsonNode.Parse(body)!["query"]!["stats"]!.AsArray();
+            var filters=groups.Single(g=>g!["type"]!.ToString()=="count")!["filters"]!.AsArray();
+            Assert.Equal(18,filters.Count);
+            Assert.Equal(filters.Count,filters.Select(f=>f!["id"]!.ToString()).Distinct().Count());
+            if (item.Name=="Abyss Tablet")
+                Assert.Contains(filters,f=>stats.Single(s=>s.Id==f!["id"]!.ToString()).Template=="Map contains an additional Abyss");
+        }
+    }
+
+    [Fact]
+    public void TradeComplexityErrorIsRecognizedWithoutLoggingRawResponses()
+    {
+        var error=new TradeQueryRejected("""{"error":{"code":2,"message":"Query is too complex. Please reduce the amount of filters used."}}""");
+        Assert.Equal(2,error.TradeCode);
+        Assert.True(error.TooComplex);
+        Assert.False(new TradeQueryRejected("<html>error</html>").TooComplex);
+    }
+
+    [Fact]
     public async Task AdditionalAbyssSearchKeepsMapAliasesAndVerifiesMagicListings()
     {
         var catalog=TabletCatalog.Current;
