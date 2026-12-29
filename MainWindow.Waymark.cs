@@ -19,7 +19,7 @@ public partial class MainWindow
     private void UpdateHome()
     {
         var shortcut = Shortcut(OverlayAction.PriceCheck);
-        HomeContext.Text = $"{ActiveProfile.Name}   ·   {(_settings.PriceCheckLeagueOverride is { Length: > 0 } league ? league : "Current league")}";
+        HomeContext.Text = $"{(ActiveProfile.CharacterAlias is {Length:>0} character ? character : ActiveProfile.Name)}   ·   {(_settings.EffectiveLeague is { Length: > 0 } league ? league : "Current league")}";
         PriceAction.Content = $"Price Check    {shortcut}";
         NavPrice.ToolTip = $"Check a drop in game with {shortcut}";
         HistoryHint.Text = $"Hover over an item in PoE2 and press {shortcut}, or paste an item in Price Check. Your last eight items will appear here.";
@@ -52,7 +52,7 @@ public partial class MainWindow
             NavPrice.IsChecked = true;
         }
         else if (_analysisOverlay is { } overlay)
-            overlay.PresentPriceCheck(overlay.DashboardAnchor, entry.Raw, _settings.PriceCheckLeagueOverride);
+            overlay.PresentPriceCheck(overlay.DashboardAnchor, entry.Raw, _settings.EffectiveLeague);
     }
 
     private void Paste_Click(object sender, RoutedEventArgs e)
@@ -79,7 +79,7 @@ public partial class MainWindow
         UpdateHome();
         var raw = _desktopItem ?? _recent.FirstOrDefault()?.Raw;
         _desktopItem = null;
-        var league = _settings.PriceCheckLeagueOverride;
+        var league = _settings.EffectiveLeague;
         if (raw == null && league == _desktopLeague) return;
         _desktopLeague = league;
         DesktopPrice.ShowItem(raw, league);
@@ -106,7 +106,8 @@ public partial class MainWindow
         UpdateScrolling(_settings.InterfaceSize / 100d);
         DesktopHost.Visibility = gear || crafting ? Visibility.Visible : Visibility.Collapsed;
         if (sender == NavHome) UpdateHome();
-        if (sender == NavPrice) ShowDesktopPrice();
+        if (sender == NavPrice && !(Guide.Navigating && DesktopPrice.HasItem && _desktopLeague == _settings.EffectiveLeague))
+            ShowDesktopPrice();
         if (_analysisOverlay is { } existing && !(crafting && DesktopHost.Children.Contains(existing.Crafting)))
             ReturnTool(existing);
         if (!gear && !crafting) return;
@@ -124,7 +125,7 @@ public partial class MainWindow
                 if (gear) RefreshDashboard();
                 else
                 {
-                    var league = _settings.PriceCheckLeagueOverride ?? "";
+                    var league = _settings.EffectiveLeague;
                     overlay.Crafting.Open(ActiveProfile, league);
                     if (league.Length == 0) _ = RefreshCraftingLeagueAsync(overlay);
                 }
@@ -136,6 +137,7 @@ public partial class MainWindow
 
     private void ConnectWaymark(ItemAnalysisOverlay overlay)
     {
+        ConnectGuide(overlay);
         overlay.EmptyRecent.Text = HistoryHint.Text;
         overlay.PriceButton.ToolTip = NavPrice.ToolTip;
         overlay.RecentChecks.ItemsSource = _recent;
@@ -143,7 +145,11 @@ public partial class MainWindow
         overlay.PriceCheck.ItemOpened += Remember;
         overlay.Opening += () =>
         {
-            if (DesktopHost.Children.Count != 0) NavHome.IsChecked = true;
+            Guide.Stop();
+            Wheel.Hide();
+            _returningTool=true;
+            try { if (DesktopHost.Children.Count != 0) NavHome.IsChecked = true; }
+            finally { _returningTool=false; }
         };
         overlay.Crafting.SectionChanged += tablets =>
         {
@@ -161,7 +167,7 @@ public partial class MainWindow
         overlay.PriceRequested += () =>
         {
             if (_recent.FirstOrDefault() is { } entry)
-                overlay.PresentPriceCheck(overlay.DashboardAnchor, entry.Raw, _settings.PriceCheckLeagueOverride);
+                overlay.PresentPriceCheck(overlay.DashboardAnchor, entry.Raw, _settings.EffectiveLeague);
             else overlay.ShowShortcutWarning($"Hover over a drop in PoE2 and press {Shortcut(OverlayAction.PriceCheck)}.");
         };
     }

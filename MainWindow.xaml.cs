@@ -45,6 +45,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        InitializeGuidance();
         SizePicker.ItemsSource = AppSettings.InterfaceSizes.Select(n => $"{n}%").ToArray();
         ResizeForScale(1.3);
         _sync = new BuildSyncService(_downloader);
@@ -114,6 +115,8 @@ public partial class MainWindow : Window
 
     private void Replay_Click(object sender, RoutedEventArgs e)
     {
+        Guide.Stop();
+        Tour.SetKeys(Shortcut(OverlayAction.Gear),Shortcut(OverlayAction.Analyze),Shortcut(OverlayAction.Crafting));
         Shell.Visibility = Visibility.Collapsed;
         Tour.Start(_settings.InterfaceSize);
     }
@@ -152,6 +155,7 @@ public partial class MainWindow : Window
         BuildsPage.Visibility = ReferenceEquals(sender, NavBuilds) ? Visibility.Visible : Visibility.Collapsed;
         SettingsPage.Visibility = ReferenceEquals(sender, NavSettings) ? Visibility.Visible : Visibility.Collapsed;
         AnalysisPage.Visibility = ReferenceEquals(sender, NavAnalysis) ? Visibility.Visible : Visibility.Collapsed;
+        if (!_loadingSettings && !_changingSection && !Guide.Navigating && !_returningTool) VisitDesktop();
         if (sender == NavSettings && !_loadingSettings) await LoadPriceLeaguesAsync();
     }
 
@@ -201,6 +205,8 @@ public partial class MainWindow : Window
         Workspace.IsEnabled = true;
         _loadingSettings = false;
         RegisterAnalysisHotkey();
+        LoadDisplay();
+        ApplyDisplay();
         BindShortcutEditors();
 
         VersionTextBlock.Text = $"Waymark {AppUpdater.CurrentVersion}";
@@ -394,6 +400,8 @@ public partial class MainWindow : Window
     {
         var stream = System.Windows.Application.GetResourceStream(new Uri("pack://application:,,,/app.ico"))!.Stream;
         var menu = new Forms.ContextMenuStrip();
+        menu.Items.Add("Tool launcher",null,(_,_)=>{ ShowFromTray(); Wheel_Click(this,new RoutedEventArgs()); });
+        menu.Items.Add("Reset overlay positions",null,(_,_)=>RestoreWindows_Click(this,new RoutedEventArgs()));
         menu.Items.Add("Open Waymark", null, (_, _) => ShowFromTray());
         _restartMenuItem = new Forms.ToolStripMenuItem("Restart to update", null, (_, _) => RestartForAppUpdate()) { Visible = false };
         menu.Items.Add(_restartMenuItem);
@@ -647,7 +655,7 @@ public partial class MainWindow : Window
     private void OpenCrafting(IntPtr anchor)
     {
         var overlay = GetOverlay();
-        var league = _settings.PriceCheckLeagueOverride ?? "";
+        var league = _settings.EffectiveLeague;
         overlay.PresentCrafting(anchor, ActiveProfile, league);
         if (league.Length == 0) _ = RefreshCraftingLeagueAsync(overlay);
     }
@@ -729,7 +737,24 @@ public partial class MainWindow : Window
     private async Task SelectProfileAsync(ItemAnalysisOverlay overlay, Guid id)
     {
         if (id == _settings.ActiveProfileId || !_settings.Profiles.Any(p => p.Id == id)) return;
+        var previousId = _settings.ActiveProfileId;
         _settings.ActiveProfileId = id;
+        try { await _configuration.SaveSettingsAsync(_settings); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _settings.ActiveProfileId = previousId;
+            RefreshDashboard();
+            overlay.DashboardView.ShowProfileStatus($"Could not switch profiles. {ex.Message}");
+            return;
+        }
+        _scan.Cancel();
+        _recent.Clear();
+        _desktopItem = _desktopLeague = null;
+        if (!Guide.Navigating) Guide.Stop();
+        DesktopPrice.BindItem(null,"");
+        overlay.PriceCheck.BindItem(null,"");
+        UpdateHome();
+        if (SettingsPage.IsVisible) _ = LoadPriceLeaguesAsync();
         overlay.ClearItemView();
         overlay.SetSaveProfile(ActiveProfile.Name);
         _analyzeAll = false;
@@ -791,14 +816,27 @@ public partial class MainWindow : Window
     private void RegisterAnalysisHotkey()
     {
         UpdateHome();
-        _analysisHotkey ??= new ItemAnalysisHotkey(Dispatcher, IsOverlayShortcutTarget, HandleOverlayShortcut);
+        if (_analysisHotkey==null)
+        {
+            _analysisHotkey=new ItemAnalysisHotkey(Dispatcher,IsOverlayShortcutTarget,HandleOverlayShortcut);
+            _analysisHotkey.LauncherReleased+=()=>_analysisOverlay?.Wheel.ReleaseSelection();
+        }
         var entries = OverlayShortcut.Defaults.Keys.ToDictionary(action => action, Shortcut);
+        if (!_settings.OverlayShortcuts.ContainsKey(nameof(OverlayAction.Launcher)))
+        {
+            // Migrate old bindings without taking over a key the player already uses.
+            var free = Enumerable.Range(1,24).Select(n=>"F"+n).Prepend("F9")
+                .First(k=>!entries.Any(p=>p.Key!=OverlayAction.Launcher && string.Equals(p.Value.Trim(),k,StringComparison.OrdinalIgnoreCase)));
+            entries[OverlayAction.Launcher] = free;
+            _settings.OverlayShortcuts[nameof(OverlayAction.Launcher)] = free;
+        }
         if (!OverlayShortcut.TryBuild(entries, out var bindings, out _))
         {
             _settings.OverlayShortcuts = new();
             OverlayShortcut.TryBuild(OverlayShortcut.Defaults, out bindings, out _);
         }
         _analysisHotkey.UpdateBindings(bindings);
+        LauncherButton.Content = $"Tools   ·   {Shortcut(OverlayAction.Launcher)}";
         var shortcut = Shortcut(OverlayAction.Analyze);
         var crafting = Shortcut(OverlayAction.Crafting);
         var dashboardShortcut = Shortcut(OverlayAction.Gear);
@@ -880,9 +918,10 @@ public partial class MainWindow : Window
             {
                 var raw = await ItemAnalysisHotkey.CopyItemTextAsync(gameWindow, _overlayLifetime.Token,
                     advanced: action == OverlayAction.PriceCheck);
-                if (_exiting || _analysisOverlay != overlay || overlay.IsVisible || !ItemAnalysisHotkey.IsForeground(gameWindow)) return;
+                if (_exiting || _analysisOverlay != overlay || overlay.IsVisible || profileId!=_settings.ActiveProfileId ||
+                    !ItemAnalysisHotkey.IsForeground(gameWindow)) return;
                 if (action == OverlayAction.PriceCheck)
-                    overlay.PresentPriceCheck(gameWindow, raw, _settings.PriceCheckLeagueOverride);
+                    overlay.PresentPriceCheck(gameWindow, raw, _settings.EffectiveLeague);
                 else if (raw != null && raw.Length <= 32768 && ItemAnalysis.ParseItem(raw) != null)
                 {
                     try

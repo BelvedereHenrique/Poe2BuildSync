@@ -9,6 +9,12 @@ public partial class MainWindow
 {
     private sealed record PriceLeagueChoice(string Id, string Label);
     private bool _loadingPriceLeagues;
+    private Guid _leagueEditorProfile;
+    private void LeagueScope_Click(object sender,RoutedEventArgs e)
+    {
+        PriceLeaguePicker.SelectedValue = InheritLeague.IsChecked == true
+            ? _settings.PriceCheckLeagueOverride : _settings.EffectiveLeague;
+    }
 
     private async Task LoadPriceLeaguesAsync()
     {
@@ -16,7 +22,11 @@ public partial class MainWindow
         _loadingPriceLeagues = true;
         PriceLeagueStatus.Text = "";
         var choices = new List<PriceLeagueChoice> { new("", "Follow current league") };
-        var saved = _settings.PriceCheckLeagueOverride;
+        var saved = _settings.EffectiveLeague;
+        _leagueEditorProfile = ActiveProfile.Id;
+        CharacterAlias.Text = ActiveProfile.CharacterAlias ?? "";
+        LeagueProfile.Text = $"Trade settings for {ActiveProfile.Name}   ·   Shared changes apply to all profiles without an override.";
+        InheritLeague.IsChecked = ActiveProfile.TradeLeague == null;
         try
         {
             PriceLeaguePicker.IsEnabled = false;
@@ -30,8 +40,10 @@ public partial class MainWindow
             PriceLeagueStatus.Text = "Could not load the trade leagues. Reopen Settings to retry.";
         }
         finally { _loadingPriceLeagues = false; PriceLeaguePicker.IsEnabled = true; }
-        if (!string.IsNullOrEmpty(saved) && choices.All(choice => choice.Id != saved))
-            choices.Add(new(saved, saved));
+        if (_leagueEditorProfile != ActiveProfile.Id) { await LoadPriceLeaguesAsync(); return; }
+        foreach (var id in new[]{saved,_settings.PriceCheckLeagueOverride})
+            if (!string.IsNullOrEmpty(id) && choices.All(choice => choice.Id != id))
+                choices.Add(new(id, id));
         PriceLeaguePicker.ItemsSource = choices;
         PriceLeaguePicker.SelectedValue = saved ?? "";
     }
@@ -40,7 +52,13 @@ public partial class MainWindow
     {
         if (_loadingPriceLeagues || PriceLeaguePicker.SelectedValue is not string league) return;
         var previous = _settings.PriceCheckLeagueOverride;
-        _settings.PriceCheckLeagueOverride = league;
+        var profile = ActiveProfile;
+        if (profile.Id != _leagueEditorProfile) { await LoadPriceLeaguesAsync(); return; }
+        var oldLeague = profile.TradeLeague;
+        var oldAlias = profile.CharacterAlias;
+        profile.CharacterAlias = CharacterAlias.Text.Trim();
+        profile.TradeLeague = InheritLeague.IsChecked == true ? null : league;
+        if (profile.TradeLeague == null) _settings.PriceCheckLeagueOverride = league;
         try
         {
             await _configuration.SaveSettingsAsync(_settings);
@@ -48,6 +66,8 @@ public partial class MainWindow
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             _settings.PriceCheckLeagueOverride = previous;
+            profile.TradeLeague = oldLeague;
+            profile.CharacterAlias = oldAlias;
             PriceLeagueStatus.Text = $"Could not save the league. {ex.Message}";
             return;
         }
@@ -58,7 +78,7 @@ public partial class MainWindow
 
     private async Task RefreshCraftingLeagueAsync(ItemAnalysisOverlay overlay)
     {
-        var setting = _settings.PriceCheckLeagueOverride;
+        var setting = _settings.EffectiveLeague;
         if (!string.IsNullOrEmpty(setting))
         {
             overlay.Crafting.UpdateTradeLeague(setting);
@@ -68,7 +88,7 @@ public partial class MainWindow
         try
         {
             var leagues = await TradeMarket.Leagues(_overlayLifetime.Token);
-            if (ReferenceEquals(_analysisOverlay, overlay) && _settings.PriceCheckLeagueOverride == setting)
+            if (ReferenceEquals(_analysisOverlay, overlay) && _settings.EffectiveLeague == setting)
                 overlay.Crafting.UpdateTradeLeague(TradeMarket.DefaultLeague(leagues));
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException or JsonException or

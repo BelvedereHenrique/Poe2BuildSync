@@ -306,6 +306,7 @@ public class CraftingTests
                 hooks.OperationPosted -= Posted;
                 startup?.Abort();
                 app.InitializeComponent();
+                GuidanceTests.CheckWorkflow(app);
                 TabletRender.Check();
                 CheckWelcomeTour();
                 var primary = new Button { Content = "Open gear dashboard", Style = (Style)app.FindResource("PrimaryButton") };

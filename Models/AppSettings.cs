@@ -10,6 +10,17 @@ public sealed class AppSettings
         set => _interfaceSize = InterfaceSizes.Contains(value) ? value : 130;
     }
     public bool WelcomeDismissed { get; set; }
+    public bool ToursDisabled { get; set; }
+    public bool ReduceMotion { get; set; }
+    public bool StrongContrast { get; set; }
+    public bool CompactControls { get; set; }
+    public int OverlayOpacity { get; set; } = 100;
+    public int OverlayInset { get; set; }
+    public bool FollowGameBounds { get; set; }
+    public bool LauncherList { get; set; }
+    public bool HoldLauncher { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string EffectiveLeague => Profiles.FirstOrDefault(p => p.Id == ActiveProfileId)?.TradeLeague ?? PriceCheckLeagueOverride ?? "";
     public Dictionary<string, string> OverlayShortcuts { get; set; } = new();
     public string PriceCheckLeagueOverride { get; set; } = "";
     public double TabletDelayMin { get; set; } = 3;
@@ -34,6 +45,8 @@ public sealed record OverlayPosition(double X, double Y, double Width = 0, doubl
 
 public sealed record CharacterProfile(Guid Id, string Name)
 {
+    public string? TradeLeague { get; set; }
+    public string? CharacterAlias { get; set; }
     public Guid? BuildId { get; set; }
     public string? VariantId { get; set; }
 }

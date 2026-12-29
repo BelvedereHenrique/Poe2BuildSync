@@ -12,6 +12,7 @@ public sealed class ConfigurationService
 
     private string SettingsPath => Path.Combine(_directory, "settings.json");
     private string BuildsPath => Path.Combine(_directory, "builds.json");
+    private bool _unreadable;
 
     public async Task<AppSettings> LoadSettingsAsync()
     {
@@ -20,9 +21,9 @@ public sealed class ConfigurationService
         {
             try
             {
-                return JsonSerializer.Deserialize<AppSettings>(await File.ReadAllTextAsync(SettingsPath)) ?? new();
+                return JsonSerializer.Deserialize<AppSettings>(await File.ReadAllTextAsync(SettingsPath)) ?? throw new JsonException();
             }
-            catch { }
+            catch { _unreadable = true; }
         }
 
         var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
@@ -38,6 +39,10 @@ public sealed class ConfigurationService
         try
         {
             Directory.CreateDirectory(_directory);
+            if (_unreadable)
+                throw new IOException("Original settings could not be read. They have been preserved.");
+            var backup = SettingsPath + ".before-guidance";
+            if (File.Exists(SettingsPath) && !File.Exists(backup)) File.Copy(SettingsPath, backup);
             var temp = SettingsPath + ".tmp";
             await File.WriteAllTextAsync(temp, JsonSerializer.Serialize(settings, JsonOptions));
             File.Move(temp, SettingsPath, overwrite: true);

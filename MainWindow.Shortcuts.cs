@@ -24,6 +24,7 @@ public partial class MainWindow
                 OverlayAction.PriceCheck => "Price check",
                 OverlayAction.CraftOfExile => "Import item into Craft of Exile 2",
                 OverlayAction.Crafting => "Toggle Crafting",
+                OverlayAction.Launcher => "Open tool launcher",
                 _ => "Open gear dashboard"
             };
             var row = new DockPanel { Margin = new Thickness(0,0,0,5) };
@@ -31,6 +32,23 @@ public partial class MainWindow
             System.Windows.Automation.AutomationProperties.SetName(input,label + " shortcut");
             DockPanel.SetDock(input,Dock.Right);
             row.Children.Add(input);
+            var reset = new System.Windows.Controls.Button { Content="Reset", Padding=new Thickness(9,3,9,3) };
+            reset.Click += (_,_)=>input.Text=OverlayShortcut.Defaults[action];
+            DockPanel.SetDock(reset,Dock.Right);
+            row.Children.Add(reset);
+            input.PreviewKeyDown += (_,args)=>
+            {
+                var key=args.Key == System.Windows.Input.Key.System ? args.SystemKey : args.Key;
+                var modifiers=System.Windows.Input.Keyboard.Modifiers;
+                if (key == System.Windows.Input.Key.Tab || key == System.Windows.Input.Key.Escape) return;
+                var candidate=new OverlayShortcut(System.Windows.Input.KeyInterop.VirtualKeyFromKey(key),
+                    OverlayShortcut.FromKeyboard(modifiers));
+                if (OverlayShortcut.TryParse(candidate.ToString(),out var parsed) && parsed==candidate)
+                {
+                    input.Text=candidate.ToString();
+                    args.Handled=true;
+                }
+            };
             row.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap });
             _shortcutEditors.Add(action,input);
             ShortcutEditors.Children.Add(row);
@@ -67,7 +85,12 @@ public partial class MainWindow
 
     private void HandleOverlayShortcut(OverlayAction action, IntPtr foreground)
     {
-        if (action == OverlayAction.Dismiss)
+        if (action == OverlayAction.Launcher)
+        {
+            if (!_exiting && ItemAnalysisHotkey.IsForeground(foreground))
+                GetOverlay().ToggleWheel(foreground);
+        }
+        else if (action == OverlayAction.Dismiss)
         {
             if (!_exiting && ItemAnalysisHotkey.IsForeground(foreground))
                 _analysisOverlay?.DismissTopLayer();

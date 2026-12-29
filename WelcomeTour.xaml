@@ -33,6 +33,7 @@
         <Rectangle Height="1" Fill="{StaticResource LineBrush}" Margin="0,18"/>
         <DockPanel>
           <Button x:Name="Next" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Click="Next_Click"/>
+          <Button Content="Skip all tours" DockPanel.Dock="Right" Click="SkipAll_Click"/>
           <Button x:Name="Back" Content="Back" HorizontalAlignment="Left" Click="Back_Click"/>
         </DockPanel>
       </StackPanel>

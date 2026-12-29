@@ -1,0 +1,33 @@
+<Canvas x:Class="Poe2BuildSync.Spotlight" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Visibility="Collapsed" ClipToBounds="True"
+        Panel.ZIndex="20" KeyboardNavigation.TabNavigation="Cycle">
+  <Border x:Name="Shield" Background="Transparent"/>
+  <Path x:Name="Mask" Fill="#BD000000"/>
+  <Rectangle x:Name="Ring" RadiusX="6" RadiusY="6" Stroke="{StaticResource GoldBrush}" StrokeThickness="2"
+             IsHitTestVisible="False"/>
+  <Border x:Name="Card" Width="368" Background="#211F1B" BorderBrush="{StaticResource GoldDimBrush}"
+          BorderThickness="1" CornerRadius="6" Padding="16,14,16,12" KeyboardNavigation.TabNavigation="Cycle">
+    <StackPanel>
+      <DockPanel>
+        <TextBlock Text="◇   WAYMARK GUIDE" Foreground="{StaticResource GoldBrush}" FontWeight="SemiBold" FontSize="12"/>
+        <TextBlock x:Name="Count" HorizontalAlignment="Right" FontSize="12" Foreground="{StaticResource MutedBrush}"/>
+      </DockPanel>
+      <TextBlock x:Name="Title" FontSize="21" FontFamily="{StaticResource SerifFont}" Foreground="{StaticResource GoldBrush}"
+                 TextWrapping="Wrap" Margin="0,9,0,5" AutomationProperties.LiveSetting="Polite"/>
+      <ScrollViewer x:Name="BodyScroll" VerticalScrollBarVisibility="Auto" MaxHeight="112">
+        <TextBlock x:Name="Body" TextWrapping="Wrap" LineHeight="21" FontSize="15"/>
+      </ScrollViewer>
+      <DockPanel Margin="-3,12,-3,0">
+        <Button x:Name="Next" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Click="Next_Click"/>
+        <Button x:Name="Back" Content="Back" HorizontalAlignment="Left" Click="Back_Click"/>
+      </DockPanel>
+      <Border Background="{StaticResource LineBrush}" Height="1" Margin="0,10,0,6"/>
+      <DockPanel Margin="-3,0">
+        <Button Content="Skip all tours" DockPanel.Dock="Right" Padding="6,3" FontSize="13" BorderThickness="0" Background="Transparent"
+                Foreground="{StaticResource MutedBrush}" Click="SkipAll_Click"/>
+        <Button Content="Skip this tour" HorizontalAlignment="Left" Padding="6,3" FontSize="13" BorderThickness="0" Background="Transparent"
+                Foreground="{StaticResource MutedBrush}" Click="Skip_Click"/>
+      </DockPanel>
+    </StackPanel>
+  </Border>
+</Canvas>

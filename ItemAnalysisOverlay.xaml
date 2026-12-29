@@ -61,6 +61,7 @@
               ToolTip="Drag to move · Right-click to reset size and position" AutomationProperties.Name="Overlay title bar">
         <Border Background="{StaticResource GoldDimBrush}" Width="56" Height="4" CornerRadius="2" VerticalAlignment="Center"/>
       </Border>
+      <Button Content="◇  Tools" Padding="6,1" HorizontalAlignment="Left" Click="Tools_Click" Margin="0,1,0,0"/>
       <Button x:Name="CloseOverlayButton" HorizontalAlignment="Right" Width="36" Margin="0,1,-14,0"
               Click="Close_Click" Cursor="Hand" ToolTip="Close overlay (Space)" AutomationProperties.Name="Close overlay">
         <Button.Template>
@@ -284,5 +285,7 @@
     <Thumb Style="{StaticResource Corner}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Cursor="SizeNESW">
       <Thumb.LayoutTransform><RotateTransform Angle="270"/></Thumb.LayoutTransform>
     </Thumb>
+    <local:Spotlight x:Name="Guide"/>
+    <local:ToolWheel x:Name="Wheel"/>
   </Grid>
 </Window>

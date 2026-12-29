@@ -16,6 +16,8 @@ internal sealed class ItemAnalysisHotkey(Dispatcher dispatcher,
     private KeyboardHook? _hookCallback;
     private IntPtr _hook;
     private readonly ShortcutState _keys = new();
+    internal event Action? LauncherReleased;
+    private int? _launcherKey;
     internal void UpdateBindings(Dictionary<OverlayShortcut, OverlayAction> bindings) => _keys.Bindings = bindings;
     public int RegistrationError { get; private set; }
 
@@ -51,8 +53,20 @@ internal sealed class ItemAnalysisHotkey(Dispatcher dispatcher,
             var input = Marshal.PtrToStructure<KeyboardHookData>(data);
             const uint injected = 0x10;
             const uint keyUp = 0x80;
-            if ((input.Flags & injected) == 0 &&
-                _keys.Handle((int)input.Key, (input.Flags & keyUp) != 0, QueueShortcut))
+            if ((input.Flags & injected) != 0) return CallNextHookEx(IntPtr.Zero, code, message, data);
+            int key=(int)input.Key;
+            bool up=(input.Flags & keyUp)!=0;
+            if (up && key==_launcherKey)
+            {
+                _launcherKey=null;
+                dispatcher.BeginInvoke(()=>LauncherReleased?.Invoke());
+            }
+            if (_keys.Handle(key, up, action =>
+            {
+                var accepted=QueueShortcut(action);
+                if (accepted && action==OverlayAction.Launcher) _launcherKey=key;
+                return accepted;
+            }))
                 return new IntPtr(1);
         }
         return CallNextHookEx(IntPtr.Zero, code, message, data);

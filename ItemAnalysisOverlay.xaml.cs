@@ -38,6 +38,54 @@ public partial class ItemAnalysisOverlay : Window
     }
 
     internal event Action? Opening;
+    internal event Action? PageShown;
+    internal AppSettings Preferences { get; set; } = new();
+    private bool _wheelOnly;
+
+    private void Tools_Click(object sender,RoutedEventArgs e) => ToggleWheel(DashboardAnchor,false);
+    internal void ToggleWheel(IntPtr anchor,bool fromKey=true)
+    {
+        if (Wheel.IsVisible) { CloseWheel(); return; }
+        Guide.Stop();
+        _wheelOnly = !IsVisible;
+        if (_wheelOnly)
+        {
+            Opening?.Invoke();
+            DashboardAnchor = _gameWindow = anchor;
+            Start_Click(this,new RoutedEventArgs());
+            if (ActualHeight<460)
+            {
+                SizeToContent=SizeToContent.Manual;
+                Height=Math.Min(480,MaxHeight);
+                var dpi=VisualTreeHelper.GetDpi(this);
+                Top=Math.Clamp(Top,_workArea.Top/dpi.DpiScaleY,
+                    Math.Max(_workArea.Top/dpi.DpiScaleY,_workArea.Bottom/dpi.DpiScaleY-Height));
+            }
+        }
+        Guide.Stop();
+        Wheel.Open(Preferences.LauncherList,fromKey && Preferences.HoldLauncher);
+    }
+    private void CloseWheel()
+    {
+        Wheel.Hide();
+        if (_wheelOnly) Dismiss();
+        _wheelOnly = false;
+    }
+    internal void Launch(ToolPage page)
+    {
+        _wheelOnly=false;
+        switch(page)
+        {
+            case ToolPage.Home: Start_Click(this,new()); break;
+            case ToolPage.Price: Price_Click(this,new()); break;
+            case ToolPage.Gear: Home_Click(this,new()); break;
+            case ToolPage.Crafting: Crafting_Click(this,new()); break;
+            case ToolPage.Tablets: Tablet_Click(this,new()); break;
+            case ToolPage.Analysis: Compare_Click(this,new()); break;
+            case ToolPage.Builds: BuildRequested?.Invoke(); break;
+            case ToolPage.Settings: SettingsRequested?.Invoke(); break;
+        }
+    }
     internal event Action? BuildRequested;
     internal event Action? PriceRequested;
 
@@ -47,6 +95,7 @@ public partial class ItemAnalysisOverlay : Window
         StartPanel.Visibility = Visibility.Visible;
         EmptyRecent.Visibility = RecentChecks.HasItems ? Visibility.Collapsed : Visibility.Visible;
         Place(DashboardAnchor, false);
+        if (!_wheelOnly) PageShown?.Invoke();
     }
 
     private void Build_Click(object sender, RoutedEventArgs e) => BuildRequested?.Invoke();
@@ -124,6 +173,7 @@ public partial class ItemAnalysisOverlay : Window
         PriceCheck.Visibility = Visibility.Visible;
         Place(gameWindow, expanded: true);
         PriceCheck.ShowItem(raw, league);
+        PageShown?.Invoke();
     }
 
     private void PresentExpanded(IntPtr anchor, bool crafting)
@@ -142,6 +192,7 @@ public partial class ItemAnalysisOverlay : Window
         Crafting.Visibility = crafting ? Visibility.Visible : Visibility.Collapsed;
         BackToItem.Visibility = _hasItemView ? Visibility.Visible : Visibility.Collapsed;
         Place(anchor, expanded: true);
+        PageShown?.Invoke();
     }
 
     private void Home_Click(object sender, RoutedEventArgs e) => HomeRequested?.Invoke();
@@ -158,6 +209,7 @@ public partial class ItemAnalysisOverlay : Window
         ItemPanel.Visibility = Visibility.Visible;
         BackToItem.Visibility = Visibility.Collapsed;
         Place(DashboardAnchor, expanded: false);
+        PageShown?.Invoke();
     }
 
     private void Save_Click(object sender, RoutedEventArgs e)
@@ -192,10 +244,22 @@ public partial class ItemAnalysisOverlay : Window
     public ItemAnalysisOverlay()
     {
         InitializeComponent();
+        InitializeShade();
+        Deactivated+=(_,_)=> { if (Wheel.IsVisible) CloseWheel(); };
+        Wheel.Selected += Launch;
+        Wheel.Cancelled += CloseWheel;
+        IsVisibleChanged += (_,_)=> { if (!IsVisible) { Wheel.Hide(); Guide.Stop(); _wheelOnly=false; } };
+        bool suppressSpace = false;
         Crafting.SectionChanged += _ => { if (IsVisible) HighlightPage(); };
         Closed += (_, _) => CancelArtwork();
         PreviewKeyDown += (_, e) =>
         {
+            if (Wheel.IsVisible || Guide.Active)
+            {
+                if (e.Key==Key.Space) suppressSpace=true;
+                e.Handled = Wheel.IsVisible ? Wheel.HandleKey(e) : Guide.HandleKey(e);
+                return;
+            }
             if (e.Key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None)
             {
                 e.Handled = true;
@@ -205,6 +269,7 @@ public partial class ItemAnalysisOverlay : Window
         };
         PreviewKeyUp += (_, e) =>
         {
+            if(e.Key==Key.Space && suppressSpace) { suppressSpace=false; e.Handled=true; return; }
             if (e.Key != Key.Space || e.OriginalSource is System.Windows.Controls.TextBox) return;
             e.Handled = true;
             Dismiss();
@@ -237,7 +302,9 @@ public partial class ItemAnalysisOverlay : Window
         MessageText.Visibility = string.IsNullOrEmpty(message) ? Visibility.Collapsed : Visibility.Visible;
         ShowArtwork(comparisons, item);
         ResultsScroll.ScrollToTop();
-        return Place(gameWindow, expanded: false);
+        var placed=Place(gameWindow, expanded: false);
+        if (placed) PageShown?.Invoke();
+        return placed;
     }
 
     private double _scale = 1.3;
@@ -348,7 +415,6 @@ public partial class ItemAnalysisOverlay : Window
         var handle = new WindowInteropHelper(this).EnsureHandle();
         var screen = Forms.Screen.FromHandle(anchor);
         var screenArea = screen.WorkingArea;
-        _workArea = screenArea;
         var crafting = Crafting.Visibility == Visibility.Visible;
         _positionKey = screen.DeviceName + (StartPanel.Visibility == Visibility.Visible ? "/home" : crafting ? "/crafting" : PriceCheck.Visibility == Visibility.Visible
             ? "/price" : expanded ? "/gear" : "/analysis");
@@ -356,13 +422,23 @@ public partial class ItemAnalysisOverlay : Window
         const uint noSizeOrActivation = 0x0001 | 0x0004 | 0x0010;
         const uint placeTopmost = 0x0001 | 0x0010 | 0x0040; // NoSize, NoActivate, ShowWindow
         var topmost = new IntPtr(-1);
-        if (GetWindowRect(anchor, out var gameRect))
+        var clientArea=Preferences.FollowGameBounds ? ClientArea(anchor) : default;
+        if (clientArea.Width>=520 && clientArea.Height>=380 && screenArea.Contains(clientArea))
+            area=clientArea;
+        else if (GetWindowRect(anchor, out var gameRect))
         {
             var gameArea = System.Drawing.Rectangle.FromLTRB(gameRect.Left, gameRect.Top, gameRect.Right, gameRect.Bottom);
             var visibleGameArea = System.Drawing.Rectangle.Intersect(area, gameArea);
             if (visibleGameArea.Width > 0 && visibleGameArea.Height > 0) area = visibleGameArea;
         }
 
+        if (Preferences.FollowGameBounds && area.Width>=520 && area.Height>=380) screenArea=area;
+        int inset=Math.Clamp(Preferences.OverlayInset,0,Math.Max(0,Math.Min(80,Math.Min(screenArea.Width-520,screenArea.Height-380)/2)));
+        screenArea.Inflate(-inset,-inset);
+        area=System.Drawing.Rectangle.Intersect(area,screenArea);
+        if (area.Width<=0 || area.Height<=0) area=screenArea;
+        _workArea=screenArea;
+        Opacity=Math.Clamp(Preferences.OverlayOpacity,70,100)/100d;
         // Move the hidden window to the game's monitor first so its size reflects that monitor's DPI.
         SetWindowPos(handle, IntPtr.Zero, area.Left, area.Top, 0, 0, noSizeOrActivation);
         var dpi = VisualTreeHelper.GetDpi(this);
@@ -442,6 +518,8 @@ public partial class ItemAnalysisOverlay : Window
     internal void DismissTopLayer()
     {
         if (!IsVisible) return;
+        if (Wheel.IsVisible) { CloseWheel(); return; }
+        if (Guide.Active) { Guide.Stop(); return; }
         if (OpenPicker(this) is { } picker)
         {
             picker.IsDropDownOpen = false;

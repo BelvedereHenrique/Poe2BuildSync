@@ -33,6 +33,8 @@
           <RadioButton x:Name="NavCrafting" Style="{StaticResource WaymarkNav}" Content="Crafting" Tag="&#xE90F;" GroupName="Nav" Checked="Nav_Checked"/>
           <RadioButton x:Name="NavTablets" Style="{StaticResource WaymarkNav}" Content="Tablet Analysis" Tag="&#xE8A1;" GroupName="Nav" Checked="Nav_Checked"/>
           <RadioButton x:Name="NavBuilds" Style="{StaticResource WaymarkNav}" Content="Build Sync" Tag="&#xE895;" GroupName="Nav" Checked="Nav_Checked"/>
+          <Button x:Name="LauncherButton" Content="Tool wheel" Click="Wheel_Click" Margin="12,20,12,4"/>
+          <Button Content="Guide this page" Click="Guide_Click" Margin="12,2" Background="Transparent"/>
         </StackPanel>
         </ScrollViewer>
       </DockPanel>
@@ -113,7 +115,7 @@
       <Grid x:Name="DesktopHost" Grid.Row="1" Visibility="Collapsed" Margin="16,12"/>
       <DockPanel x:Name="PricePage" Grid.Row="1" Visibility="Collapsed" Margin="16,12">
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-          <Button Content="Paste item" Style="{StaticResource PrimaryButton}" Click="Paste_Click"/>
+          <Button x:Name="PasteButton" Content="Paste item" Style="{StaticResource PrimaryButton}" Click="Paste_Click"/>
           <TextBlock x:Name="PasteHint" Margin="10,0" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
         </DockPanel>
         <local:PriceCheckView x:Name="DesktopPrice"/>
@@ -285,6 +287,33 @@
                   AutomationProperties.Name="App and overlay size" SelectionChanged="SizePicker_Changed"/>
         <Button Content="Replay welcome tour" Click="Replay_Click"/>
       </WrapPanel>
+      <ContentControl Style="{StaticResource SectionHeader}" Content="Guidance and launcher" Margin="0,0,0,8"/>
+      <WrapPanel Margin="0,0,0,10">
+        <CheckBox x:Name="ShowTours" Content="Guide every visit" VerticalAlignment="Center" Click="Guidance_Click" Margin="0,0,18,0"/>
+        <Button Content="Try Price Check tour" Click="TryPrice_Click"/>
+        <CheckBox x:Name="ListLauncher" Content="Use a list instead of the wheel" Margin="14,0,0,0" VerticalAlignment="Center"/>
+        <CheckBox x:Name="HoldLauncher" Content="Hold and release to select in game" Margin="14,0,0,0" VerticalAlignment="Center"/>
+      </WrapPanel>
+      <ContentControl Style="{StaticResource SectionHeader}" Content="Display and windows" Margin="0,4,0,8"/>
+      <WrapPanel Margin="0,0,0,10">
+        <CheckBox x:Name="Contrast" Content="High contrast" Margin="0,0,18,0"/>
+        <CheckBox x:Name="Compact" Content="Compact buttons" Margin="0,0,18,0"/>
+        <CheckBox x:Name="Motion" Content="Reduce motion" Margin="0,0,18,0"/>
+        <CheckBox x:Name="GameBounds" Content="Fit overlay to game window"/>
+      </WrapPanel>
+      <WrapPanel Margin="0,0,0,8">
+        <TextBlock Text="Overlay opacity" VerticalAlignment="Center"/>
+        <Slider x:Name="OpacityPicker" Minimum="70" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Width="110" Margin="12,0" VerticalAlignment="Center" AutomationProperties.Name="Overlay opacity"/>
+        <TextBlock Text="{Binding Value,ElementName=OpacityPicker,StringFormat={}{0}%}" VerticalAlignment="Center"/>
+        <TextBlock Text="Edge inset" Margin="24,0,0,0" VerticalAlignment="Center"/>
+        <Slider x:Name="InsetPicker" Minimum="0" Maximum="80" TickFrequency="4" IsSnapToTickEnabled="True" Width="110" Margin="12,0" VerticalAlignment="Center" AutomationProperties.Name="Edge inset"/>
+        <TextBlock Text="{Binding Value,ElementName=InsetPicker,StringFormat={}{0} px}" VerticalAlignment="Center"/>
+      </WrapPanel>
+      <WrapPanel Margin="0,0,0,18">
+        <Button Content="Apply display and launcher" Style="{StaticResource PrimaryButton}" Click="ApplyDisplay_Click"/>
+        <Button Content="Reset overlay positions" Click="RestoreWindows_Click"/>
+        <Button Content="Undo edits" Click="UndoDisplay_Click"/>
+      </WrapPanel>
       <ContentControl Style="{StaticResource SectionHeader}" Content="Shortcuts" Margin="0,0,0,10"/>
       <StackPanel Margin="0,0,0,18">
         <TextBlock Text="Shortcuts work in PoE2 and in the overlay. Use Ctrl+Shift+D or F10 format." Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"/>
@@ -297,11 +326,16 @@
       </StackPanel>
       <ContentControl Style="{StaticResource SectionHeader}" Content="Trade and crafting" Margin="0,0,0,10"/>
       <StackPanel Margin="0,0,0,18">
-        <TextBlock Text="Trade league" Foreground="{StaticResource MutedBrush}" Margin="3,0,0,6"/>
+        <TextBlock x:Name="LeagueProfile" Foreground="{StaticResource MutedBrush}" Margin="3,0,0,6"/>
+        <WrapPanel Margin="0,0,0,8">
+          <TextBlock Text="In-game character" VerticalAlignment="Center" Margin="3,0,12,0"/>
+          <TextBox x:Name="CharacterAlias" Width="220" MaxLength="64" AutomationProperties.Name="In-game character"/>
+          <CheckBox x:Name="InheritLeague" Content="Use shared league" Margin="16,0,0,0" VerticalAlignment="Center" Click="LeagueScope_Click"/>
+        </WrapPanel>
         <WrapPanel>
           <ComboBox x:Name="PriceLeaguePicker" Style="{StaticResource VariantPicker}" MinWidth="250"
                     DisplayMemberPath="Label" SelectedValuePath="Id" AutomationProperties.Name="Trade league"/>
-          <Button Content="Save league" Click="SavePriceLeague_Click"/>
+          <Button Content="Save character and league" Click="SavePriceLeague_Click"/>
         </WrapPanel>
         <TextBlock x:Name="PriceLeagueStatus" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="3,5,0,0"/>
       </StackPanel>
@@ -398,5 +432,7 @@
   </local:ChamferBorder>
   </ScrollViewer>
   <local:WelcomeTour x:Name="Tour" Visibility="Collapsed" Dismissed="Tour_Dismissed" SizeChosen="Tour_SizeChosen"/>
+  <local:Spotlight x:Name="Guide"/>
+  <local:ToolWheel x:Name="Wheel"/>
   </Grid>
 </Window>

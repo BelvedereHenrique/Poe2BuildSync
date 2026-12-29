@@ -6,14 +6,19 @@
   <Application.Resources>
     <!-- Palette: Charcoal surfaces and warm gold actions -->
     <SolidColorBrush x:Key="SidebarBrush" Color="#24221F"/>
-    <SolidColorBrush x:Key="ContentBrush" Color="#151514"/>
+    <Color x:Key="WaymarkContent">#151514</Color>
+    <Color x:Key="WaymarkText">#F0ECE5</Color>
+    <Color x:Key="WaymarkMuted">#BEBBB5</Color>
+    <Color x:Key="WaymarkLine">#3A3833</Color>
+    <Thickness x:Key="WaymarkPadding">16,7,16,7</Thickness>
+    <SolidColorBrush x:Key="ContentBrush" Color="{DynamicResource WaymarkContent}"/>
     <SolidColorBrush x:Key="PanelBrush" Color="#23221F"/>
     <SolidColorBrush x:Key="InputBrush" Color="#10100F"/>
-    <SolidColorBrush x:Key="LineBrush" Color="#3A3833"/>
+    <SolidColorBrush x:Key="LineBrush" Color="{DynamicResource WaymarkLine}"/>
     <SolidColorBrush x:Key="GoldBrush" Color="#EFC484"/>
     <SolidColorBrush x:Key="GoldDimBrush" Color="#806240"/>
-    <SolidColorBrush x:Key="TextBrush" Color="#F0ECE5"/>
-    <SolidColorBrush x:Key="MutedBrush" Color="#BEBBB5"/>
+    <SolidColorBrush x:Key="TextBrush" Color="{DynamicResource WaymarkText}"/>
+    <SolidColorBrush x:Key="MutedBrush" Color="{DynamicResource WaymarkMuted}"/>
     <SolidColorBrush x:Key="AccentBrush" Color="#EFC484"/>
     <SolidColorBrush x:Key="AccentActiveBrush" Color="#FFDFAC"/>
     <SolidColorBrush x:Key="NavActiveBrush" Color="#393126"/>
@@ -80,7 +85,7 @@
       <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
       <Setter Property="FontFamily" Value="Segoe UI"/>
       <Setter Property="FontSize" Value="14"/>
-      <Setter Property="Padding" Value="16,7"/>
+      <Setter Property="Padding" Value="{DynamicResource WaymarkPadding}"/>
       <Setter Property="Margin" Value="3"/>
       <Setter Property="Cursor" Value="Hand"/>
 

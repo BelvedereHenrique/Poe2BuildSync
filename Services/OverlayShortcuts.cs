@@ -1,19 +1,25 @@
 namespace Poe2BuildSync.Services;
 
-internal enum OverlayAction { Analyze, PriceCheck, CraftOfExile, Crafting, Gear, Dismiss }
+internal enum OverlayAction { Analyze, PriceCheck, CraftOfExile, Crafting, Gear, Launcher, Dismiss }
 
 [Flags]
 internal enum ShortcutModifiers { None = 0, Ctrl = 1, Shift = 2, Alt = 4, Win = 8 }
 
 internal readonly record struct OverlayShortcut(int Key, ShortcutModifiers Modifiers)
 {
+    internal static ShortcutModifiers FromKeyboard(System.Windows.Input.ModifierKeys modifiers) =>
+        (modifiers.HasFlag(System.Windows.Input.ModifierKeys.Control) ? ShortcutModifiers.Ctrl : 0) |
+        (modifiers.HasFlag(System.Windows.Input.ModifierKeys.Shift) ? ShortcutModifiers.Shift : 0) |
+        (modifiers.HasFlag(System.Windows.Input.ModifierKeys.Alt) ? ShortcutModifiers.Alt : 0) |
+        (modifiers.HasFlag(System.Windows.Input.ModifierKeys.Windows) ? ShortcutModifiers.Win : 0);
     internal static IReadOnlyDictionary<OverlayAction, string> Defaults { get; } = new Dictionary<OverlayAction, string>
     {
         [OverlayAction.Analyze] = "Ctrl+Shift+D",
         [OverlayAction.PriceCheck] = "Ctrl+D",
         [OverlayAction.CraftOfExile] = "Ctrl+Shift+E",
         [OverlayAction.Crafting] = "F10",
-        [OverlayAction.Gear] = "F11"
+        [OverlayAction.Gear] = "F11",
+        [OverlayAction.Launcher] = "F9"
     };
 
     internal static bool TryParse(string text, out OverlayShortcut shortcut)

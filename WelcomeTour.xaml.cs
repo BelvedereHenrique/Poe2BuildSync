@@ -6,7 +6,13 @@ namespace Poe2BuildSync;
 
 public partial class WelcomeTour : System.Windows.Controls.UserControl
 {
-    private static readonly (string Title, string Text, string Key, string Hint)[] Steps =
+    internal void SetKeys(string gear, string analyze, string craft)
+    {
+        Steps[0].Key = gear;
+        Steps[1].Key = analyze;
+        Steps[2].Key = craft;
+    }
+    private readonly (string Title, string Text, string Key, string Hint)[] Steps =
     [
         ("Welcome to Waymark",
          "In Build Sync, give your build a name and paste its Mobalytics link. Choose Add Build to sync it, then select your active variant in Compare.",
@@ -22,6 +28,12 @@ public partial class WelcomeTour : System.Windows.Controls.UserControl
     private int _step;
     public event EventHandler? Dismissed;
     public event Action<int>? SizeChosen;
+    internal event Action? SkipAll;
+    private void SkipAll_Click(object sender, RoutedEventArgs e)
+    {
+        SkipAll?.Invoke();
+        Dismiss_Click(sender, e);
+    }
 
     public WelcomeTour()
     {

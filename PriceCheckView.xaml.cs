@@ -20,6 +20,11 @@ public partial class PriceCheckView : System.Windows.Controls.UserControl
     private static readonly ItemIconService Icons = new();
     private PriceItem? _item;
     private MarketCheck? _result;
+    internal bool HasItem => _item != null;
+    internal bool HasCurrentResult => _result != null && MarketLoader.Visibility != Visibility.Visible &&
+        Stale.Visibility != Visibility.Visible && Review.Visibility != Visibility.Visible;
+    internal FrameworkElement GuideFilter => _filterInputs.FirstOrDefault(x =>
+        x.Min?.IsVisible == true && x.Filter.Group.StartsWith("stat:")).Min ?? (FrameworkElement)FilterScroll;
     private string? _league;
     private readonly List<(PriceFilter Filter, CheckBox Selection, TextBox? Min, TextBox? Max, ComboBox? Option)> _filterInputs = [];
     private sealed record TradeOption(string Id, string Label);
@@ -383,7 +388,7 @@ public partial class PriceCheckView : System.Windows.Controls.UserControl
 
     private void MarketLoader_VisibilityChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
-        var spin = MarketLoader.IsVisible && SystemParameters.ClientAreaAnimation
+        var spin = MarketLoader.IsVisible && SystemParameters.ClientAreaAnimation && TryFindResource("ReduceMotion") is not true
             ? new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1.6)) { RepeatBehavior = RepeatBehavior.Forever }
             : null;
         OrbitRotation.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty, spin);
