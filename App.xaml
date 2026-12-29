@@ -10,19 +10,23 @@
     <Color x:Key="WaymarkText">#F0ECE5</Color>
     <Color x:Key="WaymarkMuted">#BEBBB5</Color>
     <Color x:Key="WaymarkLine">#3A3833</Color>
+    <Color x:Key="WaymarkAccent">#EFC484</Color>
+    <Color x:Key="WaymarkAccentDim">#806240</Color>
+    <Color x:Key="WaymarkActive">#393126</Color>
+    <Color x:Key="WaymarkHighlight">#FFDFAC</Color>
     <Thickness x:Key="WaymarkPadding">16,7,16,7</Thickness>
     <SolidColorBrush x:Key="ContentBrush" Color="{DynamicResource WaymarkContent}"/>
     <SolidColorBrush x:Key="PanelBrush" Color="#23221F"/>
     <SolidColorBrush x:Key="InputBrush" Color="#10100F"/>
     <SolidColorBrush x:Key="LineBrush" Color="{DynamicResource WaymarkLine}"/>
-    <SolidColorBrush x:Key="GoldBrush" Color="#EFC484"/>
-    <SolidColorBrush x:Key="GoldDimBrush" Color="#806240"/>
+    <SolidColorBrush x:Key="GoldBrush" Color="{DynamicResource WaymarkAccent}"/>
+    <SolidColorBrush x:Key="GoldDimBrush" Color="{DynamicResource WaymarkAccentDim}"/>
     <SolidColorBrush x:Key="TextBrush" Color="{DynamicResource WaymarkText}"/>
     <SolidColorBrush x:Key="MutedBrush" Color="{DynamicResource WaymarkMuted}"/>
-    <SolidColorBrush x:Key="AccentBrush" Color="#EFC484"/>
-    <SolidColorBrush x:Key="AccentActiveBrush" Color="#FFDFAC"/>
-    <SolidColorBrush x:Key="NavActiveBrush" Color="#393126"/>
-    <SolidColorBrush x:Key="LinkBrush" Color="#EFC484"/>
+    <SolidColorBrush x:Key="AccentBrush" Color="{DynamicResource WaymarkAccent}"/>
+    <SolidColorBrush x:Key="AccentActiveBrush" Color="{DynamicResource WaymarkHighlight}"/>
+    <SolidColorBrush x:Key="NavActiveBrush" Color="{DynamicResource WaymarkActive}"/>
+    <SolidColorBrush x:Key="LinkBrush" Color="{DynamicResource WaymarkAccent}"/>
     <SolidColorBrush x:Key="SuccessBrush" Color="#96DBAB"/>
     <SolidColorBrush x:Key="DangerBrush" Color="#FF9892"/>
     <SolidColorBrush x:Key="PendingBrush" Color="#FFC477"/>

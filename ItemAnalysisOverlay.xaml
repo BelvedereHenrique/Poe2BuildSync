@@ -86,7 +86,7 @@
       <TextBlock x:Name="ShortcutWarning" DockPanel.Dock="Top" Visibility="Collapsed" TextWrapping="Wrap" Margin="0,0,0,8"
                  Foreground="{StaticResource PendingBrush}" AutomationProperties.LiveSetting="Polite"/>
       <Border DockPanel.Dock="Top" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="0,0,0,7" Margin="0,0,0,10">
-        <WrapPanel>
+        <WrapPanel x:Name="NavigationBar">
           <WrapPanel.Resources>
             <Style TargetType="Button">
               <Setter Property="Cursor" Value="Hand"/>
@@ -95,8 +95,8 @@
               <Setter Property="Template">
                 <Setter.Value>
                   <ControlTemplate TargetType="Button">
-                    <Border Background="{TemplateBinding Background}" CornerRadius="3" Padding="10,8" BorderThickness="0,0,0,2" BorderBrush="{TemplateBinding BorderBrush}">
-                      <TextBlock Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"/>
+                    <Border Background="{TemplateBinding Background}" CornerRadius="3" Padding="{TemplateBinding Padding}" BorderThickness="0,0,0,2" BorderBrush="{TemplateBinding BorderBrush}">
+                      <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <ControlTemplate.Triggers>
                       <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#433A2E"/></Trigger>
@@ -105,6 +105,7 @@
                 </Setter.Value>
               </Setter>
               <Setter Property="BorderBrush" Value="Transparent"/>
+              <Setter Property="Padding" Value="10,8"/>
             </Style>
           </WrapPanel.Resources>
           <Path Data="{StaticResource WaymarkGlyph}" Width="24" Height="24" Stretch="Uniform" Stroke="{StaticResource GoldBrush}" StrokeThickness="1.8" VerticalAlignment="Center"/>
@@ -116,7 +117,7 @@
           <Button x:Name="CraftingButton" Content="Crafting" Click="Crafting_Click"/>
           <Button x:Name="TabletButton" Content="Tablet Analysis" Click="Tablet_Click"/>
           <Button x:Name="BuildButton" Content="Build Sync ↗" Click="Build_Click" ToolTip="Open Build Sync on desktop"/>
-          <Button Content="Settings ↗" Click="Settings_Click" ToolTip="Open Settings on desktop"/>
+          <Button x:Name="SettingsButton" Content="Settings ↗" Click="Settings_Click" ToolTip="Open Settings on desktop"/>
           <Button x:Name="BackToItem" Content="← Item" Click="Back_Click" Visibility="Collapsed"/>
         </WrapPanel>
       </Border>

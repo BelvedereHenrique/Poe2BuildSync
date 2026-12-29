@@ -37,7 +37,33 @@ public class GuidanceTests
         Assert.Equal(-1,ToolWheel.Sector(0,0));
         Assert.Equal(-1,ToolWheel.Sector(500,0));
         for (int i=0;i<8;i++)
+        {
             Assert.Equal(i,ToolWheel.Sector(150*Math.Sin(i*Math.PI/4),-150*Math.Cos(i*Math.PI/4)));
+            double edge=(45*i+23)*Math.PI/180;
+            Assert.Equal((i+1)%8,ToolWheel.Sector(150*Math.Sin(edge),-150*Math.Cos(edge)));
+            Assert.Equal(i,ToolWheel.Sector(150*Math.Sin(edge),-150*Math.Cos(edge),i));
+        }
+        Assert.Equal(-1,ToolWheel.Sector(0,0,4));
+    }
+
+    [Fact]
+    public void LauncherRestoresACompleteOrderAndKeepsSettingsAcrossRestart()
+    {
+        var defaults=ToolWheel.ResolveOrder(null);
+        var order=ToolWheel.ResolveOrder(["tablets","bogus","TABLETS","0","Settings",null!]);
+        Assert.Equal(defaults.Length,order.Distinct().Count());
+        Assert.Equal(ToolPage.Tablets,order[0]);
+        Assert.Equal(ToolPage.Settings,order[1]);
+        ToolWheel.Assign(order,0,ToolPage.Settings);
+        Assert.Equal(ToolPage.Settings,order[0]);
+        Assert.Equal(ToolPage.Tablets,order[1]);
+        Assert.Equal(ToolPage.Price,defaults[0]);
+        var settings=new AppSettings { LauncherOrder=order.Select(t=>t.ToString()).ToArray(), CompactToolbar=true, Accent="Jade" };
+        var restored=JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(settings))!;
+        Assert.Equal(order,ToolWheel.ResolveOrder(restored.LauncherOrder));
+        Assert.True(restored.CompactToolbar);
+        Assert.Equal("Jade",MainWindow.Palette(restored.Accent).Name);
+        Assert.Equal("Sanctum",MainWindow.Palette("unknown").Name);
     }
 
     [Fact]
@@ -112,6 +138,20 @@ public class GuidanceTests
             Assert.False(layer.IsVisible);
             wheel.Open(false); Pump(); Shot("wheel");
             wheel.Hide();
+            ToolPage? preview=null,launched=null;
+            wheel.Previewed+=page=>preview=page;
+            wheel.Selected+=page=>launched=page;
+            var first=(Button)wheel.Children[0];
+            wheel.Open(false,order:["Tablets"],preview:true);
+            Pump();
+            first.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Null(launched);
+            Assert.Equal(ToolPage.Tablets,preview);
+            wheel.Open(true,order:["Gear"]);
+            Pump();
+            first.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(ToolPage.Gear,launched);
+            Assert.False(wheel.IsVisible);
         }
         finally {window.Close(); app.ShutdownMode=mode;}
     }

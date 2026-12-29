@@ -27,21 +27,28 @@ internal sealed class TabletScanBorder : FrameworkElement
     {
         IsHitTestVisible = false;
         Visibility = Visibility.Collapsed;
-        IsVisibleChanged += (_, _) =>
-        {
-            if (!IsVisible || !SystemParameters.ClientAreaAnimation)
-            {
-                BeginAnimation(PositionProperty, null);
-                return;
-            }
+        SetResourceReference(ReduceMotionProperty,"ReduceMotion");
+        IsVisibleChanged += (_, _) => UpdateMotion();
+    }
 
-            var sweep = new DoubleAnimation(0, 1, TimeSpan.FromSeconds(2.8))
-            {
-                RepeatBehavior = RepeatBehavior.Forever
-            };
-            Timeline.SetDesiredFrameRate(sweep, 30);
-            BeginAnimation(PositionProperty, sweep);
+    private static readonly DependencyProperty ReduceMotionProperty = DependencyProperty.Register(
+        "ReduceMotion",typeof(bool),typeof(TabletScanBorder),new PropertyMetadata(false,
+            (sender,_)=>((TabletScanBorder)sender).UpdateMotion()));
+
+    private void UpdateMotion()
+    {
+        if (!IsVisible || !SystemParameters.ClientAreaAnimation || (bool)GetValue(ReduceMotionProperty))
+        {
+            BeginAnimation(PositionProperty, null);
+            return;
+        }
+
+        var sweep = new DoubleAnimation(0, 1, TimeSpan.FromSeconds(2.8))
+        {
+            RepeatBehavior = RepeatBehavior.Forever
         };
+        Timeline.SetDesiredFrameRate(sweep, 30);
+        BeginAnimation(PositionProperty, sweep);
     }
 
     private static SolidColorBrush Brush(byte red, byte green, byte blue)

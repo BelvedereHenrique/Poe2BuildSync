@@ -25,12 +25,35 @@ public sealed class ToolWheel : Canvas
     ];
     private readonly Button[] _buttons;
     private readonly Button _cancel;
+    private ToolPage[] _order = ResolveOrder(null);
+    internal static ToolPage[] ResolveOrder(IEnumerable<string>? names)
+    {
+        // Only accept known command names. Keep the first assignment and fill gaps from defaults.
+        var known = Tools.Select(t => t.Page).ToArray();
+        var byName = known.ToDictionary(page => page.ToString(), StringComparer.OrdinalIgnoreCase);
+        return (names ?? []).Where(n => n != null && byName.ContainsKey(n))
+            .Select(n => byName[n]).Concat(known).Distinct().ToArray();
+    }
+
+    internal static void Assign(ToolPage[] order, int index, ToolPage page)
+    {
+        var old = Array.IndexOf(order, page);
+        if (old < 0 || (uint)index >= order.Length) return;
+        (order[old], order[index]) = (order[index], order[old]);
+    }
+
+    internal static (ToolPage Page,string Title,string Icon) Definition(ToolPage page) =>
+        Tools.First(t => t.Page == page);
+
+    private bool _preview;
+    private int _hover = -1;
     private bool _list;
     private bool _forceList;
     private long? _pressedAt;
     private Point _origin;
     internal event Action<ToolPage>? Selected;
     internal event Action? Cancelled;
+    internal event Action<ToolPage>? Previewed;
     public ToolWheel()
     {
         Visibility = Visibility.Collapsed;
@@ -50,30 +73,47 @@ public sealed class ToolWheel : Canvas
         _cancel.Click += (_,_)=>Pick(-1);
         Children.Add(_cancel);
         SizeChanged += (_,_)=>Layout();
+        MouseMove += (_,e) =>
+        {
+            if (_list) return;
+            var p=e.GetPosition(this);
+            int next=Sector(p.X-ActualWidth/2,p.Y-ActualHeight/2,_hover);
+            if (_hover==next) return;
+            _hover=next;
+            InvalidateVisual();
+        };
+        MouseLeave += (_,_)=> { _hover=-1; InvalidateVisual(); };
         IsVisibleChanged += (_,_)=> { if (IsVisible) Layout(); };
         MouseLeftButtonDown += (_,e)=>
         {
             var p = e.GetPosition(this);
-            Pick(_list ? -1 : Sector(p.X-ActualWidth/2,p.Y-ActualHeight/2));
+            Pick(_list ? -1 : Sector(p.X-ActualWidth/2,p.Y-ActualHeight/2,_hover));
             e.Handled = true;
         };
     }
 
-    internal static int Sector(double dx,double dy)
+    internal static int Sector(double dx,double dy,int previous=-1)
     {
         var r2=dx*dx+dy*dy;
-        return r2 < 60*60 || r2 > 212*212 ? -1 :
-            (int)Math.Floor((Math.Atan2(dx,-dy)*180/Math.PI+382.5)%360/45);
+        if (r2 < 60*60 || r2 > 212*212) return -1;
+        double angle = (Math.Atan2(dx,-dy)*180/Math.PI+360)%360;
+        if (previous is >=0 and <8 && Math.Abs(Math.IEEERemainder(angle-previous*45,360))<25)
+            return previous;
+        return (int)Math.Floor((angle+22.5)%360/45);
     }
     private void Pick(int index)
     {
+        var preview = _preview;
         Hide();
-        if (index >= 0) Selected?.Invoke(Tools[index].Page);
+        if (index >= 0 && preview) Previewed?.Invoke(_order[index]);
+        else if (index >= 0) Selected?.Invoke(_order[index]);
         else Cancelled?.Invoke();
     }
     internal void Hide()
     {
         _pressedAt=null;
+        _preview=false;
+        _hover=-1;
         Visibility=Visibility.Collapsed;
     }
     internal void ReleaseSelection()
@@ -83,10 +123,14 @@ public sealed class ToolWheel : Canvas
         if (!IsVisible || _list || pressed==null || Environment.TickCount64-pressed.Value<220) return;
         var point=Mouse.GetPosition(this);
         if (Window.GetWindow(this)?.IsActive!=true || (point-_origin).Length<8) { Pick(-1); return; }
-        Pick(Sector(point.X-ActualWidth/2,point.Y-ActualHeight/2));
+        Pick(Sector(point.X-ActualWidth/2,point.Y-ActualHeight/2,_hover));
     }
-    internal void Open(bool list,bool hold=false)
+    internal void Open(bool list,bool hold=false,IEnumerable<string>? order=null,bool preview=false)
     {
+        _order=ResolveOrder(order);
+        _preview=preview;
+        _cancel.Content=preview ? "Preview" : "Close";
+        System.Windows.Automation.AutomationProperties.SetName(_cancel,preview ? "Close preview" : "Close launcher");
         _forceList=list;
         Visibility=Visibility.Visible;
         UpdateLayout();
@@ -118,7 +162,8 @@ public sealed class ToolWheel : Canvas
         for(int i=0;i<8;i++)
         {
             var b=_buttons[i];
-            var tool=Tools[i];
+            var tool=Definition(_order[i]);
+            System.Windows.Automation.AutomationProperties.SetName(b,tool.Title);
             var label=new StackPanel { Orientation=_list?Orientation.Horizontal:Orientation.Vertical };
             label.Children.Add(new TextBlock { Text=tool.Icon,FontFamily=(FontFamily)FindResource("IconFont"),
                 FontSize=_list?16:21,Foreground=(System.Windows.Media.Brush)FindResource("GoldBrush"),TextAlignment=TextAlignment.Center, Margin=_list?new Thickness(0,0,8,0):new Thickness(0,0,0,5) });
@@ -126,7 +171,7 @@ public sealed class ToolWheel : Canvas
             b.Content=label;
             ButtonPresentation.SetRichContent(b,true);
             b.Background=_list?(System.Windows.Media.Brush)FindResource("PanelBrush"):Brushes.Transparent;
-            b.Width=_list?Math.Min(172,x-4):102;
+            b.Width=_list?Math.Clamp(x-4,1,172):102;
             b.Height=_list?Math.Max(1,row-4):60;
             SetLeft(b,x+(_list?(i%2-.5)*(b.Width+4):Math.Sin(i*Math.PI/4)*149)-b.Width/2);
             SetTop(b,y+(_list?(i/2-2)*row:-Math.Cos(i*Math.PI/4)*149)-b.Height/2);
@@ -145,6 +190,19 @@ public sealed class ToolWheel : Canvas
         var center=new Point(ActualWidth/2,ActualHeight/2);
         var pen=new Pen((System.Windows.Media.Brush)FindResource("GoldDimBrush"),1);
         dc.DrawEllipse((System.Windows.Media.Brush)FindResource("PanelBrush"),pen,center,212,212);
+        if (_hover >= 0)
+        {
+            Point Edge(double direction) => new(center.X+212*Math.Sin(direction*Math.PI/4),
+                center.Y-212*Math.Cos(direction*Math.PI/4));
+            var slice=new StreamGeometry();
+            using (var ctx=slice.Open())
+            {
+                ctx.BeginFigure(center,true,true);
+                ctx.LineTo(Edge(_hover-.5),true,false);
+                ctx.ArcTo(Edge(_hover+.5),new System.Windows.Size(212,212),0,false,SweepDirection.Clockwise,true,false);
+            }
+            dc.DrawGeometry((System.Windows.Media.Brush)FindResource("NavActiveBrush"),null,slice);
+        }
         for(int i=0;i<8;i++)
         {
             double a=(i+.5)*Math.PI/4;

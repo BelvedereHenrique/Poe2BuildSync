@@ -291,10 +291,30 @@
       <WrapPanel Margin="0,0,0,10">
         <CheckBox x:Name="ShowTours" Content="Guide every visit" VerticalAlignment="Center" Click="Guidance_Click" Margin="0,0,18,0"/>
         <Button Content="Try Price Check tour" Click="TryPrice_Click"/>
-        <CheckBox x:Name="ListLauncher" Content="Use a list instead of the wheel" Margin="14,0,0,0" VerticalAlignment="Center"/>
-        <CheckBox x:Name="HoldLauncher" Content="Hold and release to select in game" Margin="14,0,0,0" VerticalAlignment="Center"/>
       </WrapPanel>
+      <WrapPanel Margin="0,0,0,10">
+        <CheckBox x:Name="ListLauncher" Content="List launcher" Margin="0,0,18,0"/>
+        <CheckBox x:Name="HoldLauncher" Content="Hold and release in game" Margin="0,0,18,0"/>
+        <CheckBox x:Name="CompactToolbar" Content="Compact in-game toolbar" ToolTip="Replace the navigation labels with icons in launcher order."/>
+      </WrapPanel>
+      <Expander x:Name="LauncherEditor" Header="Arrange tools" Foreground="{StaticResource GoldBrush}" Margin="0,0,0,12">
+        <StackPanel Margin="4,8,0,0">
+          <TextBlock Text="Choose a tool to swap its position. The list and compact toolbar follow the wheel clockwise from the top."
+                     Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+          <WrapPanel x:Name="LauncherSlots"/>
+          <WrapPanel>
+            <Button Content="Preview launcher" Click="PreviewLauncher_Click"/>
+            <Button Content="Reset order" Click="ResetOrder_Click"/>
+            <TextBlock x:Name="LauncherFeedback" VerticalAlignment="Center" TextWrapping="Wrap" Margin="8,0,0,0"
+                       AutomationProperties.LiveSetting="Polite" Foreground="{StaticResource MutedBrush}"/>
+          </WrapPanel>
+        </StackPanel>
+      </Expander>
       <ContentControl Style="{StaticResource SectionHeader}" Content="Display and windows" Margin="0,4,0,8"/>
+      <WrapPanel Margin="0,0,0,10">
+        <TextBlock Text="Accent" VerticalAlignment="Center" Margin="0,0,12,0"/>
+        <ComboBox x:Name="AccentPicker" Width="140" Style="{StaticResource VariantPicker}" AutomationProperties.Name="Accent color"/>
+      </WrapPanel>
       <WrapPanel Margin="0,0,0,10">
         <CheckBox x:Name="Contrast" Content="High contrast" Margin="0,0,18,0"/>
         <CheckBox x:Name="Compact" Content="Compact buttons" Margin="0,0,18,0"/>
@@ -309,6 +329,16 @@
         <Slider x:Name="InsetPicker" Minimum="0" Maximum="80" TickFrequency="4" IsSnapToTickEnabled="True" Width="110" Margin="12,0" VerticalAlignment="Center" AutomationProperties.Name="Edge inset"/>
         <TextBlock Text="{Binding Value,ElementName=InsetPicker,StringFormat={}{0} px}" VerticalAlignment="Center"/>
       </WrapPanel>
+      <Border x:Name="DisplaySample" BorderThickness="1" CornerRadius="3" Padding="12,9" Margin="0,2,0,12" IsHitTestVisible="False">
+        <DockPanel>
+          <Button x:Name="SampleAction" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="Search listings" VerticalAlignment="Center" Focusable="False"/>
+          <StackPanel>
+            <TextBlock x:Name="SampleTitle" Text="Price Check preview" FontFamily="{StaticResource SerifFont}" FontSize="18"/>
+            <TextBlock x:Name="SampleRoll" Text="S1    4% increased Cast Speed" Margin="0,4,0,0"/>
+            <TextBlock Text="Partial market coverage" FontSize="12" Foreground="{StaticResource PendingBrush}"/>
+          </StackPanel>
+        </DockPanel>
+      </Border>
       <WrapPanel Margin="0,0,0,18">
         <Button Content="Apply display and launcher" Style="{StaticResource PrimaryButton}" Click="ApplyDisplay_Click"/>
         <Button Content="Reset overlay positions" Click="RestoreWindows_Click"/>

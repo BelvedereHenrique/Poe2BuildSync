@@ -14,6 +14,7 @@ public partial class MainWindow
     private void InitializeGuidance()
     {
         Guide.SkipAll += DisableGuidance;
+        InitializeLauncherEditor();
         Tour.SkipAll += DisableGuidance;
         Wheel.Selected += page =>
         {
@@ -39,7 +40,7 @@ public partial class MainWindow
     {
         if (_loadingSettings || Tour.IsVisible) return;
         Guide.Stop();
-        Wheel.Open(_settings.LauncherList);
+        Wheel.Open(_settings.LauncherList,order:_settings.LauncherOrder);
     }
 
     private void DisableGuidance()
@@ -67,9 +68,13 @@ public partial class MainWindow
         Compact.IsChecked=_settings.CompactControls;
         ListLauncher.IsChecked=_settings.LauncherList;
         HoldLauncher.IsChecked=_settings.HoldLauncher;
+        CompactToolbar.IsChecked=_settings.CompactToolbar;
+        SetLauncherOrder(_settings.LauncherOrder);
+        AccentPicker.SelectedItem=Palette(_settings.Accent).Name;
         GameBounds.IsChecked=_settings.FollowGameBounds;
         OpacityPicker.Value=_settings.OverlayOpacity;
         InsetPicker.Value=_settings.OverlayInset;
+        UpdateDisplayPreview();
     }
 
     private void UndoDisplay_Click(object sender,RoutedEventArgs e) => LoadDisplay();
@@ -81,6 +86,9 @@ public partial class MainWindow
         _settings.CompactControls=Compact.IsChecked==true;
         _settings.LauncherList=ListLauncher.IsChecked==true;
         _settings.HoldLauncher=HoldLauncher.IsChecked==true;
+        _settings.CompactToolbar=CompactToolbar.IsChecked==true;
+        _settings.LauncherOrder=EditedOrder();
+        _settings.Accent=SelectedAccent.Name;
         _settings.FollowGameBounds=GameBounds.IsChecked==true;
         _settings.OverlayOpacity=(int)OpacityPicker.Value;
         _settings.OverlayInset=(int)InsetPicker.Value;
@@ -93,6 +101,7 @@ public partial class MainWindow
     {
         var resources=System.Windows.Application.Current.Resources;
         resources["ReduceMotion"]=_settings.ReduceMotion;
+        ApplyAccent(resources,Palette(_settings.Accent));
         bool contrast=_settings.StrongContrast;
         resources["WaymarkText"]=contrast ? Color.FromRgb(255,255,255) : Color.FromRgb(240,236,229);
         resources["WaymarkMuted"]=contrast ? Color.FromRgb(233,231,227) : Color.FromRgb(190,187,181);
@@ -153,6 +162,8 @@ public partial class MainWindow
         [
             Tip(ShowTours,"Control your guides","Skip all turns off automatic guides everywhere. You can always replay a page from the sidebar."),
             Tip(SizePicker,"Choose a comfortable size","The same size applies to the desktop and in-game tools."),
+            Tip(LauncherEditor,"Arrange your tools","Swap positions in Arrange tools. Preview opens a practice launcher, so you can test it without leaving Settings."),
+            Tip(DisplaySample,"Preview the display","Try an accent, spacing or contrast setting. Apply display and launcher saves your changes. Undo edits restores the saved choices."),
             Tip(ShortcutEditors,"Set your shortcuts","Press a combination in a shortcut box. Save after checking for conflicts."),
             Tip(PriceLeaguePicker,"Set the trade league","Keep a shared league or choose a separate one for the active character.")
         ] : NavBuilds.IsChecked==true ?

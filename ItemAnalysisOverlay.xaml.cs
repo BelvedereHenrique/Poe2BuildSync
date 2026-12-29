@@ -63,7 +63,7 @@ public partial class ItemAnalysisOverlay : Window
             }
         }
         Guide.Stop();
-        Wheel.Open(Preferences.LauncherList,fromKey && Preferences.HoldLauncher);
+        Wheel.Open(Preferences.LauncherList,fromKey && Preferences.HoldLauncher,Preferences.LauncherOrder);
     }
     private void CloseWheel()
     {
@@ -115,6 +115,39 @@ public partial class ItemAnalysisOverlay : Window
     {
         if (!CraftingOpen) CraftingRequested?.Invoke();
         if (CraftingOpen) Crafting.SelectSection(true);
+    }
+
+    private void ConfigureToolbar()
+    {
+        var buttons = new Dictionary<ToolPage,System.Windows.Controls.Button>
+        {
+            [ToolPage.Home]=StartButton, [ToolPage.Price]=PriceButton, [ToolPage.Analysis]=CompareButton,
+            [ToolPage.Gear]=HomeButton, [ToolPage.Crafting]=CraftingButton, [ToolPage.Tablets]=TabletButton,
+            [ToolPage.Builds]=BuildButton, [ToolPage.Settings]=SettingsButton
+        };
+        bool compact=Preferences.CompactToolbar;
+        var order=compact ? ToolWheel.ResolveOrder(Preferences.LauncherOrder) : buttons.Keys.ToArray();
+        foreach (var b in buttons.Values) NavigationBar.Children.Remove(b);
+        foreach (var page in order)
+        {
+            var button=buttons[page];
+            var tool=ToolWheel.Definition(page);
+            var title=page switch
+            {
+                ToolPage.Tablets => "Tablet Analysis",
+                ToolPage.Builds or ToolPage.Settings => tool.Title+" ↗",
+                _ => tool.Title
+            };
+            button.Content=compact ? new System.Windows.Controls.TextBlock
+            {
+                Text=tool.Icon, FontFamily=(System.Windows.Media.FontFamily)FindResource("IconFont"),
+                FontSize=17, Foreground=(Brush)FindResource("TextBrush")
+            } : title;
+            button.Padding=compact ? new Thickness(9,5,9,5) : new Thickness(10,8,10,8);
+            button.ToolTip ??= title;
+            System.Windows.Automation.AutomationProperties.SetName(button,title);
+            NavigationBar.Children.Insert(NavigationBar.Children.IndexOf(BackToItem),button);
+        }
     }
 
     private void HighlightPage()
@@ -404,6 +437,7 @@ public partial class ItemAnalysisOverlay : Window
 
     internal void SetInterfaceSize(int percent)
     {
+        ConfigureToolbar();
         _scale = percent / 100d;
         if (IsVisible) Place(DashboardAnchor, ItemPanel.Visibility != Visibility.Visible && StartPanel.Visibility != Visibility.Visible);
     }

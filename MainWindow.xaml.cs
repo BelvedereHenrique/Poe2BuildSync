@@ -841,6 +841,7 @@ public partial class MainWindow : Window
         var crafting = Shortcut(OverlayAction.Crafting);
         var dashboardShortcut = Shortcut(OverlayAction.Gear);
         _analysisOverlay?.SetShortcuts(shortcut, crafting, dashboardShortcut);
+        if (_analysisOverlay != null) _analysisOverlay.PriceButton.ToolTip=NavPrice.ToolTip;
         AnalysisShortcutHint.Text = _analysisHotkey.Register()
             ? $"In PoE2, use {shortcut} to analyze, {Shortcut(OverlayAction.PriceCheck)} to check prices, {crafting} for Crafting or {dashboardShortcut} for gear. Use Windowed or Windowed Fullscreen."
             : $"Windows could not start the overlay shortcuts (error {_analysisHotkey.RegistrationError}).";
