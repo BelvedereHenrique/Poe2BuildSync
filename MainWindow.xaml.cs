@@ -84,13 +84,12 @@ public partial class MainWindow : Window
     private void ResizeForScale(double scale)
     {
         FrameContent.LayoutTransform = new System.Windows.Media.ScaleTransform(scale, scale);
-        FrameContent.MinWidth = 720;
-        FrameContent.MinHeight = 510;
+        FrameContent.MinWidth = 1080;
         if (WindowState == WindowState.Normal)
         {
             var area = SystemParameters.WorkArea;
-            Width = Math.Min(900 * scale, area.Width);
-            Height = Math.Min(680 * scale, area.Height);
+            Width = Math.Min(1240 * scale, area.Width);
+            Height = Math.Min(800 * scale, area.Height);
             if (IsLoaded && area.Contains(Left, Top))
             {
                 Left = Math.Clamp(Left, area.Left, Math.Max(area.Left, area.Right - Width));
@@ -105,9 +104,11 @@ public partial class MainWindow : Window
 
     private void UpdateScrolling(double scale)
     {
-        Shell.HorizontalScrollBarVisibility = Shell.ActualWidth < 750 * scale
+        var price = PricePage?.Visibility == Visibility.Visible;
+        FrameContent.MinHeight = price ? 0 : 635;
+        Shell.HorizontalScrollBarVisibility = Shell.ActualWidth < 1110 * scale
             ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
-        Shell.VerticalScrollBarVisibility = Shell.ActualHeight < 540 * scale
+        Shell.VerticalScrollBarVisibility = !price && Shell.ActualHeight < 665 * scale
             ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
     }
 
@@ -147,10 +148,11 @@ public partial class MainWindow : Window
     private async void Nav_Checked(object sender, RoutedEventArgs e)
     {
         if (BuildsPage is null || SettingsPage is null || AnalysisPage is null) return;
+        SelectPage(sender);
         BuildsPage.Visibility = ReferenceEquals(sender, NavBuilds) ? Visibility.Visible : Visibility.Collapsed;
         SettingsPage.Visibility = ReferenceEquals(sender, NavSettings) ? Visibility.Visible : Visibility.Collapsed;
-        if (SettingsPage.Visibility == Visibility.Visible && !_loadingSettings) await LoadPriceLeaguesAsync();
         AnalysisPage.Visibility = ReferenceEquals(sender, NavAnalysis) ? Visibility.Visible : Visibility.Collapsed;
+        if (sender == NavSettings && !_loadingSettings) await LoadPriceLeaguesAsync();
     }
 
     [DllImport("dwmapi.dll")]
@@ -194,11 +196,14 @@ public partial class MainWindow : Window
 
         CheckUpdatesCheck.IsChecked = _settings.CheckForUpdates;
         AutoResyncCheck.IsChecked = _settings.AutoResync;
+        RecentChecks.ItemsSource = _recent;
+        DesktopPrice.ItemOpened += Remember;
+        Workspace.IsEnabled = true;
         _loadingSettings = false;
         RegisterAnalysisHotkey();
         BindShortcutEditors();
 
-        VersionTextBlock.Text = $"PoE2 Build Sync {AppUpdater.CurrentVersion}";
+        VersionTextBlock.Text = $"Waymark {AppUpdater.CurrentVersion}";
         _appUpdateTimer.Start();
         _ = CheckAppUpdateAsync(manual: false);
 
@@ -379,7 +384,7 @@ public partial class MainWindow : Window
     private void NotifyInBackground(string text)
     {
         if (IsVisible && IsActive && WindowState != WindowState.Minimized) return;
-        try { _tray.ShowBalloonTip(8000, "PoE2 Build Sync", text, Forms.ToolTipIcon.Info); }
+        try { _tray.ShowBalloonTip(8000, "Waymark", text, Forms.ToolTipIcon.Info); }
         catch { /* notifications are a nicety; the banner is the real signal */ }
     }
 
@@ -389,7 +394,7 @@ public partial class MainWindow : Window
     {
         var stream = System.Windows.Application.GetResourceStream(new Uri("pack://application:,,,/app.ico"))!.Stream;
         var menu = new Forms.ContextMenuStrip();
-        menu.Items.Add("Open PoE2 Build Sync", null, (_, _) => ShowFromTray());
+        menu.Items.Add("Open Waymark", null, (_, _) => ShowFromTray());
         _restartMenuItem = new Forms.ToolStripMenuItem("Restart to update", null, (_, _) => RestartForAppUpdate()) { Visible = false };
         menu.Items.Add(_restartMenuItem);
         menu.Items.Add(new Forms.ToolStripSeparator());
@@ -398,7 +403,7 @@ public partial class MainWindow : Window
         var icon = new Forms.NotifyIcon
         {
             Icon = new System.Drawing.Icon(stream),
-            Text = "PoE2 Build Sync",
+            Text = "Waymark",
             ContextMenuStrip = menu,
             Visible = true
         };
@@ -498,7 +503,7 @@ public partial class MainWindow : Window
         Hide();
         if (_trayHintShown) return;
         _trayHintShown = true;
-        _tray.ShowBalloonTip(4000, "PoE2 Build Sync", "Still running in the tray. Right-click the icon to exit.", Forms.ToolTipIcon.Info);
+        _tray.ShowBalloonTip(4000, "Waymark", "Still running in the tray. Right-click the icon to exit.", Forms.ToolTipIcon.Info);
     }
 
     /// <summary>Lets a second launch bring this already-running instance to the front.</summary>
@@ -629,7 +634,7 @@ public partial class MainWindow : Window
     }
 
     private void Dashboard_Click(object sender, RoutedEventArgs e) =>
-        OpenDashboard(new WindowInteropHelper(this).Handle);
+        NavGear.IsChecked = true;
 
     private void MoveFromHeader(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
@@ -637,16 +642,6 @@ public partial class MainWindow : Window
         if (e.LeftButton != System.Windows.Input.MouseButtonState.Pressed) return;
         e.Handled = true;
         DragMove();
-    }
-
-    private void Tool_Click(object sender, RoutedEventArgs e)
-    {
-        _scan.Cancel();
-        ((System.Windows.Controls.RadioButton)sender).IsChecked = false;
-        if (_settings.Profiles.Count == 0) return;
-        var anchor = new WindowInteropHelper(this).Handle;
-        if (sender == NavCrafting) OpenCrafting(anchor);
-        else OpenDashboard(anchor);
     }
 
     private void OpenCrafting(IntPtr anchor)
@@ -674,6 +669,7 @@ public partial class MainWindow : Window
     {
         if (_analysisOverlay is { } existing) return existing;
         var overlay = new ItemAnalysisOverlay();
+        ConnectWaymark(overlay);
         overlay.Positions = _settings.OverlayPositions;
         overlay.PositionEdited += async () => await SaveAppearanceAsync();
         overlay.SetShortcuts(Shortcut(OverlayAction.Analyze), Shortcut(OverlayAction.Crafting), Shortcut(OverlayAction.Gear));
@@ -690,14 +686,16 @@ public partial class MainWindow : Window
                 Crafting.GuideSnapshot.From(build, variant, item, 1)))).ToArray();
         overlay.DashboardView.CraftRequested += guide =>
         {
-            OpenCrafting(overlay.DashboardAnchor);
+            if (DesktopHost.Children.Contains(overlay.Dashboard)) NavCrafting.IsChecked = true;
+            else OpenCrafting(overlay.DashboardAnchor);
             overlay.Crafting.Import(guide);
         };
         overlay.Crafting.ScanRequested += () =>
         {
             if (_capturingItem) return;
             _scan.Arm(overlay.Crafting.Session, Environment.TickCount64);
-            overlay.Dismiss(forScan: true);
+            if (DesktopHost.Children.Contains(overlay.Crafting)) WindowState = WindowState.Minimized;
+            else overlay.Dismiss(forScan: true);
             SetStatus($"Hover your armour in PoE2 and press {Shortcut(OverlayAction.Analyze)} within 45 seconds. {Shortcut(OverlayAction.Crafting)} cancels.");
         };
         overlay.DashboardView.ProfileSelected += async id => await SelectProfileAsync(overlay, id);
@@ -792,6 +790,7 @@ public partial class MainWindow : Window
 
     private void RegisterAnalysisHotkey()
     {
+        UpdateHome();
         _analysisHotkey ??= new ItemAnalysisHotkey(Dispatcher, IsOverlayShortcutTarget, HandleOverlayShortcut);
         var entries = OverlayShortcut.Defaults.Keys.ToDictionary(action => action, Shortcut);
         if (!OverlayShortcut.TryBuild(entries, out var bindings, out _))

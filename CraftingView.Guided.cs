@@ -47,6 +47,7 @@ public partial class CraftingView
         if (_start)
         {
             Workbench.Visibility = Guided.Visibility = Lab.Visibility = Visibility.Collapsed;
+            NewProjectIntro.Visibility = When(_project == null);
             ResumePanel.Visibility = When(_project != null);
             ResumeName.Text = _project?.Name;
             ResumeStatus.Text = _project?.Target.Mods.Length == 0 ? "Choose your first target" : _project?.Details.Current?.Item is { } boots

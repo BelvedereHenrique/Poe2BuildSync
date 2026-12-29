@@ -41,6 +41,9 @@ public partial class TabletAnalysisView
     private void Draw()
     {
         if (Current is not {} run || selected==null) return;
+        SearchProgress.Maximum=Math.Max(1,run.Searches.Count);
+        SearchProgress.Value=run.Done;
+        SearchProgress.Visibility=Show(run.Searches.Count>0);
         var p=run.Plan;
         Title.Text=$"{p.Base}  ·  {p.League}  ·  {p.Platform}";
         Conditions.Text=$"Available · Non-unique · {p.Uses} uses · Perfect rolls · Cheapest {run.SampleSize} · Asking prices";

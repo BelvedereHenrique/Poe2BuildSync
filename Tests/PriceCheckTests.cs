@@ -7,6 +7,19 @@ namespace Poe2BuildSync.Tests;
 
 public class PriceCheckTests
 {
+    [Fact]
+    public void FullSizeArtUsesExactAssetFromTradeThumbnail()
+    {
+        var ring = new Uri("https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvUmluZ3MvQmFzZXR5cGVzL0FtZXRoeXN0UmluZyIsInciOjEsImgiOjEsInNjYWxlIjoxLCJyZWFsbSI6InBvZTIifV0/352427171d/AmethystRing.png");
+        Assert.Equal("https://cdn.poe2db.tw/image/Art/2DItems/Rings/Basetypes/AmethystRing.webp",
+            ItemIconService.OriginalArtwork(ring)?.AbsoluteUri);
+        Assert.Equal("https://cdn.poe2db.tw/image/Art/2DItems/Rings/BlackFlameChaos.webp",
+            ItemIconService.OriginalArtwork(new Uri("https://web.poecdn.com/image/Art/2DItems/Rings/BlackFlameChaos.png"))?.AbsoluteUri);
+        Assert.Null(ItemIconService.OriginalArtwork(new Uri("https://web.poecdn.com/gen/image/bad/hash/Ring.png")));
+        Assert.Null(ItemIconService.OriginalArtwork(new Uri("https://example.com/image/Art/2DItems/Item.png")));
+        Assert.Null(ItemIconService.OriginalArtwork(new Uri("https://web.poecdn.com/image/Art/2DItems/Rings%2FItem.png")));
+    }
+
     [Theory]
     [InlineData("Map contains 3 additional Rare Chests", "Map contains an additional Rare Chest", 3)]
     [InlineData("32% increased Gold found in Map", "#% increased Gold found in Map (Gold Piles)", 32)]

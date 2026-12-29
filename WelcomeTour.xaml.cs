@@ -8,8 +8,8 @@ public partial class WelcomeTour : System.Windows.Controls.UserControl
 {
     private static readonly (string Title, string Text, string Key, string Hint)[] Steps =
     [
-        ("Welcome to PoE2 Build Sync",
-         "In Builds, give your build a name and paste its Mobalytics link. Choose Add Build to sync it, then select your active variant in Analyze.",
+        ("Welcome to Waymark",
+         "In Build Sync, give your build a name and paste its Mobalytics link. Choose Add Build to sync it, then select your active variant in Compare.",
          "F11", "Open the gear dashboard in game. Choose a character profile to keep each character’s gear separate."),
         ("Compare an item",
          "Run PoE2 in Windowed or Windowed Fullscreen. Hover over an item and use the shortcut below to compare it with your active build.",

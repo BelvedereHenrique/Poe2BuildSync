@@ -19,9 +19,9 @@ public sealed class TabletPanel : WrapPanel
     {
         if (double.IsFinite(available.Width))
         {
-            double columns=Math.Clamp(Math.Floor(available.Width/182),1,4);
+            double columns=Math.Clamp(Math.Floor(available.Width/168),1,4);
             foreach (FrameworkElement tile in Children)
-                tile.Height=tile.Width=Math.Clamp(Math.Floor(available.Width/columns)-10,1,310);
+                tile.Height=tile.Width=Math.Clamp(Math.Floor(available.Width/columns)-10,1,240);
         }
         return base.MeasureOverride(available);
     }
@@ -84,7 +84,7 @@ public partial class TabletAnalysisView : UserControl
     {
         SearchMode.Text=FullScan
             ? "Full scan · All singles and pairs. Rate-limit waits resume automatically."
-            : "Quick sample · Up to 10 listings. Enable full scan to search every single and pair.";
+            : "Quick sample · Up to 10 listings per tablet";
         foreach (var card in cards.Values) Update(card);
     }
 
@@ -138,14 +138,14 @@ public partial class TabletAnalysisView : UserControl
     {
         internal readonly TabletPlan Plan=plan;
         internal readonly TabletEta Eta=new();
-        internal readonly Border Frame=new() { Margin=new(0,6,10,4), Padding=new(8), BorderThickness=new(1),
-            Focusable=true, Background=new SolidColorBrush(System.Windows.Media.Color.FromRgb(32,33,37)) };
+        internal readonly Border Frame=new() { Margin=new(5), Padding=new(8), BorderThickness=new(1),
+            Focusable=true, Background=new RadialGradientBrush(System.Windows.Media.Color.FromRgb(50,45,36),System.Windows.Media.Color.FromRgb(31,30,27)) { Center=new(.5,.32), RadiusX=.64, RadiusY=.65 } };
         internal readonly Grid ArtArea=new() { Margin=new(0,3,0,6) };
         internal readonly StackPanel Detail=new() { MaxWidth=216, Margin=new(6) };
         internal readonly Border Shade=new() { Background=new SolidColorBrush(System.Windows.Media.Color.FromArgb(218,6,8,11)) };
         internal readonly TabletScanBorder ScanBorder=new();
         internal readonly StackPanel Buttons=new();
-        internal readonly Image Icon=new() { MaxWidth=136, MaxHeight=136, Stretch=Stretch.Uniform };
+        internal readonly Image Icon=new() { MaxWidth=100, MaxHeight=100, Stretch=Stretch.Uniform };
         internal readonly TextBlock Status=new() { TextAlignment=TextAlignment.Center, FontSize=13 };
         internal readonly StackPanel Info=new();
         internal readonly Border Badge=new() { HorizontalAlignment=System.Windows.HorizontalAlignment.Center,
@@ -224,11 +224,12 @@ public partial class TabletAnalysisView : UserControl
         AutomationProperties.SetName(frame,c.Plan.Base);
         var body=new DockPanel();
         var art=c.ArtArea;
+        RenderOptions.SetBitmapScalingMode(c.Icon,BitmapScalingMode.HighQuality);
         art.Children.Add(new TextBlock { Text=c.Plan.Base.Split(' ')[0], HorizontalAlignment=System.Windows.HorizontalAlignment.Center,
             VerticalAlignment=VerticalAlignment.Center, FontFamily=new("Georgia"), FontSize=18, Foreground=(Brush)FindResource("GoldBrush") });
         art.Children.Add(c.Icon);
         var labels=new StackPanel();
-        labels.Children.Add(new TextBlock { Text=c.Plan.Base, FontSize=16, FontWeight=FontWeights.SemiBold,
+        labels.Children.Add(new TextBlock { Text=c.Plan.Base, FontSize=16, FontFamily=new("Georgia"), Foreground=(Brush)FindResource("GoldBrush"),
             TextAlignment=TextAlignment.Center, Margin=new(0,0,0,3) });
         labels.Children.Add(c.Status);
         DockPanel.SetDock(labels,Dock.Bottom);
@@ -322,7 +323,7 @@ public partial class TabletAnalysisView : UserControl
     private void Update(Card c)
     {
         var run=c.Run;
-        c.Icon.Opacity=c.Last==null?.6:1;
+        c.Icon.Opacity=c.Last==null?.88:1;
         c.Status.Text=run==null?"Not analyzed":run.Status==TabletStatus.Completed?
             $"{run.State}\n{Stamp(run.Ended)}":
             run.Status==TabletStatus.Running?RunningStatus(c,run,DateTimeOffset.UtcNow):
@@ -415,6 +416,7 @@ public partial class TabletAnalysisView : UserControl
         Correction.Clear();
         expanded.Clear();
         Rows.ItemsSource=null;
+        SearchProgress.Visibility=Visibility.Collapsed;
         Phase.Text="Opening report…";
         MarketStatus.Text=Progress.Text=Conditions.Text=Details.Text=Counts.Text="";
         Actions.Visibility=Visibility.Collapsed;

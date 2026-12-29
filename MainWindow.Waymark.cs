@@ -1,0 +1,168 @@
+using System.Collections.ObjectModel;
+using System.Windows;
+using Button = System.Windows.Controls.Button;
+using RadioButton = System.Windows.Controls.RadioButton;
+using Clipboard = System.Windows.Clipboard;
+using System.Windows.Media;
+using Poe2BuildSync.Services;
+
+namespace Poe2BuildSync;
+
+public partial class MainWindow
+{
+    internal sealed record RecentCheck(string Raw, string Name, string Base, string Time, ImageSource? Icon);
+    private readonly ObservableCollection<RecentCheck> _recent = [];
+    private bool _changingSection;
+    private string? _desktopItem;
+    private string? _desktopLeague;
+
+    private void UpdateHome()
+    {
+        var shortcut = Shortcut(OverlayAction.PriceCheck);
+        HomeContext.Text = $"{ActiveProfile.Name}   ·   {(_settings.PriceCheckLeagueOverride is { Length: > 0 } league ? league : "Current league")}";
+        PriceAction.Content = $"Price Check    {shortcut}";
+        NavPrice.ToolTip = $"Check a drop in game with {shortcut}";
+        HistoryHint.Text = $"Hover over an item in PoE2 and press {shortcut}, or paste an item in Price Check. Your last eight items will appear here.";
+        PasteHint.Text = $"Copy an item in PoE2 with Ctrl+C, then paste it here. For the overlay, use {shortcut}.";
+        HistoryHint.Visibility = _recent.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void Remember(string raw, Crafting.PriceItem item, ImageSource? icon)
+    {
+        var old = _recent.FirstOrDefault(entry => entry.Raw == raw);
+        if (old != null) _recent.Remove(old);
+        _recent.Insert(0, new(raw, item.Name, item.BaseType == item.Name ? "" : item.BaseType ?? "",
+            DateTime.Now.ToString("HH:mm") + "   ↗", icon));
+        if (_recent.Count > 8) _recent.RemoveAt(8);
+        HistoryHint.Visibility = Visibility.Collapsed;
+    }
+
+    private void Navigate_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string page } && FindName("Nav" + page) is RadioButton nav)
+            nav.IsChecked = true;
+    }
+
+    private void Recent_Click(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource is not Button { Tag: RecentCheck entry }) return;
+        if (sender == RecentChecks)
+        {
+            _desktopItem = entry.Raw;
+            NavPrice.IsChecked = true;
+        }
+        else if (_analysisOverlay is { } overlay)
+            overlay.PresentPriceCheck(overlay.DashboardAnchor, entry.Raw, _settings.PriceCheckLeagueOverride);
+    }
+
+    private void Paste_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var raw = Clipboard.GetText();
+            if (raw.Length > 65536 || !raw.Contains("Rarity:") || Crafting.PriceItem.Parse(raw) == null)
+            {
+                PasteHint.Text = "No item found. Hover over an item in PoE2, press Ctrl+C and try again.";
+                return;
+            }
+            _desktopItem = raw;
+            ShowDesktopPrice();
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            PasteHint.Text = "The clipboard is busy. Try pasting again.";
+        }
+    }
+
+    private void ShowDesktopPrice()
+    {
+        UpdateHome();
+        var raw = _desktopItem ?? _recent.FirstOrDefault()?.Raw;
+        _desktopItem = null;
+        var league = _settings.PriceCheckLeagueOverride;
+        if (raw == null && league == _desktopLeague) return;
+        _desktopLeague = league;
+        DesktopPrice.ShowItem(raw, league);
+        if (raw == null) DesktopPrice.ItemName.Text = "Paste an item to start";
+    }
+
+    // One instance owns each project, scan and character editor across both windows.
+    internal void ReturnTool(ItemAnalysisOverlay overlay)
+    {
+        if (DesktopHost.Children.Count == 0) return;
+        var tool = DesktopHost.Children[0];
+        DesktopHost.Children.Remove(tool);
+        tool.Visibility = Visibility.Collapsed;
+        overlay.PageBody.Children.Add(tool);
+    }
+
+    private void SelectPage(object sender)
+    {
+        if (_changingSection) return;
+        var gear = sender == NavGear;
+        var crafting = sender == NavCrafting || sender == NavTablets;
+        HomePage.Visibility = sender == NavHome ? Visibility.Visible : Visibility.Collapsed;
+        PricePage.Visibility = sender == NavPrice ? Visibility.Visible : Visibility.Collapsed;
+        UpdateScrolling(_settings.InterfaceSize / 100d);
+        DesktopHost.Visibility = gear || crafting ? Visibility.Visible : Visibility.Collapsed;
+        if (sender == NavHome) UpdateHome();
+        if (sender == NavPrice) ShowDesktopPrice();
+        if (_analysisOverlay is { } existing && !(crafting && DesktopHost.Children.Contains(existing.Crafting)))
+            ReturnTool(existing);
+        if (!gear && !crafting) return;
+        var overlay = GetOverlay();
+        if (overlay.IsVisible) overlay.Dismiss();
+        var tool = gear ? (UIElement)overlay.Dashboard : overlay.Crafting;
+        _changingSection = true;
+        try
+        {
+            if (DesktopHost.Children.Count == 0)
+            {
+                overlay.PageBody.Children.Remove(tool);
+                DesktopHost.Children.Add(tool);
+                tool.Visibility = Visibility.Visible;
+                if (gear) RefreshDashboard();
+                else
+                {
+                    var league = _settings.PriceCheckLeagueOverride ?? "";
+                    overlay.Crafting.Open(ActiveProfile, league);
+                    if (league.Length == 0) _ = RefreshCraftingLeagueAsync(overlay);
+                }
+            }
+            if (crafting) overlay.Crafting.SelectSection(sender == NavTablets);
+        }
+        finally { _changingSection = false; }
+    }
+
+    private void ConnectWaymark(ItemAnalysisOverlay overlay)
+    {
+        overlay.EmptyRecent.Text = HistoryHint.Text;
+        overlay.PriceButton.ToolTip = NavPrice.ToolTip;
+        overlay.RecentChecks.ItemsSource = _recent;
+        overlay.RecentChecks.AddHandler(Button.ClickEvent, new RoutedEventHandler(Recent_Click));
+        overlay.PriceCheck.ItemOpened += Remember;
+        overlay.Opening += () =>
+        {
+            if (DesktopHost.Children.Count != 0) NavHome.IsChecked = true;
+        };
+        overlay.Crafting.SectionChanged += tablets =>
+        {
+            if (_changingSection || !DesktopHost.Children.Contains(overlay.Crafting)) return;
+            _changingSection = true;
+            try { (tablets ? NavTablets : NavCrafting).IsChecked = true; }
+            finally { _changingSection = false; }
+        };
+        overlay.BuildRequested += () =>
+        {
+            overlay.Dismiss();
+            NavBuilds.IsChecked = true;
+            ShowFromTray();
+        };
+        overlay.PriceRequested += () =>
+        {
+            if (_recent.FirstOrDefault() is { } entry)
+                overlay.PresentPriceCheck(overlay.DashboardAnchor, entry.Raw, _settings.PriceCheckLeagueOverride);
+            else overlay.ShowShortcutWarning($"Hover over a drop in PoE2 and press {Shortcut(OverlayAction.PriceCheck)}.");
+        };
+    }
+}

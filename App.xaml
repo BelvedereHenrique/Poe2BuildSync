@@ -5,19 +5,19 @@
              StartupUri="MainWindow.xaml">
   <Application.Resources>
     <!-- Palette: Charcoal surfaces and warm gold actions -->
-    <SolidColorBrush x:Key="SidebarBrush" Color="#151619"/>
-    <SolidColorBrush x:Key="ContentBrush" Color="#191A1E"/>
-    <SolidColorBrush x:Key="PanelBrush" Color="#222328"/>
-    <SolidColorBrush x:Key="InputBrush" Color="#131416"/>
-    <SolidColorBrush x:Key="LineBrush" Color="#39393D"/>
-    <SolidColorBrush x:Key="GoldBrush" Color="#F4CA84"/>
+    <SolidColorBrush x:Key="SidebarBrush" Color="#24221F"/>
+    <SolidColorBrush x:Key="ContentBrush" Color="#151514"/>
+    <SolidColorBrush x:Key="PanelBrush" Color="#23221F"/>
+    <SolidColorBrush x:Key="InputBrush" Color="#10100F"/>
+    <SolidColorBrush x:Key="LineBrush" Color="#3A3833"/>
+    <SolidColorBrush x:Key="GoldBrush" Color="#EFC484"/>
     <SolidColorBrush x:Key="GoldDimBrush" Color="#806240"/>
     <SolidColorBrush x:Key="TextBrush" Color="#F0ECE5"/>
-    <SolidColorBrush x:Key="MutedBrush" Color="#BCBAC0"/>
-    <SolidColorBrush x:Key="AccentBrush" Color="#F4CA84"/>
+    <SolidColorBrush x:Key="MutedBrush" Color="#BEBBB5"/>
+    <SolidColorBrush x:Key="AccentBrush" Color="#EFC484"/>
     <SolidColorBrush x:Key="AccentActiveBrush" Color="#FFDFAC"/>
     <SolidColorBrush x:Key="NavActiveBrush" Color="#393126"/>
-    <SolidColorBrush x:Key="LinkBrush" Color="#F4CA84"/>
+    <SolidColorBrush x:Key="LinkBrush" Color="#EFC484"/>
     <SolidColorBrush x:Key="SuccessBrush" Color="#96DBAB"/>
     <SolidColorBrush x:Key="DangerBrush" Color="#FF9892"/>
     <SolidColorBrush x:Key="PendingBrush" Color="#FFC477"/>
@@ -335,5 +335,85 @@
         </Setter.Value>
       </Setter>
     </Style>
+    <Geometry x:Key="WaymarkGlyph">M12 1L21 12L12 23L3 12Z M12 6L16 15L12 13L8 15Z M1 12H6 M18 12H23</Geometry>
+    <Style x:Key="WaymarkNav" TargetType="RadioButton">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Border Name="Surface" Padding="10,12" Margin="8,2" BorderThickness="2,0,0,0" BorderBrush="Transparent" Background="Transparent" CornerRadius="2">
+              <DockPanel>
+                <TextBlock Text="{TemplateBinding Tag}" FontFamily="Segoe MDL2 Assets" Margin="0,0,10,0" VerticalAlignment="Center" Foreground="{TemplateBinding Foreground}"/>
+                <TextBlock Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"/>
+              </DockPanel>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="#34312B"/></Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter Property="Foreground" Value="{StaticResource GoldBrush}"/>
+                <Setter TargetName="Surface" Property="Background" Value="#453D30"/>
+                <Setter TargetName="Surface" Property="BorderBrush" Value="{StaticResource GoldBrush}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="WaymarkRow" TargetType="Button">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border Name="Row" Background="Transparent" Padding="8,12" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
+              <ContentPresenter/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="{StaticResource PanelBrush}"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <DataTemplate x:Key="RecentCheckRow">
+      <Button Style="{StaticResource WaymarkRow}" Tag="{Binding}" ToolTip="Reopen item in Price Check">
+        <DockPanel>
+          <Image Source="{Binding Icon}" Width="42" Height="42" Margin="0,0,14,0"/>
+          <TextBlock DockPanel.Dock="Right" Text="{Binding Time}" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" FontSize="12"/>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
+            <TextBlock Text="{Binding Base}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource MutedBrush}" FontSize="13"/>
+          </StackPanel>
+        </DockPanel>
+      </Button>
+    </DataTemplate>
+    <ControlTemplate x:Key="CompassArtwork" TargetType="Control">
+      <Canvas Width="380" HorizontalAlignment="Right" Opacity=".63" IsHitTestVisible="False">
+    <Ellipse Canvas.Left="170" Canvas.Top="43" Width="84" Height="84" Stroke="#967C55" StrokeThickness=".7"/>
+    <Ellipse Canvas.Left="149" Canvas.Top="22" Width="126" Height="126" Stroke="#967C55" StrokeThickness=".7"/>
+    <Ellipse Canvas.Left="145.5" Canvas.Top="18.5" Width="133" Height="133" Stroke="#967C55" StrokeThickness=".7"/>
+    <Ellipse Canvas.Left="121" Canvas.Top="-6" Width="182" Height="182" Stroke="#967C55" StrokeThickness=".7"/>
+    <Ellipse Canvas.Left="115.5" Canvas.Top="-11.5" Width="193" Height="193" Stroke="#967C55" StrokeThickness=".7"/>
+    <Ellipse Canvas.Left="88" Canvas.Top="-39" Width="248" Height="248" Stroke="#967C55" StrokeThickness=".7"/>
+    <Ellipse Canvas.Left="70.5" Canvas.Top="-56.5" Width="283" Height="283" Stroke="#967C55" StrokeThickness=".7"/>
+    <Ellipse Canvas.Left="126" Canvas.Top="-1" Width="172" Height="172" Stroke="#9F835B" StrokeThickness="7" StrokeDashArray=".1,1.187"/>
+    <Path Stroke="#EFC484" Fill="#594830" Data="M212 4L223 74L280 85L223 96L212 166L201 96L144 85L201 74Z M212 4V166 M144 85H280"/>
+    <Path Canvas.Top="0" Stroke="#997B50" StrokeThickness=".55" Opacity=".75" Data="M-170 129 Q-121 109 -82 137 T4 148 T96 157 T177 146 Q222 112 257 141 T318 134 T400 129"/>
+    <Path Canvas.Top="3" Stroke="#997B50" StrokeThickness=".55" Opacity=".75" Data="M-170 129 Q-121 109 -82 137 T4 148 T96 157 T177 146 Q222 113 257 141 T318 134 T400 129"/>
+    <Path Canvas.Top="6" Stroke="#997B50" StrokeThickness=".55" Opacity=".75" Data="M-170 129 Q-121 109 -82 137 T4 148 T96 157 T177 146 Q222 114 257 141 T318 134 T400 129"/>
+    <Path Canvas.Top="9" Stroke="#997B50" StrokeThickness=".55" Opacity=".75" Data="M-170 129 Q-121 109 -82 137 T4 148 T96 157 T177 146 Q222 115 257 141 T318 134 T400 129"/>
+    <Path Canvas.Top="12" Stroke="#997B50" StrokeThickness=".55" Opacity=".75" Data="M-170 129 Q-121 109 -82 137 T4 148 T96 157 T177 146 Q222 116 257 141 T318 134 T400 129"/>
+    <Path Canvas.Top="15" Stroke="#997B50" StrokeThickness=".55" Opacity=".75" Data="M-170 129 Q-121 109 -82 137 T4 148 T96 157 T177 146 Q222 117 257 141 T318 134 T400 129"/>
+    <Path Canvas.Top="18" Stroke="#997B50" StrokeThickness=".55" Opacity=".75" Data="M-170 129 Q-121 109 -82 137 T4 148 T96 157 T177 146 Q222 118 257 141 T318 134 T400 129"/>
+    <Path Canvas.Top="21" Stroke="#997B50" StrokeThickness=".55" Opacity=".75" Data="M-170 129 Q-121 109 -82 137 T4 148 T96 157 T177 146 Q222 119 257 141 T318 134 T400 129"/>
+    <Path Canvas.Top="24" Stroke="#997B50" StrokeThickness=".55" Opacity=".75" Data="M-170 129 Q-121 109 -82 137 T4 148 T96 157 T177 146 Q222 120 257 141 T318 134 T400 129"/>
+    <Path Canvas.Top="27" Stroke="#997B50" StrokeThickness=".55" Opacity=".75" Data="M-170 129 Q-121 109 -82 137 T4 148 T96 157 T177 146 Q222 121 257 141 T318 134 T400 129"/>
+    <Path Canvas.Top="30" Stroke="#997B50" StrokeThickness=".55" Opacity=".75" Data="M-170 129 Q-121 109 -82 137 T4 148 T96 157 T177 146 Q222 122 257 141 T318 134 T400 129"/>
+    <Path Canvas.Top="33" Stroke="#997B50" StrokeThickness=".55" Opacity=".75" Data="M-170 129 Q-121 109 -82 137 T4 148 T96 157 T177 146 Q222 123 257 141 T318 134 T400 129"/>
+    <Path Canvas.Top="36" Stroke="#997B50" StrokeThickness=".55" Opacity=".75" Data="M-170 129 Q-121 109 -82 137 T4 148 T96 157 T177 146 Q222 124 257 141 T318 134 T400 129"/>
+    <Path Canvas.Top="39" Stroke="#997B50" StrokeThickness=".55" Opacity=".75" Data="M-170 129 Q-121 109 -82 137 T4 148 T96 157 T177 146 Q222 125 257 141 T318 134 T400 129"/>
+    <Path Canvas.Top="42" Stroke="#997B50" StrokeThickness=".55" Opacity=".75" Data="M-170 129 Q-121 109 -82 137 T4 148 T96 157 T177 146 Q222 126 257 141 T318 134 T400 129"/>
+  </Canvas>
+    </ControlTemplate>
   </Application.Resources>
 </Application>

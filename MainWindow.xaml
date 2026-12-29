@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Poe2BuildSync"
-        Title="PoE2 Build Sync" Height="884" Width="1170" MinHeight="420" MinWidth="600"
+        Title="Waymark · PoE2 companion" Height="884" Width="1170" MinHeight="420" MinWidth="600"
         WindowStartupLocation="CenterScreen" Icon="app.ico"
         Background="{StaticResource ContentBrush}" Foreground="{StaticResource TextBrush}"
         FontFamily="Segoe UI" FontSize="15">
@@ -10,31 +10,116 @@
   <ScrollViewer x:Name="Shell" SizeChanged="Shell_SizeChanged" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled">
   <local:ChamferBorder x:Name="FrameContent" Margin="6" Padding="6" Chamfer="0" Stroke="{StaticResource GoldDimBrush}"
                        BracketBrush="{StaticResource GoldBrush}" BracketLength="0">
-  <Grid>
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto"/>
-      <RowDefinition Height="*"/>
-      <RowDefinition Height="Auto"/>
-    </Grid.RowDefinitions>
-    <Border Background="{StaticResource SidebarBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1"
-            MouseLeftButtonDown="MoveFromHeader">
-      <StackPanel Orientation="Horizontal" Margin="16,0">
-        <TextBlock Text="PoE2 Build Sync" FontFamily="{StaticResource SerifFont}" FontSize="20" Foreground="{StaticResource GoldBrush}" VerticalAlignment="Center" Margin="0,0,20,0"/>
-        <RadioButton x:Name="NavBuilds" Style="{StaticResource NavButton}" Content="Builds" Tag="&#xE72C;"
-                     IsChecked="True" GroupName="Nav" Checked="Nav_Checked"/>
-        <RadioButton x:Name="NavAnalysis" Style="{StaticResource NavButton}" Content="Analyze" Tag="&#xE9D9;"
-                     GroupName="Nav" Checked="Nav_Checked"/>
-        <RadioButton Style="{StaticResource NavButton}" Content="Gear" Tag="&#xE80F;"
-                     ToolTip="Gear dashboard (F11)" GroupName="Tools" Click="Tool_Click"/>
-        <RadioButton x:Name="NavCrafting" Style="{StaticResource NavButton}" Content="Crafting" Tag="&#xE90F;"
-                     ToolTip="Crafting workbench (F10)" GroupName="Tools" Click="Tool_Click"/>
-        <RadioButton x:Name="NavSettings" Style="{StaticResource NavButton}" Content="Settings" Tag="&#xE713;"
-                     GroupName="Nav" Checked="Nav_Checked"/>
-      </StackPanel>
+  <DockPanel x:Name="Workspace" IsEnabled="False">
+    <Border DockPanel.Dock="Left" Width="194" Background="{StaticResource SidebarBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,1,0">
+      <DockPanel>
+        <Border DockPanel.Dock="Top" Background="#2D2923" Padding="12,18" MouseLeftButtonDown="MoveFromHeader">
+          <StackPanel Orientation="Horizontal">
+            <Path Data="{StaticResource WaymarkGlyph}" Width="34" Height="34" Stretch="Uniform" Stroke="{StaticResource GoldBrush}" StrokeThickness="1.8" VerticalAlignment="Center"/>
+            <StackPanel Margin="9,0,0,0">
+              <TextBlock Text="Waymark" FontFamily="{StaticResource SerifFont}" FontSize="24" Foreground="{StaticResource GoldBrush}"/>
+              <TextBlock Text="PoE2 companion" FontSize="12" Foreground="{StaticResource MutedBrush}"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,0,0,8"><RadioButton x:Name="NavSettings" Style="{StaticResource WaymarkNav}" Content="Settings" Tag="&#xE713;" GroupName="Nav" Checked="Nav_Checked"/></StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="0,12,0,0">
+          <RadioButton x:Name="NavHome" Style="{StaticResource WaymarkNav}" Content="Home" Tag="&#xE80F;" GroupName="Nav" Checked="Nav_Checked" IsChecked="True"/>
+          <RadioButton x:Name="NavPrice" Style="{StaticResource WaymarkNav}" Content="Price Check" Tag="&#xE8EC;" GroupName="Nav" Checked="Nav_Checked"/>
+          <RadioButton x:Name="NavAnalysis" Style="{StaticResource WaymarkNav}" Content="Compare" Tag="&#xE8AB;" GroupName="Nav" Checked="Nav_Checked"/>
+          <RadioButton x:Name="NavGear" Style="{StaticResource WaymarkNav}" Content="Gear" Tag="&#xEA18;" GroupName="Nav" Checked="Nav_Checked"/>
+          <TextBlock Text="Planning" Margin="20,22,0,8" FontSize="13" FontFamily="{StaticResource SerifFont}" Foreground="{StaticResource GoldBrush}"/>
+          <RadioButton x:Name="NavCrafting" Style="{StaticResource WaymarkNav}" Content="Crafting" Tag="&#xE90F;" GroupName="Nav" Checked="Nav_Checked"/>
+          <RadioButton x:Name="NavTablets" Style="{StaticResource WaymarkNav}" Content="Tablet Analysis" Tag="&#xE8A1;" GroupName="Nav" Checked="Nav_Checked"/>
+          <RadioButton x:Name="NavBuilds" Style="{StaticResource WaymarkNav}" Content="Build Sync" Tag="&#xE895;" GroupName="Nav" Checked="Nav_Checked"/>
+        </StackPanel>
+        </ScrollViewer>
+      </DockPanel>
     </Border>
-
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="*"/>
+        <RowDefinition Height="Auto"/>
+      </Grid.RowDefinitions>
+      <DockPanel Grid.Row="1" x:Name="HomePage">
+        <Border DockPanel.Dock="Top" Background="#1E1D1B" Padding="20,13" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" MouseLeftButtonDown="MoveFromHeader">
+          <DockPanel>
+            <TextBlock Text="Home" FontFamily="{StaticResource SerifFont}" FontSize="22" Foreground="{StaticResource GoldBrush}"/>
+            <TextBlock x:Name="HomeContext" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="13" Foreground="{StaticResource MutedBrush}"/>
+          </DockPanel>
+        </Border>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="24,22">
+            <Border Height="184" Background="#26231F" BorderBrush="#594B36" BorderThickness="1" ClipToBounds="True">
+              <Grid>
+                <Control Template="{StaticResource CompassArtwork}" IsHitTestVisible="False" Focusable="False"/>
+                <StackPanel Margin="26,0" VerticalAlignment="Center">
+                  <TextBlock Text="Welcome back" FontFamily="{StaticResource SerifFont}" FontSize="32"/>
+                  <TextBlock Text="Check a drop, compare an upgrade or resume your crafting plan." Foreground="{StaticResource MutedBrush}" Margin="0,10,0,14"/>
+                  <StackPanel Orientation="Horizontal">
+                    <Button x:Name="PriceAction" Style="{StaticResource PrimaryButton}" Content="Price Check" Tag="Price" Click="Navigate_Click"/>
+                    <Button Content="Compare item" Tag="Analysis" Click="Navigate_Click"/>
+                  </StackPanel>
+                </StackPanel>
+              </Grid>
+            </Border>
+            <Grid Margin="0,20,0,0">
+              <Grid.ColumnDefinitions><ColumnDefinition Width="5*"/><ColumnDefinition Width="4*"/></Grid.ColumnDefinitions>
+              <StackPanel Margin="0,0,22,0">
+                <DockPanel Margin="0,0,0,10">
+                  <TextBlock Text="Recent checks" FontFamily="{StaticResource SerifFont}" FontSize="22"/>
+                  <TextBlock Text="This session" FontSize="13" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
+                </DockPanel>
+                <TextBlock x:Name="HistoryHint" Margin="0,14" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"/>
+                <ItemsControl x:Name="RecentChecks" ItemTemplate="{StaticResource RecentCheckRow}" Button.Click="Recent_Click"/>
+              </StackPanel>
+              <StackPanel Grid.Column="1">
+                <TextBlock Text="Continue" FontFamily="{StaticResource SerifFont}" FontSize="22" Margin="0,0,0,10"/>
+                <Button Tag="Crafting" Click="Navigate_Click" Style="{StaticResource WaymarkRow}">
+                  <DockPanel>
+                    <TextBlock Text="&#xE90F;" FontFamily="Segoe MDL2 Assets" FontSize="20" VerticalAlignment="Center" Margin="0,0,14,0" Foreground="{StaticResource GoldBrush}"/>
+                    <TextBlock DockPanel.Dock="Right" Text="›" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
+                    <StackPanel><TextBlock Text="Crafting" FontWeight="SemiBold"/><TextBlock Text="Plan a craft or resume a project" FontSize="13" Foreground="{StaticResource MutedBrush}"/></StackPanel>
+                  </DockPanel>
+                </Button>
+                <Button Tag="Tablets" Click="Navigate_Click" Style="{StaticResource WaymarkRow}">
+                  <DockPanel>
+                    <TextBlock Text="&#xE8A1;" FontFamily="Segoe MDL2 Assets" FontSize="20" VerticalAlignment="Center" Margin="0,0,14,0" Foreground="{StaticResource GoldBrush}"/>
+                    <TextBlock DockPanel.Dock="Right" Text="›" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
+                    <StackPanel><TextBlock Text="Tablet Analysis" FontWeight="SemiBold"/><TextBlock Text="Review affix combinations" FontSize="13" Foreground="{StaticResource MutedBrush}"/></StackPanel>
+                  </DockPanel>
+                </Button>
+                <Button Tag="Builds" Click="Navigate_Click" Style="{StaticResource WaymarkRow}">
+                  <DockPanel>
+                    <TextBlock Text="&#xE895;" FontFamily="Segoe MDL2 Assets" FontSize="20" VerticalAlignment="Center" Margin="0,0,14,0" Foreground="{StaticResource GoldBrush}"/>
+                    <TextBlock DockPanel.Dock="Right" Text="›" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
+                    <StackPanel><TextBlock Text="Build Sync" FontWeight="SemiBold"/><TextBlock Text="Sync Mobalytics guides" FontSize="13" Foreground="{StaticResource MutedBrush}"/></StackPanel>
+                  </DockPanel>
+                </Button>
+                <Button Tag="Gear" Click="Navigate_Click" Style="{StaticResource WaymarkRow}">
+                  <DockPanel>
+                    <TextBlock Text="&#xEA18;" FontFamily="Segoe MDL2 Assets" FontSize="20" VerticalAlignment="Center" Margin="0,0,14,0" Foreground="{StaticResource GoldBrush}"/>
+                    <TextBlock DockPanel.Dock="Right" Text="›" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
+                    <StackPanel><TextBlock Text="Gear" FontWeight="SemiBold"/><TextBlock Text="Review equipped items" FontSize="13" Foreground="{StaticResource MutedBrush}"/></StackPanel>
+                  </DockPanel>
+                </Button>
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+        </ScrollViewer>
+      </DockPanel>
+      <Grid x:Name="DesktopHost" Grid.Row="1" Visibility="Collapsed" Margin="16,12"/>
+      <DockPanel x:Name="PricePage" Grid.Row="1" Visibility="Collapsed" Margin="16,12">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+          <Button Content="Paste item" Style="{StaticResource PrimaryButton}" Click="Paste_Click"/>
+          <TextBlock x:Name="PasteHint" Margin="10,0" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
+        </DockPanel>
+        <local:PriceCheckView x:Name="DesktopPrice"/>
+      </DockPanel>
     <!-- Builds page -->
-    <Grid x:Name="BuildsPage" Grid.Row="1" Margin="28,22,28,12">
+    <Grid x:Name="BuildsPage" Visibility="Collapsed" Grid.Row="1" Margin="28,22,28,12">
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto"/>
         <RowDefinition Height="Auto"/>
@@ -43,7 +128,7 @@
       </Grid.RowDefinitions>
 
       <StackPanel Grid.Row="0" Margin="0,0,0,14">
-        <TextBlock Text="Builds" FontFamily="{StaticResource SerifFont}" FontSize="28" Foreground="{StaticResource GoldBrush}"/>
+        <TextBlock Text="Build Sync" FontFamily="{StaticResource SerifFont}" FontSize="28" Foreground="{StaticResource GoldBrush}"/>
         <TextBlock Text="Sync Mobalytics builds to your Build Planner. Restart the planner to see changes."
                    TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,0"/>
       </StackPanel>
@@ -153,7 +238,7 @@
     <ScrollViewer x:Name="AnalysisPage" Grid.Row="1" Margin="28,22,28,12"
                   VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
       <StackPanel>
-        <TextBlock Text="Item Analysis" FontFamily="{StaticResource SerifFont}" FontSize="28" Foreground="{StaticResource GoldBrush}" Margin="0,0,0,14"/>
+        <TextBlock Text="Compare" FontFamily="{StaticResource SerifFont}" FontSize="28" Foreground="{StaticResource GoldBrush}" Margin="0,0,0,14"/>
         <Rectangle Height="1" Fill="{StaticResource LineBrush}" Margin="0,0,0,16"/>
         <TextBlock Text="Active build variant" Margin="3,0,0,4"/>
         <ComboBox x:Name="AnalysisVariantBox" Style="{StaticResource VariantPicker}" MinHeight="36" Margin="3,0,3,6"
@@ -309,6 +394,7 @@
       </Border>
     </StackPanel>
   </Grid>
+  </DockPanel>
   </local:ChamferBorder>
   </ScrollViewer>
   <local:WelcomeTour x:Name="Tour" Visibility="Collapsed" Dismissed="Tour_Dismissed" SizeChosen="Tour_SizeChosen"/>

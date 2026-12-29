@@ -52,23 +52,23 @@ public partial class CraftingView : System.Windows.Controls.UserControl
         RuleLabel(null);
     }
 
+    internal event Action<bool>? SectionChanged;
+
+    internal void SelectSection(bool tablets)
+    {
+        if (tablets == (Tablets.Visibility == Visibility.Visible)) return;
+        ShowCraftingSection(tablets);
+        if (!tablets) return;
+        if (_store == ProjectStore.Tablets) Tablets.Open(_league);
+        else Tablets.Open(_league, _store, new TabletAnalysis(_store));
+    }
+
     private void ShowCraftingSection(bool tablets)
     {
         if (!tablets) Tablets.Leave();
         ProjectContent.Visibility = When(!tablets);
         Tablets.Visibility = When(tablets);
-        ArmourTab.Style = (Style)FindResource(tablets ? "Nav" : "NavActive");
-        TabletsButton.Style = (Style)FindResource(tablets ? "NavActive" : "Nav");
-    }
-
-    private void ArmourTab_Click(object sender, RoutedEventArgs e) => ShowCraftingSection(false);
-
-    private void Tablets_Click(object sender, RoutedEventArgs e)
-    {
-        if (Tablets.Visibility == Visibility.Visible) return;
-        ShowCraftingSection(true);
-        if (_store == ProjectStore.Tablets) Tablets.Open(_league);
-        else Tablets.Open(_league,_store,new TabletAnalysis(_store));
+        SectionChanged?.Invoke(tablets);
     }
 
     private Target Blank => new(_catalog.Version, null, null, [], _catalog.Slot);

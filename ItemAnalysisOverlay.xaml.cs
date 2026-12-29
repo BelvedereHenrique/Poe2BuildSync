@@ -5,6 +5,8 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Input;
 using System.Windows.Media;
+using Brush = System.Windows.Media.Brush;
+using Brushes = System.Windows.Media.Brushes;
 using Poe2BuildSync.Services;
 using Poe2BuildSync.Models;
 using Forms = System.Windows.Forms;
@@ -26,12 +28,58 @@ public partial class ItemAnalysisOverlay : Window
     internal GearDashboardView DashboardView => Dashboard;
     internal void SetShortcuts(string scan, string crafting, string gear)
     {
-        HomeButton.ToolTip = $"Home · Gear dashboard ({gear})";
+        CompareButton.ToolTip = $"Hover over an item in PoE2 and press {scan} to compare it.";
+        HomeButton.ToolTip = $"Gear dashboard ({gear})";
         CraftingButton.ToolTip = $"Crafting ({crafting})";
         Crafting.ScanKey.Text = scan;
         var hint = $"Hover over armour in PoE2 and press {scan} within 45 seconds. {crafting} cancels.";
         Crafting.StartScan.ToolTip = Crafting.ScanExisting.ToolTip = hint;
         System.Windows.Automation.AutomationProperties.SetAcceleratorKey(Crafting.StartScan, scan);
+    }
+
+    internal event Action? Opening;
+    internal event Action? BuildRequested;
+    internal event Action? PriceRequested;
+
+    private void Start_Click(object sender, RoutedEventArgs e)
+    {
+        Dashboard.Visibility = Crafting.Visibility = PriceCheck.Visibility = ItemPanel.Visibility = Visibility.Collapsed;
+        StartPanel.Visibility = Visibility.Visible;
+        EmptyRecent.Visibility = RecentChecks.HasItems ? Visibility.Collapsed : Visibility.Visible;
+        Place(DashboardAnchor, false);
+    }
+
+    private void Build_Click(object sender, RoutedEventArgs e) => BuildRequested?.Invoke();
+
+    private void Price_Click(object sender, RoutedEventArgs e)
+    {
+        if (PriceCheck.Visibility != Visibility.Visible) PriceRequested?.Invoke();
+    }
+
+    private void Compare_Click(object sender, RoutedEventArgs e)
+    {
+        if (_hasItemView) Back_Click(sender, e);
+        else ShowShortcutWarning(CompareButton.ToolTip?.ToString() ?? "Hover over an item in PoE2 and use your Compare shortcut.");
+    }
+
+    private void Tablet_Click(object sender, RoutedEventArgs e)
+    {
+        if (!CraftingOpen) CraftingRequested?.Invoke();
+        if (CraftingOpen) Crafting.SelectSection(true);
+    }
+
+    private void HighlightPage()
+    {
+        var current = StartPanel.Visibility == Visibility.Visible ? StartButton :
+            PriceCheck.Visibility == Visibility.Visible ? PriceButton :
+            Dashboard.Visibility == Visibility.Visible ? HomeButton :
+            Crafting.Visibility != Visibility.Visible ? CompareButton :
+            Crafting.Tablets.Visibility == Visibility.Visible ? TabletButton : CraftingButton;
+        foreach (var button in new[] { StartButton, PriceButton, CompareButton, HomeButton, CraftingButton, TabletButton })
+        {
+            button.BorderBrush = button == current ? (Brush)FindResource("GoldBrush") : Brushes.Transparent;
+            button.Background = button == current ? (Brush)FindResource("NavActiveBrush") : Brushes.Transparent;
+        }
     }
 
     internal bool CraftingOpen => IsVisible && Crafting.Visibility == Visibility.Visible;
@@ -59,6 +107,7 @@ public partial class ItemAnalysisOverlay : Window
 
     internal void PresentCrafting(IntPtr anchor, Models.CharacterProfile profile, string league)
     {
+        Opening?.Invoke();
         Crafting.Open(profile, league);
         PresentExpanded(anchor, true);
     }
@@ -67,6 +116,8 @@ public partial class ItemAnalysisOverlay : Window
 
     internal void PresentPriceCheck(IntPtr gameWindow, string? raw, string league)
     {
+        Opening?.Invoke();
+        StartPanel.Visibility = Visibility.Collapsed;
         _gameWindow = DashboardAnchor = gameWindow;
         _hasItemView = false;
         BackToItem.Visibility = ItemPanel.Visibility = Dashboard.Visibility = Crafting.Visibility = Visibility.Collapsed;
@@ -77,6 +128,8 @@ public partial class ItemAnalysisOverlay : Window
 
     private void PresentExpanded(IntPtr anchor, bool crafting)
     {
+        Opening?.Invoke();
+        StartPanel.Visibility = Visibility.Collapsed;
         if (anchor != DashboardAnchor)
         {
             _hasItemView = false;
@@ -92,11 +145,15 @@ public partial class ItemAnalysisOverlay : Window
     }
 
     private void Home_Click(object sender, RoutedEventArgs e) => HomeRequested?.Invoke();
-    private void Crafting_Click(object sender, RoutedEventArgs e) => CraftingRequested?.Invoke();
+    private void Crafting_Click(object sender, RoutedEventArgs e)
+    {
+        if (CraftingOpen) Crafting.SelectSection(false);
+        else CraftingRequested?.Invoke();
+    }
     private void Settings_Click(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke();
     private void Back_Click(object sender, RoutedEventArgs e)
     {
-        Crafting.Visibility = Visibility.Collapsed;
+        StartPanel.Visibility = PriceCheck.Visibility = Crafting.Visibility = Visibility.Collapsed;
         Dashboard.Visibility = Visibility.Collapsed;
         ItemPanel.Visibility = Visibility.Visible;
         BackToItem.Visibility = Visibility.Collapsed;
@@ -135,6 +192,7 @@ public partial class ItemAnalysisOverlay : Window
     public ItemAnalysisOverlay()
     {
         InitializeComponent();
+        Crafting.SectionChanged += _ => { if (IsVisible) HighlightPage(); };
         Closed += (_, _) => CancelArtwork();
         PreviewKeyDown += (_, e) =>
         {
@@ -156,6 +214,8 @@ public partial class ItemAnalysisOverlay : Window
     internal bool Present(IntPtr gameWindow, string title, string? variant, string? message,
         IReadOnlyList<ItemAnalysis.SlotComparison>? comparisons = null, ItemAnalysis.Item? item = null)
     {
+        Opening?.Invoke();
+        StartPanel.Visibility = Visibility.Collapsed;
         _gameWindow = gameWindow;
         DashboardAnchor = gameWindow;
         _hasItemView = true;
@@ -259,7 +319,7 @@ public partial class ItemAnalysisOverlay : Window
     {
         e.Handled = true;
         Positions.Remove(_positionKey);
-        Place(DashboardAnchor, ItemPanel.Visibility != Visibility.Visible);
+        Place(DashboardAnchor, ItemPanel.Visibility != Visibility.Visible && StartPanel.Visibility != Visibility.Visible);
         PositionEdited?.Invoke();
     }
 
@@ -278,18 +338,19 @@ public partial class ItemAnalysisOverlay : Window
     internal void SetInterfaceSize(int percent)
     {
         _scale = percent / 100d;
-        if (IsVisible) Place(DashboardAnchor, ItemPanel.Visibility != Visibility.Visible);
+        if (IsVisible) Place(DashboardAnchor, ItemPanel.Visibility != Visibility.Visible && StartPanel.Visibility != Visibility.Visible);
     }
 
     private bool Place(IntPtr anchor, bool expanded)
     {
+        HighlightPage();
         ShortcutWarning.Visibility = Visibility.Collapsed;
         var handle = new WindowInteropHelper(this).EnsureHandle();
         var screen = Forms.Screen.FromHandle(anchor);
         var screenArea = screen.WorkingArea;
         _workArea = screenArea;
         var crafting = Crafting.Visibility == Visibility.Visible;
-        _positionKey = screen.DeviceName + (crafting ? "/crafting" : PriceCheck.Visibility == Visibility.Visible
+        _positionKey = screen.DeviceName + (StartPanel.Visibility == Visibility.Visible ? "/home" : crafting ? "/crafting" : PriceCheck.Visibility == Visibility.Visible
             ? "/price" : expanded ? "/gear" : "/analysis");
         var area = screenArea;
         const uint noSizeOrActivation = 0x0001 | 0x0004 | 0x0010;
@@ -347,7 +408,9 @@ public partial class ItemAnalysisOverlay : Window
         SizeToContent = expanded ? SizeToContent.Manual : SizeToContent.Height;
         Height = expanded ? Math.Min(850 * _scale, MaxHeight) : double.NaN;
         PageBody.MinWidth = Crafting.Visibility == Visibility.Visible ? 685 : expanded ? 840 : 460;
-        PageBody.MinHeight = expanded ? 565 : 0;
+        // Price Check owns its two scroll regions. An outer vertical ScrollViewer
+        // measures the listings at infinite height and puts the footer below them.
+        PageBody.MinHeight = expanded && PriceCheck.Visibility != Visibility.Visible ? 565 : 0;
         UpdateScrolling(Width, MaxHeight);
         PageScroll.ScrollToHome();
     }
@@ -355,9 +418,10 @@ public partial class ItemAnalysisOverlay : Window
     private void UpdateScrolling(double width, double height)
     {
         var expanded = PageBody.MinHeight > 0;
-        PageScroll.HorizontalScrollBarVisibility = width / _scale < PageBody.MinWidth + 125
+        PageScroll.HorizontalScrollBarVisibility = width / _scale < PageBody.MinWidth + 76
             ? System.Windows.Controls.ScrollBarVisibility.Auto : System.Windows.Controls.ScrollBarVisibility.Disabled;
-        PageScroll.VerticalScrollBarVisibility = height / _scale < (expanded ? 640 : 380)
+        PageScroll.VerticalScrollBarVisibility = PriceCheck.Visibility != Visibility.Visible &&
+            height / _scale < (expanded ? 735 : 420)
             ? System.Windows.Controls.ScrollBarVisibility.Auto : System.Windows.Controls.ScrollBarVisibility.Disabled;
     }
 

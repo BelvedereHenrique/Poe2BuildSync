@@ -22,12 +22,13 @@ internal static class TabletRender
             var plan=TabletTests.Seed(store);
             var view=new CraftingView(store);
             view.Open(new Models.CharacterProfile(Guid.NewGuid(),"Test"),plan.League);
-            Assert.Contains(view.TabletsButton,view.CraftingMenu.Children.Cast<UIElement>());
+            Assert.Equal(Visibility.Visible,view.NewProjectIntro.Visibility);
             Render(view,685,"crafting-menu");
-            view.TabletsButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            view.SelectSection(true);
             var page=view.Tablets;
             Assert.Equal(Visibility.Visible,page.Visibility);
-            Assert.Same(view.FindResource("NavActive"),view.TabletsButton.Style);
+            Assert.Equal("Tablet Analysis",page.PageTitle.Text);
+            Assert.Equal(Visibility.Collapsed,view.ProjectContent.Visibility);
             Assert.Equal(Visibility.Collapsed,page.Return.Visibility);
             Assert.Equal(8,page.Tiles.Children.Count);
             var frame=(Border)page.Tiles.Children[0];
@@ -137,8 +138,7 @@ internal static class TabletRender
             Assert.Equal(Visibility.Collapsed,scanBorder.Visibility);
             page.Return.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Render(view,690,"early");
-            view.ArmourTab.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert.Same(view.FindResource("NavActive"),view.ArmourTab.Style);
+            view.SelectSection(false);
             Assert.Equal(Visibility.Collapsed,page.Visibility);
             Assert.Equal(Visibility.Visible,view.ProjectContent.Visibility);
         }

@@ -92,7 +92,7 @@ internal sealed class PriceListingCard(MarketListing listing) : INotifyPropertyC
 
     private async Task LoadCurrencyAsync(CancellationToken token)
     {
-        CurrencyImage = await Icons.GetAsync(Currency,null,token);
+        CurrencyImage = await Icons.GetAsync(Currency,null,token,fullSize:false);
         PropertyChanged?.Invoke(this,new(nameof(CurrencyImage)));
     }
 
@@ -106,8 +106,8 @@ internal sealed class PriceListingCard(MarketListing listing) : INotifyPropertyC
 
         internal async Task LoadAsync(CancellationToken token)
         {
-            Image = await Icons.GetListingImageAsync(socket.Icon,token) ??
-                await Icons.GetAsync(socket.Name,null,token);
+            Image = await Icons.GetListingImageAsync(socket.Icon,token,fullSize:false) ??
+                await Icons.GetAsync(socket.Name,null,token,fullSize:false);
             PropertyChanged?.Invoke(this,new(nameof(Image)));
         }
     }

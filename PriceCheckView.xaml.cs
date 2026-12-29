@@ -49,12 +49,18 @@ public partial class PriceCheckView : System.Windows.Controls.UserControl
         };
     }
 
+    internal event Action<string, PriceItem, System.Windows.Media.ImageSource?>? ItemOpened;
+
     internal async void ShowItem(string? raw, string leagueOverride)
     {
         if (!BindItem(raw, leagueOverride)) return;
-        var artwork = ShowItemArtworkAsync(_item!);
+        // Move focus off the button that opened the item so Enter runs the default search.
+        if (IsVisible) Focus();
+        var opened = _item!;
+        var artwork = ShowItemArtworkAsync(opened);
         if (_league == null) await LoadLeaguesAsync();
         await artwork;
+        if (ReferenceEquals(opened, _item)) ItemOpened?.Invoke(raw!, opened, ScannedIcon.Source);
     }
 
     internal bool BindItem(string? raw, string leagueOverride)

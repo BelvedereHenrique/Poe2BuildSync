@@ -54,18 +54,56 @@ internal sealed class ItemIconService
         }
     }
 
-    public async Task<ImageSource?> GetAsync(string? baseType, string? uniqueName, CancellationToken cancellationToken, bool magicName = false)
+    public async Task<ImageSource?> GetAsync(string? baseType, string? uniqueName, CancellationToken cancellationToken, bool magicName = false, bool fullSize = true)
     {
         var url = await GetUrlAsync(baseType, uniqueName, cancellationToken, magicName);
-        return url is null ? null : await GetImageAsync(url, cancellationToken);
+        return url is null ? null : await GetArtworkAsync(url, cancellationToken, fullSize);
     }
 
-    internal Task<ImageSource?> GetListingImageAsync(string? icon, CancellationToken token)
+    internal Task<ImageSource?> GetListingImageAsync(string? icon, CancellationToken token, bool fullSize = true)
     {
         if (icon?.StartsWith("/gen/image/",StringComparison.Ordinal) == true ||
             icon?.StartsWith("/image/Art/",StringComparison.Ordinal) == true) icon = "https://web.poecdn.com" + icon;
         return Uri.TryCreate(icon, UriKind.Absolute, out var url) && IsGameIcon(url)
-            ? GetImageAsync(url, token) : Task.FromResult<ImageSource?>(null);
+            ? GetArtworkAsync(url, token, fullSize) : Task.FromResult<ImageSource?>(null);
+    }
+
+    private async Task<ImageSource?> GetArtworkAsync(Uri thumbnail, CancellationToken token, bool fullSize)
+    {
+        if (fullSize && OriginalArtwork(thumbnail) is { } original &&
+            await GetImageAsync(original, token) is { } image) return image;
+        return await GetImageAsync(thumbnail, token);
+    }
+
+    internal static Uri? OriginalArtwork(Uri thumbnail)
+    {
+        if (!IsGameIcon(thumbnail)) return null;
+        var path = thumbnail.AbsolutePath;
+        string? asset;
+        if (path.StartsWith("/image/Art/", StringComparison.Ordinal))
+            asset = path["/image/Art/".Length..^4];
+        else
+        {
+            // Generated trade icons encode the exact art path, including unique variants.
+            var parts = path.Split('/');
+            if (parts.Length != 6 || parts[3].Length > 2048) return null;
+            try
+            {
+                var bytes = System.Buffers.Text.Base64Url.DecodeFromChars(parts[3]);
+                using var data = JsonDocument.Parse(bytes);
+                var root = data.RootElement;
+                if (root.ValueKind != JsonValueKind.Array || root.GetArrayLength() < 3 ||
+                    ReadString(root[2], "realm") != "poe2") return null;
+                asset = ReadString(root[2], "f");
+            }
+            catch (Exception ex) when (ex is FormatException or JsonException) { return null; }
+        }
+
+        // Only accept simple item asset segments on the same fixed CDN as tablet art.
+        if (asset == null || !asset.StartsWith("2DItems/", StringComparison.Ordinal) ||
+            asset.Split('/').Any(segment => string.IsNullOrWhiteSpace(segment) ||
+                !segment.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-' or ' '))) return null;
+        return new Uri($"https://cdn.poe2db.tw/image/Art/{asset}.webp");
     }
 
     private async Task<ImageSource?> GetImageAsync(Uri url, CancellationToken cancellationToken)
@@ -209,7 +247,7 @@ internal sealed class ItemIconService
         try
         {
             if (File.Exists(path) && new FileInfo(path).Length <= 512*1024)
-                return Decode(await File.ReadAllBytesAsync(path),native:true);
+                return Decode(await File.ReadAllBytesAsync(path));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FormatException or NotSupportedException) { }
         return null;
@@ -220,12 +258,12 @@ internal sealed class ItemIconService
         try
         {
             using var response = await Http.GetAsync(url);
-            var mime = cache?.EndsWith(".webp",StringComparison.Ordinal)==true ? "image/webp" : "image/png";
+            var mime = url.AbsolutePath.EndsWith(".webp",StringComparison.Ordinal) ? "image/webp" : "image/png";
             if (!response.IsSuccessStatusCode || response.Content.Headers.ContentType?.MediaType != mime)
                 return null;
             var bytes = await response.Content.ReadAsByteArrayAsync();
             if (bytes.Length == 0 || bytes.Length > 512 * 1024) return null;
-            var image = Decode(bytes,native:cache!=null);
+            var image = Decode(bytes);
             if (cache != null)
             {
                 try { await File.WriteAllBytesAsync(cache,bytes); }
@@ -240,13 +278,12 @@ internal sealed class ItemIconService
         }
     }
 
-    private static BitmapImage Decode(byte[] bytes,bool native=false)
+    private static BitmapImage Decode(byte[] bytes)
     {
             using var stream = new MemoryStream(bytes, writable: false);
             var bitmap = new BitmapImage();
             bitmap.BeginInit();
             bitmap.CacheOption = BitmapCacheOption.OnLoad;
-            if (!native) bitmap.DecodePixelWidth = 144;
             bitmap.StreamSource = stream;
             bitmap.EndInit();
             bitmap.Freeze();

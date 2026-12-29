@@ -373,6 +373,16 @@ public class CraftingTests
                     Assert.Contains("Runic Ward: 85", saved.Details.Current!.Item.Properties);
                 }
                 var overlay = new ItemAnalysisOverlay();
+                var priceRequests = 0;
+                var buildRequests = 0;
+                overlay.PriceRequested += () => priceRequests++;
+                overlay.BuildRequested += () => buildRequests++;
+                overlay.PriceButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                overlay.BuildButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert.Equal(1, priceRequests);
+                Assert.Equal(1, buildRequests);
+                overlay.CompareButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert.Equal(Visibility.Visible, overlay.ShortcutWarning.Visibility);
                 Assert.True(overlay.PriceCheck.BindItem(InspectionTests.Boots,"Standard"));
                 Assert.Equal("League · Standard",overlay.PriceCheck.LeagueName.Text);
                 Assert.True(overlay.PriceCheck.BindItem(InspectionTests.Boots,""));
@@ -482,6 +492,33 @@ public class CraftingTests
                         encoder.Save(stream);
                     }
                 }
+                // A short, scaled overlay should scroll results, never the action bar.
+                overlay.ItemPanel.Visibility = Visibility.Collapsed;
+                overlay.PriceCheck.Visibility = Visibility.Visible;
+                overlay.PriceCheck.Results.ItemsSource = Enumerable.Repeat(previousCards[0], 10).ToArray();
+                overlay.SetInterfaceSize(130);
+                overlay.SizeForViewport(1360, 960, true);
+                Assert.Equal(ScrollBarVisibility.Disabled, overlay.PageScroll.VerticalScrollBarVisibility);
+                Assert.Equal(0, overlay.PageBody.MinHeight);
+                var frame = overlay.OverlayFrame;
+                frame.Measure(new Size(overlay.Width, overlay.Height));
+                frame.Arrange(new Rect(0, 0, overlay.Width, overlay.Height));
+                frame.UpdateLayout();
+                var price = overlay.PriceCheck;
+                var close = overlay.CloseOverlayButton;
+                var corner = close.TranslatePoint(new Point(close.ActualWidth, 0), frame);
+                Assert.InRange(frame.ActualWidth - corner.X, 0, 12);
+                Assert.InRange(corner.Y, 0, 8);
+                Assert.True(close.ActualHeight >= 26);
+                Assert.True(price.MarketScroll.ScrollableHeight > 0);
+                Assert.True(price.SearchButton.IsDefault);
+                var footer = price.SearchButton.TranslatePoint(new Point(0, price.SearchButton.ActualHeight), frame);
+                Assert.InRange(footer.Y, 1, frame.ActualHeight);
+                price.MarketScroll.ScrollToEnd();
+                frame.UpdateLayout();
+                Assert.Equal(footer, price.SearchButton.TranslatePoint(new Point(0, price.SearchButton.ActualHeight), frame));
+                price.Visibility = Visibility.Collapsed;
+                overlay.ItemPanel.Visibility = Visibility.Visible;
                 Assert.False(overlay.PriceCheck.BindItem("Not an item","Standard"));
                 Assert.False(overlay.PriceCheck.SearchButton.IsEnabled);
                 overlay.SetInterfaceSize(130);
