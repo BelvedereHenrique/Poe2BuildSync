@@ -73,6 +73,15 @@ public partial class MainWindow
         }
         PriceLeagueStatus.Text = league.Length == 0 ? "Price checks and Crafting will follow the current league."
             : $"Price checks and Crafting will use {league}.";
+        UpdateHome();
+        if (oldLeague != profile.TradeLeague || previous != _settings.PriceCheckLeagueOverride)
+        {
+            _desktopLeague=null;
+            DesktopPrice.BindItem(null,"");
+            if (_analysisOverlay is { } current && current.PriceCheck.IsVisible)
+                current.Dismiss();
+            _analysisOverlay?.PriceCheck.BindItem(null,"");
+        }
         if (_analysisOverlay is { } overlay) await RefreshCraftingLeagueAsync(overlay);
     }
 

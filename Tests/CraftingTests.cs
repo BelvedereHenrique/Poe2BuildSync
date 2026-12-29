@@ -74,6 +74,22 @@ public class CraftingTests
     }
 
     [Fact]
+    public void OverlayFitRespectsTheTaskbarAndTheVisiblePartOfTheGame()
+    {
+        var area = new System.Drawing.Rectangle(-1920,40,1920,1040);
+        var clipped = new System.Drawing.Rectangle(-1200,0,1800,1020);
+        Assert.Equal(new System.Drawing.Rectangle(-1188,52,1176,956),
+            ItemAnalysisOverlay.WorkBounds(area,clipped,12));
+        Assert.Equal(area,ItemAnalysisOverlay.WorkBounds(area,default,-5));
+        Assert.Equal(area,ItemAnalysisOverlay.WorkBounds(area,new(200,40,600,800),0));
+        var small = new System.Drawing.Rectangle(-910,190,554,420);
+        Assert.Equal(new System.Drawing.Rectangle(-893,207,520,386),
+            ItemAnalysisOverlay.WorkBounds(area,small,80));
+        Assert.Equal(new System.Drawing.Rectangle(-1840,120,1760,880),
+            ItemAnalysisOverlay.WorkBounds(area,default,int.MaxValue));
+    }
+
+    [Fact]
     public void OverlayPositionsScaleAndStayInsideOffsetMonitors()
     {
         var area = new System.Drawing.Rectangle(-1920, 40, 1920, 1040);

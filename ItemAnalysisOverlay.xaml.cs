@@ -278,12 +278,17 @@ public partial class ItemAnalysisOverlay : Window
     {
         InitializeComponent();
         InitializeShade();
+        InitializeLayoutWatch();
         Deactivated+=(_,_)=> { if (Wheel.IsVisible) CloseWheel(); };
         Wheel.Selected += Launch;
         Wheel.Cancelled += CloseWheel;
         IsVisibleChanged += (_,_)=> { if (!IsVisible) { Wheel.Hide(); Guide.Stop(); _wheelOnly=false; } };
         bool suppressSpace = false;
-        Crafting.SectionChanged += _ => { if (IsVisible) HighlightPage(); };
+        Crafting.SectionChanged += _ =>
+        {
+            if (CraftingOpen && !_placing)
+                Place(DashboardAnchor,true,reposition:true);
+        };
         Closed += (_, _) => CancelArtwork();
         PreviewKeyDown += (_, e) =>
         {
@@ -351,7 +356,9 @@ public partial class ItemAnalysisOverlay : Window
         if (e.LeftButton != MouseButtonState.Pressed) return;
         e.Handled = true;
         var key = _positionKey;
-        DragMove();
+        _movingOverlay = true;
+        try { DragMove(); }
+        finally { _movingOverlay=false; }
         var handle = new WindowInteropHelper(this).Handle;
         if (!IsVisible || key != _positionKey || !GetWindowRect(handle, out var rect)) return;
         var width = rect.Right - rect.Left;
@@ -419,7 +426,7 @@ public partial class ItemAnalysisOverlay : Window
     {
         e.Handled = true;
         Positions.Remove(_positionKey);
-        Place(DashboardAnchor, ItemPanel.Visibility != Visibility.Visible && StartPanel.Visibility != Visibility.Visible);
+        Place(DashboardAnchor, ExpandedView);
         PositionEdited?.Invoke();
     }
 
@@ -439,42 +446,47 @@ public partial class ItemAnalysisOverlay : Window
     {
         ConfigureToolbar();
         _scale = percent / 100d;
-        if (IsVisible) Place(DashboardAnchor, ItemPanel.Visibility != Visibility.Visible && StartPanel.Visibility != Visibility.Visible);
+        if (IsVisible) Place(DashboardAnchor, ExpandedView, reposition:true);
     }
 
-    private bool Place(IntPtr anchor, bool expanded)
+    private bool Place(IntPtr anchor, bool expanded, bool reposition=false)
+    {
+        if (_placing) return false;
+        _placing=true;
+        try { return PlaceCore(anchor,expanded,reposition); }
+        finally { _placing=false; }
+    }
+
+    private bool PlaceCore(IntPtr anchor,bool expanded,bool reposition)
     {
         HighlightPage();
-        ShortcutWarning.Visibility = Visibility.Collapsed;
+        if (!reposition) ShortcutWarning.Visibility = Visibility.Collapsed;
         var handle = new WindowInteropHelper(this).EnsureHandle();
         var screen = Forms.Screen.FromHandle(anchor);
-        var screenArea = screen.WorkingArea;
+        var layout=ReadLayout(screen);
+        _lastLayout=layout;
+        _pendingLayout=null;
+        var screenArea = WorkBounds(layout.WorkArea, layout.Client, Preferences.OverlayInset);
         var crafting = Crafting.Visibility == Visibility.Visible;
-        _positionKey = screen.DeviceName + (StartPanel.Visibility == Visibility.Visible ? "/home" : crafting ? "/crafting" : PriceCheck.Visibility == Visibility.Visible
+        _positionKey = screen.DeviceName + (StartPanel.Visibility == Visibility.Visible ? "/home" :
+            crafting && Crafting.Tablets.Visibility == Visibility.Visible ? "/tablets" :
+            crafting ? "/crafting" : PriceCheck.Visibility == Visibility.Visible
             ? "/price" : expanded ? "/gear" : "/analysis");
         var area = screenArea;
         const uint noSizeOrActivation = 0x0001 | 0x0004 | 0x0010;
         const uint placeTopmost = 0x0001 | 0x0010 | 0x0040; // NoSize, NoActivate, ShowWindow
         var topmost = new IntPtr(-1);
-        var clientArea=Preferences.FollowGameBounds ? ClientArea(anchor) : default;
-        if (clientArea.Width>=520 && clientArea.Height>=380 && screenArea.Contains(clientArea))
-            area=clientArea;
-        else if (GetWindowRect(anchor, out var gameRect))
+        if (GetWindowRect(anchor, out var gameRect))
         {
             var gameArea = System.Drawing.Rectangle.FromLTRB(gameRect.Left, gameRect.Top, gameRect.Right, gameRect.Bottom);
             var visibleGameArea = System.Drawing.Rectangle.Intersect(area, gameArea);
-            if (visibleGameArea.Width > 0 && visibleGameArea.Height > 0) area = visibleGameArea;
+            if (visibleGameArea.Width >= 520 && visibleGameArea.Height >= 380) area = visibleGameArea;
         }
-
-        if (Preferences.FollowGameBounds && area.Width>=520 && area.Height>=380) screenArea=area;
-        int inset=Math.Clamp(Preferences.OverlayInset,0,Math.Max(0,Math.Min(80,Math.Min(screenArea.Width-520,screenArea.Height-380)/2)));
-        screenArea.Inflate(-inset,-inset);
-        area=System.Drawing.Rectangle.Intersect(area,screenArea);
-        if (area.Width<=0 || area.Height<=0) area=screenArea;
         _workArea=screenArea;
         Opacity=Math.Clamp(Preferences.OverlayOpacity,70,100)/100d;
         // Move the hidden window to the game's monitor first so its size reflects that monitor's DPI.
-        SetWindowPos(handle, IntPtr.Zero, area.Left, area.Top, 0, 0, noSizeOrActivation);
+        if (!reposition || Forms.Screen.FromHandle(handle).DeviceName != screen.DeviceName)
+            SetWindowPos(handle, IntPtr.Zero, area.Left, area.Top, 0, 0, noSizeOrActivation);
         var dpi = VisualTreeHelper.GetDpi(this);
         var sizingArea = expanded && anchor == _gameWindow ? area : screenArea;
         if (crafting)
@@ -482,7 +494,7 @@ public partial class ItemAnalysisOverlay : Window
             sizingArea.Width = CraftingWidth(sizingArea.Width, sizingArea.Height);
             area = sizingArea;
         }
-        SizeForViewport(sizingArea.Width / dpi.DpiScaleX, sizingArea.Height / dpi.DpiScaleY, expanded);
+        SizeForViewport(sizingArea.Width / dpi.DpiScaleX, sizingArea.Height / dpi.DpiScaleY, expanded, !reposition);
         if (Positions.TryGetValue(_positionKey, out var size) && size.Width > 0 && size.Height > 0)
         {
             SizeToContent = SizeToContent.Manual;
@@ -491,7 +503,7 @@ public partial class ItemAnalysisOverlay : Window
             Height = Math.Min(MaxHeight, Math.Max(380, size.Height));
             UpdateScrolling(Width, Height);
         }
-        Show();
+        if (!IsVisible && !reposition) Show();
         UpdateLayout();
         var measured = GetWindowRect(handle, out var rectangle);
         var width = measured ? rectangle.Right - rectangle.Left : (int)(ActualWidth * dpi.DpiScaleX);
@@ -506,11 +518,11 @@ public partial class ItemAnalysisOverlay : Window
         }
         var positioned = SetWindowPos(handle, topmost, x, y, 0, 0, placeTopmost);
         // Space is handled by this window only. There's no global Space shortcut.
-        Activate();
+        if (!reposition) Activate();
         return positioned;
     }
 
-    internal void SizeForViewport(double width, double height, bool expanded)
+    internal void SizeForViewport(double width, double height, bool expanded, bool resetScroll=true)
     {
         OverlayFrame.LayoutTransform = new ScaleTransform(_scale, _scale);
         Width = Math.Min((expanded ? 1160 : 680) * _scale, Math.Max(1, width - 24));
@@ -522,7 +534,7 @@ public partial class ItemAnalysisOverlay : Window
         // measures the listings at infinite height and puts the footer below them.
         PageBody.MinHeight = expanded && PriceCheck.Visibility != Visibility.Visible ? 565 : 0;
         UpdateScrolling(Width, MaxHeight);
-        PageScroll.ScrollToHome();
+        if (resetScroll) PageScroll.ScrollToHome();
     }
 
     private void UpdateScrolling(double width, double height)

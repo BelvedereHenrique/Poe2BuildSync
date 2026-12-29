@@ -46,6 +46,8 @@
         <RowDefinition Height="Auto"/>
       </Grid.RowDefinitions>
       <DockPanel Grid.Row="1" x:Name="HomePage">
+        <Button x:Name="ProfileRecovery" DockPanel.Dock="Top" Visibility="Collapsed" Tag="Gear" Click="Navigate_Click"
+                Content="The selected profile was missing. Open Gear to rename the recovered character or select another profile."/>
         <Border DockPanel.Dock="Top" Background="#1E1D1B" Padding="20,13" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" MouseLeftButtonDown="MoveFromHeader">
           <DockPanel>
             <TextBlock Text="Home" FontFamily="{StaticResource SerifFont}" FontSize="22" Foreground="{StaticResource GoldBrush}"/>
@@ -329,6 +331,8 @@
         <Slider x:Name="InsetPicker" Minimum="0" Maximum="80" TickFrequency="4" IsSnapToTickEnabled="True" Width="110" Margin="12,0" VerticalAlignment="Center" AutomationProperties.Name="Edge inset"/>
         <TextBlock Text="{Binding Value,ElementName=InsetPicker,StringFormat={}{0} px}" VerticalAlignment="Center"/>
       </WrapPanel>
+      <TextBlock Margin="0,0,0,10" Foreground="{StaticResource MutedBrush}" FontSize="13" TextWrapping="Wrap"
+                 Text="Each tool remembers its size and position per monitor. Right-click its drag handle to reset just that tool."/>
       <Border x:Name="DisplaySample" BorderThickness="1" CornerRadius="3" Padding="12,9" Margin="0,2,0,12" IsHitTestVisible="False">
         <DockPanel>
           <Button x:Name="SampleAction" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="Search listings" VerticalAlignment="Center" Focusable="False"/>

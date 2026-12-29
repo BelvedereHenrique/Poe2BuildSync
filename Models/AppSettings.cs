@@ -42,12 +42,33 @@ public sealed class AppSettings
     public string? ActiveVariantId { get; set; }
     public Guid ActiveProfileId { get; set; }
     public List<CharacterProfile> Profiles { get; set; } = [];
+
+    internal void EnsureActiveProfile()
+    {
+        if (Profiles.Any(p=>p.Id==ActiveProfileId)) return;
+        if (Profiles.Count==0 && ActiveProfileId==Guid.Empty)
+        {
+            Profiles.Add(new CharacterProfile(Guid.Empty,"Default")
+            {
+                BuildId=ActiveBuildId, VariantId=ActiveVariantId
+            });
+            return;
+        }
+
+        // Keep the original gear/project owner even when its label is missing.
+        const string label="Recovered character";
+        string name=label;
+        for (int i=2;Profiles.Any(p=>p.Name.Equals(name,StringComparison.OrdinalIgnoreCase));i++)
+            name=$"{label} {i}";
+        Profiles.Add(new CharacterProfile(ActiveProfileId,name) { NeedsReview=true });
+    }
 }
 
 public sealed record OverlayPosition(double X, double Y, double Width = 0, double Height = 0);
 
 public sealed record CharacterProfile(Guid Id, string Name)
 {
+    public bool NeedsReview { get; init; }
     public string? TradeLeague { get; set; }
     public string? CharacterAlias { get; set; }
     public Guid? BuildId { get; set; }

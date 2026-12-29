@@ -14,6 +14,32 @@ namespace Poe2BuildSync.Tests;
 public class GuidanceTests
 {
     [Fact]
+    public void MissingProfileKeepsItsOwnerAndNeverInheritsAnotherCharactersLeague()
+    {
+        var lost=Guid.NewGuid();
+        var settings = new AppSettings
+        {
+            ActiveProfileId=lost,
+            Profiles=[new(Guid.NewGuid(),"Recovered character") { TradeLeague="Private" }],
+            PriceCheckLeagueOverride="Shared"
+        };
+        settings.EnsureActiveProfile();
+        settings.EnsureActiveProfile();
+        Assert.Equal(lost,settings.ActiveProfileId);
+        Assert.Equal(2,settings.Profiles.Count);
+        Assert.Equal("Shared",settings.EffectiveLeague);
+        var recovery=Assert.Single(settings.Profiles,p=>p.NeedsReview);
+        Assert.Equal(lost,recovery.Id);
+        Assert.Equal("Recovered character 2",recovery.Name);
+        var legacy=new AppSettings { ActiveBuildId=Guid.NewGuid(),ActiveVariantId="early" };
+        legacy.EnsureActiveProfile();
+        var initial=Assert.Single(legacy.Profiles);
+        Assert.False(initial.NeedsReview);
+        Assert.Equal(legacy.ActiveBuildId,initial.BuildId);
+        Assert.Equal("early",initial.VariantId);
+    }
+
+    [Fact]
     public void PreferencesAndCharacterLeaguesAreIndependent()
     {
         var settings=JsonSerializer.Deserialize<AppSettings>("""{"WelcomeDismissed":true,"PriceCheckLeagueOverride":"Standard"}""")!;

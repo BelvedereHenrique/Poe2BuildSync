@@ -19,6 +19,8 @@ public partial class MainWindow
     private void UpdateHome()
     {
         var shortcut = Shortcut(OverlayAction.PriceCheck);
+        ProfileRecovery.Visibility = ActiveProfile.NeedsReview ? Visibility.Visible : Visibility.Collapsed;
+        HomeContext.ToolTip = ActiveProfile.TradeLeague != null ? "Character league preference" : "Shared league preference";
         HomeContext.Text = $"{(ActiveProfile.CharacterAlias is {Length:>0} character ? character : ActiveProfile.Name)}   ·   {(_settings.EffectiveLeague is { Length: > 0 } league ? league : "Current league")}";
         PriceAction.Content = $"Price Check    {shortcut}";
         NavPrice.ToolTip = $"Check a drop in game with {shortcut}";

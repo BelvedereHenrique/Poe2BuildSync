@@ -183,13 +183,7 @@ public partial class MainWindow : Window
         _settings = await _configuration.LoadSettingsAsync();
         var delay=new Crafting.TabletDelay(_settings.TabletDelayMin,_settings.TabletDelayMax);
         Crafting.TradeMarket.Delay=delay.Valid ? delay : new();
-        if (_settings.Profiles.Count == 0)
-            _settings.Profiles.Add(new CharacterProfile(Guid.Empty, "Default")
-            {
-                BuildId = _settings.ActiveBuildId, VariantId = _settings.ActiveVariantId
-            });
-        if (!_settings.Profiles.Any(profile => profile.Id == _settings.ActiveProfileId))
-            _settings.ActiveProfileId = _settings.Profiles[0].Id;
+        _settings.EnsureActiveProfile();
         DirectoryTextBox.Text = _settings.BuildPlannerDirectory;
         SizePicker.SelectedItem = $"{_settings.InterfaceSize}%";
         ResizeForScale(_settings.InterfaceSize / 100d);
@@ -734,18 +728,30 @@ public partial class MainWindow : Window
         return overlay;
     }
 
-    private async Task SelectProfileAsync(ItemAnalysisOverlay overlay, Guid id)
+    private bool _changingProfile;
+
+    private async Task SelectProfileAsync(ItemAnalysisOverlay overlay, Guid id, CharacterProfile? created=null)
     {
-        if (id == _settings.ActiveProfileId || !_settings.Profiles.Any(p => p.Id == id)) return;
+        if (_changingProfile || id == _settings.ActiveProfileId ||
+            (created==null && !_settings.Profiles.Any(p => p.Id == id))) return;
+        _changingProfile=true;
+        overlay.DashboardView.IsEnabled=false;
         var previousId = _settings.ActiveProfileId;
+        if (created!=null) _settings.Profiles.Add(created);
         _settings.ActiveProfileId = id;
         try { await _configuration.SaveSettingsAsync(_settings); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             _settings.ActiveProfileId = previousId;
+            if (created!=null) _settings.Profiles.Remove(created);
             RefreshDashboard();
             overlay.DashboardView.ShowProfileStatus($"Could not switch profiles. {ex.Message}");
             return;
+        }
+        finally
+        {
+            overlay.DashboardView.IsEnabled=true;
+            _changingProfile=false;
         }
         _scan.Cancel();
         _recent.Clear();
@@ -759,7 +765,6 @@ public partial class MainWindow : Window
         overlay.SetSaveProfile(ActiveProfile.Name);
         _analyzeAll = false;
         await RefreshAnalysisVariantsAsync();
-        await PersistProfilesAsync(overlay);
     }
 
     private async Task SaveProfileAsync(ItemAnalysisOverlay overlay, string name, bool rename)
@@ -776,25 +781,23 @@ public partial class MainWindow : Window
         overlay.DashboardView.CloseProfileEditor();
         if (rename)
         {
-            _settings.Profiles[_settings.Profiles.IndexOf(current)] = current with { Name = name };
-            overlay.SetSaveProfile(name);
+            int index=_settings.Profiles.IndexOf(current);
+            _settings.Profiles[index] = current with { Name = name, NeedsReview=false };
+            try { await _configuration.SaveSettingsAsync(_settings); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _settings.Profiles[index]=current;
+                overlay.DashboardView.ShowProfileStatus($"Could not rename this character. {ex.Message}");
+                return;
+            }
+            overlay.SetSaveProfile(ActiveProfile.Name);
+            UpdateHome();
             RefreshDashboard();
-            await PersistProfilesAsync(overlay);
         }
         else
         {
             var profile = new CharacterProfile(Guid.NewGuid(), name);
-            _settings.Profiles.Add(profile);
-            await SelectProfileAsync(overlay, profile.Id);
-        }
-    }
-
-    private async Task PersistProfilesAsync(ItemAnalysisOverlay overlay)
-    {
-        try { await _configuration.SaveSettingsAsync(_settings); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            overlay.DashboardView.ShowProfileStatus($"Could not save your profile changes. {ex.Message}");
+            await SelectProfileAsync(overlay, profile.Id,profile);
         }
     }
 
@@ -848,7 +851,7 @@ public partial class MainWindow : Window
     }
 
     private bool IsOverlayShortcutTarget(OverlayAction action, IntPtr foreground) =>
-        !_exiting && (action != OverlayAction.Dismiss || _analysisOverlay?.IsVisible == true) &&
+        !_exiting && !_changingProfile && (action != OverlayAction.Dismiss || _analysisOverlay?.IsVisible == true) &&
         (_analysisOverlay?.OwnsWindow(foreground) == true || ItemAnalysisHotkey.IsGameWindow(foreground));
 
     private void OpenFromShortcut(IntPtr foreground, bool crafting)
