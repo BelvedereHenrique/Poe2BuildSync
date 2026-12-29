@@ -13,7 +13,7 @@ using MediaBrush = System.Windows.Media.Brush;
 
 namespace Poe2BuildSync;
 
-internal enum ToolPage { Price, Analysis, Gear, Crafting, Tablets, Builds, Settings, Home }
+internal enum ToolPage { Price, Analysis, Gear, Crafting, Tablets, Builds, Settings, Home, Inspect }
 
 public sealed class ToolWheel : Canvas
 {
@@ -49,7 +49,8 @@ public sealed class ToolWheel : Canvas
         (ToolPage.Price,"Price Check","\uE8EC"),(ToolPage.Analysis,"Compare","\uE8AB"),
         (ToolPage.Gear,"Gear","\uEA18"),(ToolPage.Crafting,"Crafting","\uE90F"),
         (ToolPage.Tablets,"Tablets","\uE8A1"),(ToolPage.Builds,"Build Sync","\uE895"),
-        (ToolPage.Settings,"Settings","\uE713"),(ToolPage.Home,"Home","\uE80F")
+        (ToolPage.Settings,"Settings","\uE713"),(ToolPage.Home,"Home","\uE80F"),
+        (ToolPage.Inspect,"Inspect","\uE721")
     ];
     private readonly Button[] _buttons;
     private readonly Button _cancel;
@@ -60,13 +61,14 @@ public sealed class ToolWheel : Canvas
         var known = Tools.Select(t => t.Page).ToArray();
         var byName = known.ToDictionary(page => page.ToString(), StringComparer.OrdinalIgnoreCase);
         return (names ?? []).Where(n => n != null && byName.ContainsKey(n))
-            .Select(n => byName[n]).Concat(known).Distinct().ToArray();
+            .Select(n => byName[n]).Concat(known).Distinct().Take(8).ToArray();
     }
 
     internal static void Assign(ToolPage[] order, int index, ToolPage page)
     {
         var old = Array.IndexOf(order, page);
-        if (old < 0 || (uint)index >= order.Length) return;
+        if ((uint)index >= order.Length || !Tools.Any(t=>t.Page==page)) return;
+        if (old < 0) { order[index]=page; return; }
         (order[old], order[index]) = (order[index], order[old]);
     }
 
@@ -88,7 +90,7 @@ public sealed class ToolWheel : Canvas
         SetZIndex(this,30);
         Background = new SolidColorBrush(Color.FromArgb(195,0,0,0));
         KeyboardNavigation.SetTabNavigation(this,KeyboardNavigationMode.Cycle);
-        _buttons = Tools.Select((tool,i) =>
+        _buttons = Tools.Take(8).Select((tool,i) =>
         {
             var b = new Button { Background=Brushes.Transparent, BorderThickness=new Thickness(0),
                 Margin=new Thickness(0),Padding=new Thickness(0), Tag=i };

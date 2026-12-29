@@ -21,6 +21,7 @@ public partial class PriceCheckView : System.Windows.Controls.UserControl
     private PriceItem? _item;
     private MarketCheck? _result;
     internal bool HasItem => _item != null;
+    internal string? ItemCopy { get; private set; }
     internal bool HasCurrentResult => _result != null && MarketLoader.Visibility != Visibility.Visible &&
         Stale.Visibility != Visibility.Visible && Review.Visibility != Visibility.Visible;
     internal FrameworkElement GuideFilter => _filterInputs.FirstOrDefault(x =>
@@ -89,6 +90,7 @@ public partial class PriceCheckView : System.Windows.Controls.UserControl
         Filters.Children.Clear();
         _filterInputs.Clear();
         var item = _item = raw == null ? null : PriceItem.Parse(raw);
+        ItemCopy=item==null ? null : raw;
         ResetButton.IsEnabled=item!=null;
         ItemName.Text = item?.Name ?? "Hover over an item and try again";
         ItemBase.Text = item?.BaseType == item?.Name ? "" : item?.BaseType ?? "";

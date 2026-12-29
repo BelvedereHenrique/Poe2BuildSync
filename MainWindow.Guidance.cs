@@ -135,6 +135,11 @@ public partial class MainWindow
         Guide.Stop();
         if (!replay && _settings.ToursDisabled || Tour.IsVisible || _loadingSettings) return;
         _analysisOverlay?.Guide.Stop();
+        if (NavInspect.IsChecked==true)
+        {
+            GuideInspector(Guide,DesktopInspect);
+            return;
+        }
         if (NavPrice.IsChecked==true || NavHome.IsChecked==true)
         {
             var steps=new List<GuideStep>();
@@ -206,7 +211,9 @@ public partial class MainWindow
             overlay.Guide.Stop();
             overlay.Wheel.Hide();
             if (_settings.ToursDisabled || !overlay.IsVisible) return;
-            if (overlay.PriceCheck.IsVisible && overlay.PriceCheck.HasItem)
+            if (overlay.Inspector.IsVisible)
+                GuideInspector(overlay.Guide,overlay.Inspector);
+            else if (overlay.PriceCheck.IsVisible && overlay.PriceCheck.HasItem)
             {
                 var steps=new List<GuideStep>();
                 AddPriceSteps(steps,overlay.PriceCheck);

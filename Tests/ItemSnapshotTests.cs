@@ -115,6 +115,22 @@ public class ItemSnapshotTests
     }
 
     [Fact]
+    public void DelayedCopyCannotReplaceNewerItemOrCrossAProfileSwitch()
+    {
+        var session=new InspectSession();
+        var first=session.Revision;
+        session.Read(Amulet);
+        Assert.False(session.CompleteCopy(first,InspectionTests.Boots));
+        Assert.Equal("Entropy Braid",session.Current!.Name);
+        session.TogglePin();
+        var pending=session.Revision;
+        session.Clear();
+        Assert.False(session.CompleteCopy(pending,Amulet));
+        Assert.Null(session.Current);
+        Assert.Null(session.Pending);
+    }
+
+    [Fact]
     public void JewelInstructionsAndTabletUsageAreHandledOnce()
     {
         var jewel=ItemSnapshot.Parse("Item Class: Jewels\nRarity: Rare\nSol Eye\nSapphire\n--------\nItem Level: 80\n--------\n4% increased Cast Speed\n--------\nPlace into an allocated Jewel Socket on the Passive Skill Tree.")!;

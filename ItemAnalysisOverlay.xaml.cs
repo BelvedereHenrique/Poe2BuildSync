@@ -78,6 +78,7 @@ public partial class ItemAnalysisOverlay : Window
         {
             case ToolPage.Home: Start_Click(this,new()); break;
             case ToolPage.Price: Price_Click(this,new()); break;
+            case ToolPage.Inspect: Inspect_Click(this,new()); break;
             case ToolPage.Gear: Home_Click(this,new()); break;
             case ToolPage.Crafting: Crafting_Click(this,new()); break;
             case ToolPage.Tablets: Tablet_Click(this,new()); break;
@@ -88,6 +89,8 @@ public partial class ItemAnalysisOverlay : Window
     }
     internal event Action? BuildRequested;
     internal event Action? PriceRequested;
+    internal event Action? InspectRequested;
+    private void Inspect_Click(object sender,RoutedEventArgs e) => InspectRequested?.Invoke();
 
     private void Start_Click(object sender, RoutedEventArgs e)
     {
@@ -121,12 +124,13 @@ public partial class ItemAnalysisOverlay : Window
     {
         var buttons = new Dictionary<ToolPage,System.Windows.Controls.Button>
         {
-            [ToolPage.Home]=StartButton, [ToolPage.Price]=PriceButton, [ToolPage.Analysis]=CompareButton,
+            [ToolPage.Home]=StartButton, [ToolPage.Price]=PriceButton, [ToolPage.Inspect]=InspectButton,
+            [ToolPage.Analysis]=CompareButton,
             [ToolPage.Gear]=HomeButton, [ToolPage.Crafting]=CraftingButton, [ToolPage.Tablets]=TabletButton,
             [ToolPage.Builds]=BuildButton, [ToolPage.Settings]=SettingsButton
         };
-        bool compact=Preferences.CompactToolbar;
-        var order=compact ? ToolWheel.ResolveOrder(Preferences.LauncherOrder) : buttons.Keys.ToArray();
+        bool compact=Preferences.CompactToolbar || Inspector.Visibility==Visibility.Visible;
+        var order=compact ? ToolWheel.ResolveOrder(Preferences.LauncherOrder).Union(buttons.Keys).ToArray() : buttons.Keys.ToArray();
         foreach (var b in buttons.Values) NavigationBar.Children.Remove(b);
         foreach (var page in order)
         {
@@ -154,10 +158,11 @@ public partial class ItemAnalysisOverlay : Window
     {
         var current = StartPanel.Visibility == Visibility.Visible ? StartButton :
             PriceCheck.Visibility == Visibility.Visible ? PriceButton :
+            Inspector.Visibility == Visibility.Visible ? InspectButton :
             Dashboard.Visibility == Visibility.Visible ? HomeButton :
             Crafting.Visibility != Visibility.Visible ? CompareButton :
             Crafting.Tablets.Visibility == Visibility.Visible ? TabletButton : CraftingButton;
-        foreach (var button in new[] { StartButton, PriceButton, CompareButton, HomeButton, CraftingButton, TabletButton })
+        foreach (var button in new[] { StartButton, PriceButton, InspectButton, CompareButton, HomeButton, CraftingButton, TabletButton })
         {
             button.BorderBrush = button == current ? (Brush)FindResource("GoldBrush") : Brushes.Transparent;
             button.Background = button == current ? (Brush)FindResource("NavActiveBrush") : Brushes.Transparent;
@@ -207,6 +212,20 @@ public partial class ItemAnalysisOverlay : Window
         Place(gameWindow, expanded: true);
         PriceCheck.ShowItem(raw, league);
         PageShown?.Invoke();
+    }
+
+    internal void PresentInspector(IntPtr gameWindow,bool refresh=false)
+    {
+        Opening?.Invoke();
+        _wheelOnly=false;
+        DashboardAnchor=gameWindow;
+        _gameWindow=ItemAnalysisHotkey.IsGameWindow(gameWindow) ? gameWindow : IntPtr.Zero;
+        StartPanel.Visibility=BackToItem.Visibility=ItemPanel.Visibility=Dashboard.Visibility=
+            Crafting.Visibility=PriceCheck.Visibility=Visibility.Collapsed;
+        Inspector.Visibility=Visibility.Visible;
+        ConfigureToolbar();
+        Place(gameWindow,false);
+        if (!refresh) PageShown?.Invoke();
     }
 
     private void PresentExpanded(IntPtr anchor, bool crafting)
@@ -279,6 +298,10 @@ public partial class ItemAnalysisOverlay : Window
         InitializeComponent();
         InitializeShade();
         InitializeLayoutWatch();
+        Inspector.Pin.Click+=(_,_) =>
+        {
+            if (Inspector.Pinned && Inspector.IsVisible) SavePosition(_positionKey);
+        };
         Deactivated+=(_,_)=> { if (Wheel.IsVisible) CloseWheel(); };
         Wheel.Selected += Launch;
         Wheel.Cancelled += CloseWheel;
@@ -359,6 +382,11 @@ public partial class ItemAnalysisOverlay : Window
         _movingOverlay = true;
         try { DragMove(); }
         finally { _movingOverlay=false; }
+        SavePosition(key);
+    }
+
+    private void SavePosition(string key)
+    {
         var handle = new WindowInteropHelper(this).Handle;
         if (!IsVisible || key != _positionKey || !GetWindowRect(handle, out var rect)) return;
         var width = rect.Right - rect.Left;
@@ -459,6 +487,13 @@ public partial class ItemAnalysisOverlay : Window
 
     private bool PlaceCore(IntPtr anchor,bool expanded,bool reposition)
     {
+        if (Inspector.Visibility==Visibility.Visible &&
+            new UIElement[]{StartPanel,Dashboard,PriceCheck,ItemPanel,Crafting}.Any(v=>v.Visibility==Visibility.Visible))
+        {
+            Inspector.Visibility=Visibility.Collapsed;
+            ConfigureToolbar();
+        }
+        bool inspect=Inspector.Visibility==Visibility.Visible;
         HighlightPage();
         if (!reposition) ShortcutWarning.Visibility = Visibility.Collapsed;
         var handle = new WindowInteropHelper(this).EnsureHandle();
@@ -468,7 +503,7 @@ public partial class ItemAnalysisOverlay : Window
         _pendingLayout=null;
         var screenArea = WorkBounds(layout.WorkArea, layout.Client, Preferences.OverlayInset);
         var crafting = Crafting.Visibility == Visibility.Visible;
-        _positionKey = screen.DeviceName + (StartPanel.Visibility == Visibility.Visible ? "/home" :
+        _positionKey = screen.DeviceName + (inspect ? "/inspect" : StartPanel.Visibility == Visibility.Visible ? "/home" :
             crafting && Crafting.Tablets.Visibility == Visibility.Visible ? "/tablets" :
             crafting ? "/crafting" : PriceCheck.Visibility == Visibility.Visible
             ? "/price" : expanded ? "/gear" : "/analysis");
@@ -510,7 +545,13 @@ public partial class ItemAnalysisOverlay : Window
         var height = measured ? rectangle.Bottom - rectangle.Top : (int)(ActualHeight * dpi.DpiScaleY);
         var x = Math.Clamp(area.Left + (area.Width - width) / 2, screenArea.Left, Math.Max(screenArea.Left, screenArea.Right - width));
         var y = Math.Clamp(area.Top + (area.Height - height) / 2, screenArea.Top, Math.Max(screenArea.Top, screenArea.Bottom - height));
-        if (Positions.TryGetValue(_positionKey, out var saved))
+        if (inspect && !Inspector.Pinned)
+        {
+            var point=NearPointer(screenArea,width,height,Forms.Cursor.Position);
+            x=point.X;
+            y=point.Y;
+        }
+        else if (Positions.TryGetValue(_positionKey, out var saved))
         {
             var point = RestorePosition(screenArea, width, height, saved);
             x = point.X;
@@ -518,13 +559,24 @@ public partial class ItemAnalysisOverlay : Window
         }
         var positioned = SetWindowPos(handle, topmost, x, y, 0, 0, placeTopmost);
         // Space is handled by this window only. There's no global Space shortcut.
-        if (!reposition) Activate();
+        if (!reposition && (!inspect || Inspector.Pinned)) Activate();
         return positioned;
     }
 
     internal void SizeForViewport(double width, double height, bool expanded, bool resetScroll=true)
     {
         OverlayFrame.LayoutTransform = new ScaleTransform(_scale, _scale);
+        if (Inspector.Visibility==Visibility.Visible)
+        {
+            SizeToContent=SizeToContent.Manual;
+            Width=Math.Max(1,Math.Min(544*_scale,width-20));
+            MaxHeight=Math.Max(1,height-20);
+            Height=Math.Min(MaxHeight,650*_scale);
+            PageBody.MinHeight=0;
+            PageBody.MinWidth=378;
+            UpdateScrolling(Width,Height);
+            return;
+        }
         Width = Math.Min((expanded ? 1160 : 680) * _scale, Math.Max(1, width - 24));
         MaxHeight = Math.Max(1, height - 24);
         SizeToContent = expanded ? SizeToContent.Manual : SizeToContent.Height;

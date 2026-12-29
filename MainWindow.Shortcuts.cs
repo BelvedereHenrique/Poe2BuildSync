@@ -22,6 +22,7 @@ public partial class MainWindow
             {
                 OverlayAction.Analyze => "Analyze item or scan for crafting",
                 OverlayAction.PriceCheck => "Price check",
+                OverlayAction.Inspect => "Inspect item or refresh pinned copy",
                 OverlayAction.CraftOfExile => "Import item into Craft of Exile 2",
                 OverlayAction.Crafting => "Toggle Crafting",
                 OverlayAction.Launcher => "Open tool launcher",

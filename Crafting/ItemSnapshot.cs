@@ -161,9 +161,23 @@ internal sealed class InspectSession
     internal ItemSnapshot? Current { get; private set; }
     internal ItemSnapshot? Pending { get; private set; }
     internal bool Pinned { get; private set; }
+    internal long Revision { get; private set; }
     internal string? Notice { get; private set; }
     internal string[] Changes { get; private set; }=[];
     internal event Action? Changed;
+
+    private void Publish()
+    {
+        Revision++;
+        Changed?.Invoke();
+    }
+
+    internal bool CompleteCopy(long revision,string? raw)
+    {
+        if (revision!=Revision) return false;
+        Read(raw);
+        return true;
+    }
 
     internal void Read(string? raw)
     {
@@ -176,7 +190,7 @@ internal sealed class InspectSession
         else if (!Pinned || Current==null) Current=next;
         else if (Current.Raw==next.Raw) Notice="No changes in the copied item.";
         else Pending=next;
-        Changed?.Invoke();
+        Publish();
     }
 
     internal void Accept(bool compare)
@@ -185,14 +199,14 @@ internal sealed class InspectSession
         Changes=compare ? ItemSnapshot.Changes(previous,next) : [];
         Pending=null;
         Current=next;
-        Changed?.Invoke();
+        Publish();
     }
 
     internal void Keep()
     {
         Pending=null;
         Notice=null;
-        Changed?.Invoke();
+        Publish();
     }
 
     internal void TogglePin()
@@ -200,7 +214,7 @@ internal sealed class InspectSession
         if (Current==null || Pending!=null) return;
         Pinned=!Pinned;
         if (!Pinned) Changes=[];
-        Changed?.Invoke();
+        Publish();
     }
 
     internal void Clear()
@@ -209,6 +223,6 @@ internal sealed class InspectSession
         Pinned=false;
         Changes=[];
         Notice=null;
-        Changed?.Invoke();
+        Publish();
     }
 }

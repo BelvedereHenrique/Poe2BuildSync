@@ -46,6 +46,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         InitializeGuidance();
+        AttachInspector(DesktopInspect,null);
         SizePicker.ItemsSource = AppSettings.InterfaceSizes.Select(n => $"{n}%").ToArray();
         ResizeForScale(1.3);
         _sync = new BuildSyncService(_downloader);
@@ -105,11 +106,11 @@ public partial class MainWindow : Window
 
     private void UpdateScrolling(double scale)
     {
-        var price = PricePage?.Visibility == Visibility.Visible;
-        FrameContent.MinHeight = price ? 0 : 635;
+        var scrollsInternally = PricePage?.Visibility == Visibility.Visible || DesktopInspect?.Visibility == Visibility.Visible;
+        FrameContent.MinHeight = scrollsInternally ? 0 : 635;
         Shell.HorizontalScrollBarVisibility = Shell.ActualWidth < 1110 * scale
             ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
-        Shell.VerticalScrollBarVisibility = !price && Shell.ActualHeight < 665 * scale
+        Shell.VerticalScrollBarVisibility = !scrollsInternally && Shell.ActualHeight < 665 * scale
             ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
     }
 
@@ -755,6 +756,7 @@ public partial class MainWindow : Window
         }
         _scan.Cancel();
         _recent.Clear();
+        _inspection.Clear();
         _desktopItem = _desktopLeague = null;
         if (!Guide.Navigating) Guide.Stop();
         DesktopPrice.BindItem(null,"");
@@ -825,13 +827,14 @@ public partial class MainWindow : Window
             _analysisHotkey.LauncherReleased+=()=>_analysisOverlay?.Wheel.ReleaseSelection();
         }
         var entries = OverlayShortcut.Defaults.Keys.ToDictionary(action => action, Shortcut);
-        if (!_settings.OverlayShortcuts.ContainsKey(nameof(OverlayAction.Launcher)))
+        foreach (var action in new[]{ OverlayAction.Launcher,OverlayAction.Inspect })
         {
+            if (_settings.OverlayShortcuts.ContainsKey(action.ToString())) continue;
             // Migrate old bindings without taking over a key the player already uses.
-            var free = Enumerable.Range(1,24).Select(n=>"F"+n).Prepend("F9")
-                .First(k=>!entries.Any(p=>p.Key!=OverlayAction.Launcher && string.Equals(p.Value.Trim(),k,StringComparison.OrdinalIgnoreCase)));
-            entries[OverlayAction.Launcher] = free;
-            _settings.OverlayShortcuts[nameof(OverlayAction.Launcher)] = free;
+            var free = Enumerable.Range(1,24).Select(n=>"F"+n).Prepend(OverlayShortcut.Defaults[action])
+                .First(k=>!entries.Any(p=>p.Key!=action && string.Equals(p.Value.Trim(),k,StringComparison.OrdinalIgnoreCase)));
+            entries[action] = free;
+            _settings.OverlayShortcuts[action.ToString()] = free;
         }
         if (!OverlayShortcut.TryBuild(entries, out var bindings, out _))
         {
@@ -840,6 +843,9 @@ public partial class MainWindow : Window
         }
         _analysisHotkey.UpdateBindings(bindings);
         LauncherButton.Content = $"Tools   ·   {Shortcut(OverlayAction.Launcher)}";
+        DesktopInspect.SetKey(Shortcut(OverlayAction.Inspect));
+        _analysisOverlay?.Inspector.SetKey(Shortcut(OverlayAction.Inspect));
+        NavInspect.ToolTip=$"Inspect a drop in game with {Shortcut(OverlayAction.Inspect)}";
         var shortcut = Shortcut(OverlayAction.Analyze);
         var crafting = Shortcut(OverlayAction.Crafting);
         var dashboardShortcut = Shortcut(OverlayAction.Gear);
@@ -892,6 +898,7 @@ public partial class MainWindow : Window
 
         overlay ??= GetOverlay();
         var profileId = _settings.ActiveProfileId;
+        var inspectionRevision = _inspection.Revision;
         var visible = overlay.IsVisible;
         var request = action == OverlayAction.Analyze
             ? _scan.Take(overlay.Crafting.Session, profileId, Environment.TickCount64, overlay.CraftingOpen) : null;
@@ -918,13 +925,19 @@ public partial class MainWindow : Window
                     profileId != _settings.ActiveProfileId || !ItemAnalysisHotkey.IsForeground(gameWindow)) return;
             }
 
-            if (action is OverlayAction.PriceCheck or OverlayAction.CraftOfExile)
+            if (action is OverlayAction.PriceCheck or OverlayAction.CraftOfExile or OverlayAction.Inspect)
             {
                 var raw = await ItemAnalysisHotkey.CopyItemTextAsync(gameWindow, _overlayLifetime.Token,
-                    advanced: action == OverlayAction.PriceCheck);
+                    advanced: action is OverlayAction.PriceCheck or OverlayAction.Inspect);
                 if (_exiting || _analysisOverlay != overlay || overlay.IsVisible || profileId!=_settings.ActiveProfileId ||
                     !ItemAnalysisHotkey.IsForeground(gameWindow)) return;
-                if (action == OverlayAction.PriceCheck)
+                if (action == OverlayAction.Inspect)
+                {
+                    bool refresh=_inspection.Pinned && _inspection.Current!=null;
+                    if (!_inspection.CompleteCopy(inspectionRevision,raw)) return;
+                    overlay.PresentInspector(gameWindow,refresh);
+                }
+                else if (action == OverlayAction.PriceCheck)
                     overlay.PresentPriceCheck(gameWindow, raw, _settings.EffectiveLeague);
                 else if (raw != null && raw.Length <= 32768 && ItemAnalysis.ParseItem(raw) != null)
                 {

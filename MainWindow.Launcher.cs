@@ -34,7 +34,7 @@ public partial class MainWindow
                 if (_updatingSlots || picker.SelectedValue is not ToolPage page) return;
                 ToolWheel.Assign(_launcherDraft,index,page);
                 SyncLauncherSlots();
-                LauncherFeedback.Text="Positions swapped. Apply to save.";
+                LauncherFeedback.Text="Layout updated. Apply to save.";
             };
             _slotEditors.Add(picker);
             slot.Children.Add(picker);

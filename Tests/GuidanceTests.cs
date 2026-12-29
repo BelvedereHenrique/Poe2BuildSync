@@ -113,6 +113,9 @@ public class GuidanceTests
         Assert.Equal(ToolPage.Settings,order[0]);
         Assert.Equal(ToolPage.Tablets,order[1]);
         Assert.Equal(ToolPage.Price,defaults[0]);
+        ToolWheel.Assign(order,1,ToolPage.Inspect);
+        Assert.Equal(8,order.Distinct().Count());
+        Assert.Equal(ToolPage.Inspect,order[1]);
         var settings=new AppSettings { LauncherOrder=order.Select(t=>t.ToString()).ToArray(), CompactToolbar=true, Accent="Jade" };
         var restored=JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(settings))!;
         Assert.Equal(order,ToolWheel.ResolveOrder(restored.LauncherOrder));
@@ -134,6 +137,14 @@ public class GuidanceTests
             Assert.True(new Rect(host).Contains(position));
             Assert.False(position.IntersectsWith(hole));
         }
+    }
+
+    [Fact]
+    public void InspectorStaysOnTheGameMonitorAndFlipsAtTheRightEdge()
+    {
+        var bounds=new System.Drawing.Rectangle(-1920,40,1920,1040);
+        Assert.Equal(new System.Drawing.Point(-1876,40),ItemAnalysisOverlay.NearPointer(bounds,544,650,new(-1900,60)));
+        Assert.Equal(new System.Drawing.Point(-578,430),ItemAnalysisOverlay.NearPointer(bounds,544,650,new(-10,1050)));
     }
 
     internal static void CheckWorkflow(App app)
@@ -211,6 +222,42 @@ public class GuidanceTests
             Assert.Equal(ToolPage.Gear,launched);
             Assert.False(wheel.IsVisible);
 
+            var inspect=new InspectView { Margin=new Thickness(10) };
+            var session=new Crafting.InspectSession();
+            inspect.Connect(session,"F8",loadIcons:false);
+            shell.Children.Remove(price);
+            shell.Children.Insert(0,inspect);
+            session.Read(ItemSnapshotTests.Amulet);
+            Pump();
+            Shot("inspect");
+            Assert.True(inspect.HasItem);
+            Assert.Contains("Entropy Braid",inspect.Title.Text);
+            Assert.False(inspect.Scale.IsVisible);
+            inspect.Pin.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            session.Read(ItemSnapshotTests.Amulet.Replace("+97(","+100("));
+            Pump();
+            Assert.True(inspect.Pending.IsVisible);
+            Assert.True(inspect.Same.IsEnabled);
+            inspect.Same.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Pump();
+            Assert.True(inspect.Diff.IsVisible);
+            Assert.Contains("100",inspect.Changes.Text);
+            Shot("inspect-change");
+            session.Clear();
+            inspect.Width=466;
+            inspect.Height=420;
+            session.Read(InspectionTests.Boots);
+            Pump();
+            Assert.True(inspect.Scale.IsVisible);
+            inspect.Scale.SelectedIndex=1;
+            Pump();
+            Assert.Equal(1,inspect.Scale.SelectedIndex);
+            Assert.True(inspect.Scroll.ScrollableHeight>0);
+            Assert.True(inspect.Footer.TranslatePoint(new Point(),inspect).Y+inspect.Footer.ActualHeight<=inspect.ActualHeight);
+            Shot("inspect-compact");
+            inspect.Disconnect();
+            shell.Children.Remove(inspect);
+
             var folder=Directory.CreateTempSubdirectory();
             try
             {
@@ -220,7 +267,6 @@ public class GuidanceTests
                 craft.Open(character,"Standard");
                 int scans=0;
                 craft.ScanRequested+=()=>scans++;
-                shell.Children.Remove(price);
                 shell.Children.Insert(0,craft);
                 Pump();
                 var tips=ToolGuides.Crafting(craft).Where(s=>s.Find()?.IsVisible==true).ToArray();

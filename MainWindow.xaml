@@ -27,6 +27,7 @@
         <StackPanel Margin="0,12,0,0">
           <RadioButton x:Name="NavHome" Style="{StaticResource WaymarkNav}" Content="Home" Tag="&#xE80F;" GroupName="Nav" Checked="Nav_Checked" IsChecked="True"/>
           <RadioButton x:Name="NavPrice" Style="{StaticResource WaymarkNav}" Content="Price Check" Tag="&#xE8EC;" GroupName="Nav" Checked="Nav_Checked"/>
+          <RadioButton x:Name="NavInspect" Style="{StaticResource WaymarkNav}" Content="Inspect" Tag="&#xE721;" GroupName="Nav" Checked="Nav_Checked"/>
           <RadioButton x:Name="NavAnalysis" Style="{StaticResource WaymarkNav}" Content="Compare" Tag="&#xE8AB;" GroupName="Nav" Checked="Nav_Checked"/>
           <RadioButton x:Name="NavGear" Style="{StaticResource WaymarkNav}" Content="Gear" Tag="&#xEA18;" GroupName="Nav" Checked="Nav_Checked"/>
           <TextBlock Text="Planning" Margin="20,22,0,8" FontSize="13" FontFamily="{StaticResource SerifFont}" Foreground="{StaticResource GoldBrush}"/>
@@ -122,6 +123,7 @@
         </DockPanel>
         <local:PriceCheckView x:Name="DesktopPrice"/>
       </DockPanel>
+    <local:InspectView x:Name="DesktopInspect" Grid.Row="1" Visibility="Collapsed" Margin="24,16"/>
     <!-- Builds page -->
     <Grid x:Name="BuildsPage" Visibility="Collapsed" Grid.Row="1" Margin="28,22,28,12">
       <Grid.RowDefinitions>
@@ -301,7 +303,7 @@
       </WrapPanel>
       <Expander x:Name="LauncherEditor" Header="Arrange tools" Foreground="{StaticResource GoldBrush}" Margin="0,0,0,12">
         <StackPanel Margin="4,8,0,0">
-          <TextBlock Text="Choose a tool to swap its position. The list and compact toolbar follow the wheel clockwise from the top."
+          <TextBlock Text="Choose up to eight tools. Choosing an assigned tool swaps its position. The list and compact toolbar follow the wheel clockwise from the top."
                      Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,10"/>
           <WrapPanel x:Name="LauncherSlots"/>
           <WrapPanel>

@@ -26,6 +26,16 @@ Open **Crafting → Tablet Analysis** to compare perfect-roll asking prices from
 
 For manual analysis, copy the item with **Ctrl+C** in PoE2, paste it into **Analyze**, and choose **Analyze active variant** or **Analyze all variants**. The parser supports English item descriptions.
 
+## Inspect an item and track a craft
+
+Hover over an item in PoE2 and press **F8**. On desktop, copy the item with **Ctrl+Alt+C**, then open **Inspect → Paste item**. You can also open Inspect from Price Check to reuse the current item. Inspection reads English item text and does not search the market.
+
+**P** means prefix, **S** means suffix and **T** gives the tier. A bar measures the roll within its range. Click the bar to reverse it when a lower number is better. A perfect roll can still belong to a lower tier. For verified armour modifiers, use **All tiers** or **At item level** to compare against the local armour data.
+
+Choose **Pin item**, perform the craft in game, then press **F8** over the result or paste a fresh copy. Choose **Same item** to review changes, **Start fresh** to replace the baseline or **Keep pinned** to discard the new copy. The pin lasts for this session and clears when you switch profiles.
+
+Check **Settings → Shortcuts** if F8 was already assigned. To add Inspect to the eight-slot launcher, choose a position under **Arrange tools** and apply the layout. Press **F9** to use the launcher with the default binding.
+
 ## Check prices and open Craft of Exile
 
 Hover over an item and press **Ctrl+D**. Choose the item details to match, then select **Search listings** to see asking prices on official PoE2 trade. **Open on official trade** opens the same search. Price checks follow the current trade league by default. Change the league under **Settings → Price check**.

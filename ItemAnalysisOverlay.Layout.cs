@@ -56,7 +56,15 @@ public partial class ItemAnalysisOverlay
         Place(DashboardAnchor, ExpandedView, reposition:true);
     }
 
-    private bool ExpandedView => ItemPanel.Visibility != Visibility.Visible && StartPanel.Visibility != Visibility.Visible;
+    private bool ExpandedView => ItemPanel.Visibility != Visibility.Visible && StartPanel.Visibility != Visibility.Visible &&
+        Inspector.Visibility != Visibility.Visible;
+
+    internal static System.Drawing.Point NearPointer(Rectangle bounds,int w,int h,System.Drawing.Point cursor)
+    {
+        int x=cursor.X+w+24<=bounds.Right ? cursor.X+24 : cursor.X-w-24;
+        return new(Math.Clamp(x,bounds.Left,Math.Max(bounds.Left,bounds.Right-w)),
+            Math.Clamp(cursor.Y-h/3,bounds.Top,Math.Max(bounds.Top,bounds.Bottom-h)));
+    }
 
     internal static Rectangle WorkBounds(Rectangle monitor, Rectangle client, int requestedInset)
     {

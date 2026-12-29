@@ -102,9 +102,12 @@ public partial class MainWindow
     {
         if (_changingSection) return;
         var gear = sender == NavGear;
+        if (sender==NavInspect && PricePage.IsVisible && DesktopPrice.ItemCopy is {} copy &&
+            copy!=_inspection.Current?.Raw) _inspection.Read(copy);
         var crafting = sender == NavCrafting || sender == NavTablets;
         HomePage.Visibility = sender == NavHome ? Visibility.Visible : Visibility.Collapsed;
         PricePage.Visibility = sender == NavPrice ? Visibility.Visible : Visibility.Collapsed;
+        DesktopInspect.Visibility = sender == NavInspect ? Visibility.Visible : Visibility.Collapsed;
         UpdateScrolling(_settings.InterfaceSize / 100d);
         DesktopHost.Visibility = gear || crafting ? Visibility.Visible : Visibility.Collapsed;
         if (sender == NavHome) UpdateHome();
@@ -140,6 +143,14 @@ public partial class MainWindow
     private void ConnectWaymark(ItemAnalysisOverlay overlay)
     {
         ConnectGuide(overlay);
+        AttachInspector(overlay.Inspector,overlay);
+        overlay.InspectRequested+=()=>
+        {
+            if (overlay.Inspector.IsVisible) return;
+            if (overlay.PriceCheck.IsVisible && overlay.PriceCheck.ItemCopy is {} copy &&
+                copy!=_inspection.Current?.Raw) _inspection.Read(copy);
+            overlay.PresentInspector(overlay.DashboardAnchor);
+        };
         overlay.EmptyRecent.Text = HistoryHint.Text;
         overlay.PriceButton.ToolTip = NavPrice.ToolTip;
         overlay.RecentChecks.ItemsSource = _recent;
