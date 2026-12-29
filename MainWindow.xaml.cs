@@ -185,6 +185,8 @@ public partial class MainWindow : Window
         var delay=new Crafting.TabletDelay(_settings.TabletDelayMin,_settings.TabletDelayMax);
         Crafting.TradeMarket.Delay=delay.Valid ? delay : new();
         _settings.EnsureActiveProfile();
+        _inspection.Priorities.Use(ActiveProfile.Priorities ??= new());
+        _inspection.Priorities.Changed+=SavePriorities;
         DirectoryTextBox.Text = _settings.BuildPlannerDirectory;
         SizePicker.SelectedItem = $"{_settings.InterfaceSize}%";
         ResizeForScale(_settings.InterfaceSize / 100d);
@@ -757,6 +759,7 @@ public partial class MainWindow : Window
         _scan.Cancel();
         _recent.Clear();
         _inspection.Clear();
+        _inspection.Priorities.Use(ActiveProfile.Priorities ??= new());
         _desktopItem = _desktopLeague = null;
         if (!Guide.Navigating) Guide.Stop();
         DesktopPrice.BindItem(null,"");

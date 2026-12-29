@@ -28,6 +28,7 @@ public partial class InspectView : UserControl
     public InspectView()
     {
         InitializeComponent();
+        InitializePriorities();
         Scale.ItemsSource=new[]{"This tier","All tiers","At item level"};
         Scale.SelectedIndex=0;
         IsVisibleChanged+=(_,_) =>
@@ -40,8 +41,10 @@ public partial class InspectView : UserControl
     internal void Connect(InspectSession session,string key,bool loadIcons=true)
     {
         _session.Changed-=Render;
+        _session.Priorities.Changed-=RefreshPriorities;
         _session=session;
         _session.Changed+=Render;
+        _session.Priorities.Changed+=RefreshPriorities;
         _loadIcons=loadIcons;
         SetKey(key);
     }
@@ -49,6 +52,7 @@ public partial class InspectView : UserControl
     internal void Disconnect()
     {
         _session.Changed-=Render;
+        _session.Priorities.Changed-=RefreshPriorities;
         _artwork?.Cancel();
     }
 
@@ -128,6 +132,7 @@ public partial class InspectView : UserControl
         }
         Rows.Children.Clear();
         RenderPotential(item?.Potential);
+        RenderPriorities(item);
         Stats.Visibility=ScaleRow.Visibility=Visibility.Collapsed;
         Evidence.Text="";
         if (item==null) return;
@@ -204,7 +209,12 @@ public partial class InspectView : UserControl
         {
             Rows.Children.Add(new TextBlock { Text=section.Key, FontSize=13, FontWeight=FontWeights.SemiBold,
                 Foreground=Ink("GoldBrush"), Margin=new Thickness(3,8,0,4) });
-            foreach (var affix in section) Rows.Children.Add(Row(affix));
+            foreach (var affix in section)
+            {
+                var row=Row(affix);
+                MarkPriority(row,item,affix);
+                Rows.Children.Add(row);
+            }
         }
         string? revision=item.Affixes.FirstOrDefault(a=>a.Catalog!=null)?.Catalog?.Revision;
         Evidence.Text=item.Affixes.Length==0 ? "No modifier lines were found in this copy." :

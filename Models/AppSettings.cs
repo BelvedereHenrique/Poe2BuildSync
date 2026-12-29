@@ -68,6 +68,7 @@ public sealed record OverlayPosition(double X, double Y, double Width = 0, doubl
 
 public sealed record CharacterProfile(Guid Id, string Name)
 {
+    public ModifierPreferences Priorities { get; set; }=new();
     public bool NeedsReview { get; init; }
     public string? TradeLeague { get; set; }
     public string? CharacterAlias { get; set; }

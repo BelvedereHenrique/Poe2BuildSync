@@ -63,6 +63,8 @@ internal sealed record ItemSnapshot(string Raw,string ItemClass,string Rarity,Pr
     internal string? Base => Item.BaseType;
     private static readonly Regex DamageRange=new(@"^(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)$");
     internal CraftPotential? Potential { get; init; }
+    // Magic names can include modifier names. Never persist one as a base identifier.
+    internal string? PriorityBase { get; init; }
 
     internal static ItemSnapshot? Parse(string? raw,Func<BootCatalog?>? activeBoots=null)
     {
@@ -87,10 +89,19 @@ internal sealed record ItemSnapshot(string Raw,string ItemClass,string Rarity,Pr
             // Without advanced headers, even identical adjacent text cannot prove a hybrid.
             var affixes=rows.GroupBy(r=>(r.Section,Line:r.Header==null ? r.Line : -1,r.Source))
                 .Select(g=>InspectAffix.From(g)).ToArray();
-            var snapshot=new ItemSnapshot(raw,item.Class,rarity,price,level,stats.ToArray(),affixes);
+            var snapshot=new ItemSnapshot(raw,item.Class,rarity,price,level,stats.ToArray(),affixes)
+            {
+                PriorityBase=price.Magic ? null : price.BaseType
+            };
             if (rarity is not ("Rare" or "Magic") || price.BaseType==null || level is not (>0 and <=100)) return snapshot;
             var armour=InspectFamily.Resolve(affixes,item.Class,price.BaseType,price.Magic,level.Value,activeBoots);
-            return snapshot with { Potential=CraftPotential.Evaluate(snapshot,armour) };
+            string? baseName=armour?.Base.Name ?? snapshot.PriorityBase;
+            if (price.Magic && item.Class is "Tablet" or "Tablets" or "Precursor Tablets" &&
+                TabletCatalog.Current.Bases.Any(b=>b.Name==price.BaseType)) baseName=price.BaseType;
+            if (price.Magic && item.Class is "Jewel" or "Jewels" &&
+                new[]{"Sapphire","Emerald","Ruby"}.Where(b=>$" {item.Name} ".Contains($" {b} ")).ToArray() is [var jewel])
+                baseName=jewel;
+            return snapshot with { PriorityBase=baseName,Potential=CraftPotential.Evaluate(snapshot,armour) };
         }
         catch (Exception ex) when (ex is OverflowException or FormatException or InvalidDataException)
         {
@@ -161,6 +172,7 @@ internal sealed record ItemSnapshot(string Raw,string ItemClass,string Rarity,Pr
 
 internal sealed class InspectSession(Func<BootCatalog?>? activeBoots=null)
 {
+    internal InspectPriorities Priorities { get; }=new();
     internal ItemSnapshot? Current { get; private set; }
     internal ItemSnapshot? Pending { get; private set; }
     internal bool Pinned { get; private set; }

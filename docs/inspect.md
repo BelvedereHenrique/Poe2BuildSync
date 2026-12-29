@@ -1,5 +1,15 @@
 # Inspect
 
+## Personal modifier priorities
+
+Pin a copy and expand **Priorities**. Pick a modifier and choose the base, the item class or all items. Use **Prefer** for a green marker or **Avoid** for a red one. Each marker includes a word and a tooltip naming the preset and the winning rule. You can also tab through the controls and use the arrow keys and Space.
+
+The most specific rule wins. **Neutral** hides a broader preference on this base or class. **Reset** removes the selected override so the broader choice applies again. **Undo** restores your last rule edit within this preset. These choices never change imported build priorities, crafting targets or trade filters.
+
+For a single variable roll you can enter a signed threshold and choose **At least** or **At most**. Leave it empty to include every roll. A threshold tests the actual value independently of the bar direction. If a more specific rule misses its threshold, the modifier stays unmarked.
+
+Use **+ Preset** to create a blank preset. Select a saved preset to update the current card immediately. Each character has its own presets. Unpinning hides the editor and leaves the marks visible. If a magic item's base cannot be established, the editor offers only class and all-item rules.
+
 ## Crafting potential
 
 Use the slot summary below the item to expand the evidence. An open slot tells you which side can accept another modifier. The possible additions list considers one modifier at a time and makes no prediction about which one a currency will choose.

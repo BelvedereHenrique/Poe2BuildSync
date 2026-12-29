@@ -119,6 +119,40 @@
             <TextBlock x:Name="DataNote" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" FontSize="12"/>
           </StackPanel>
         </Expander>
+        <Expander x:Name="PriorityPanel" Visibility="Collapsed" Style="{StaticResource InspectDisclosure}" Margin="0,0,0,3">
+          <StackPanel Margin="6,4,4,6">
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Content="+ Preset" Click="NewPreset_Click" Padding="10,4" Margin="6,0,0,0"/>
+              <ComboBox x:Name="Presets" Style="{StaticResource VariantPicker}" SelectionChanged="Preset_Changed"
+                        AutomationProperties.Name="Active modifier preset"/>
+            </DockPanel>
+            <DockPanel x:Name="PresetForm" Visibility="Collapsed" Margin="0,6,0,0">
+              <Button DockPanel.Dock="Right" Content="Create" Click="CreatePreset_Click" Padding="10,4"/>
+              <TextBox x:Name="PresetName" MaxLength="32" KeyDown="PresetName_KeyDown" AutomationProperties.Name="New preset name"/>
+            </DockPanel>
+            <ComboBox x:Name="PriorityMod" Style="{StaticResource VariantPicker}" SelectionChanged="PrioritySelection_Changed"
+                      Margin="0,6,0,0" AutomationProperties.Name="Modifier to mark"/>
+            <DockPanel Margin="0,6,0,0">
+              <StackPanel DockPanel.Dock="Right" x:Name="ThresholdPanel" Orientation="Horizontal" Margin="6,0,0,0">
+                <ComboBox x:Name="ThresholdKind" Width="110" Style="{StaticResource VariantPicker}"
+                          AutomationProperties.Name="Threshold direction"/>
+                <TextBox x:Name="Threshold" Width="65" Margin="4,0,0,0" VerticalContentAlignment="Center"
+                         AutomationProperties.Name="Optional minimum or maximum" ToolTip="Optional roll value. Leave blank for every roll."/>
+              </StackPanel>
+              <ComboBox x:Name="PriorityScope" Style="{StaticResource VariantPicker}" SelectionChanged="PrioritySelection_Changed"
+                        AutomationProperties.Name="Priority scope"/>
+            </DockPanel>
+            <WrapPanel Margin="-3,4,0,2">
+              <Button x:Name="Prefer" Content="Prefer" Click="Priority_Click" Padding="10,4" Foreground="{StaticResource SuccessBrush}"/>
+              <Button Content="Avoid" Click="Priority_Click" Padding="10,4" Foreground="LightCoral"/>
+              <Button Content="Neutral" Click="Priority_Click" Padding="10,4" ToolTip="Mask broader preferences"/>
+              <Button Content="Reset" Click="Priority_Click" Padding="10,4" ToolTip="Remove this override and inherit a broader preference"/>
+              <Button x:Name="UndoPriority" Content="Undo" Click="UndoPriority_Click" Padding="10,4" ToolTip="Undo the last priority edit"/>
+            </WrapPanel>
+            <TextBlock x:Name="PriorityInfo" Foreground="{StaticResource MutedBrush}" FontSize="12"
+                       TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+          </StackPanel>
+        </Expander>
         <DockPanel x:Name="ScaleRow" Margin="0,3,0,4" Visibility="Collapsed">
           <ComboBox x:Name="Scale" DockPanel.Dock="Right" Style="{StaticResource VariantPicker}" Width="172"
                     SelectionChanged="Scale_Changed" AutomationProperties.Name="Roll comparison range"/>
