@@ -379,9 +379,29 @@ public class CraftingTests
                 Assert.False(overlay.PriceCheck.SearchButton.IsEnabled);
                 Assert.True(overlay.PriceCheck.BindItem(InspectionTests.Boots,"Standard"));
                 Assert.True(overlay.PriceCheck.SearchButton.IsEnabled);
-                Assert.Contains(overlay.PriceCheck.Filters.Children.OfType<CheckBox>(),
+                Assert.Contains(Assert.IsType<StackPanel>(overlay.PriceCheck.Filters.Children.OfType<System.Windows.Controls.Expander>().Single(g=>Equals(g.Header,"More filters")).Content).Children.OfType<CheckBox>(),
                     filter => filter.IsChecked == true && filter.Tag is PriceFilter { Field: "type" });
-                Assert.Equal(new[] { "Modifiers", "More filters" },
+                var previousCards = new[] {new PriceListingCard(Assert.Single(TradeMarket.ParseListings(PriceCheckTests.DetailedListing)))};
+                overlay.PriceCheck.Results.ItemsSource = previousCards;
+                var pending = new TaskCompletionSource<MarketCheck>();
+                var waiting = overlay.PriceCheck.SearchAsync((_,_,_,_,_)=>pending.Task);
+                Assert.Equal(Visibility.Visible,overlay.PriceCheck.MarketLoader.Visibility);
+                Assert.Empty(overlay.PriceCheck.Status.Text);
+                Assert.Same(previousCards,overlay.PriceCheck.Results.ItemsSource);
+                Assert.False(overlay.PriceCheck.SearchButton.IsEnabled);
+                pending.SetResult(new("Standard","","",0,[],DateTimeOffset.UtcNow));
+                Assert.True(waiting.IsCompletedSuccessfully);
+                Assert.Equal(Visibility.Collapsed,overlay.PriceCheck.MarketLoader.Visibility);
+                Assert.True(overlay.PriceCheck.SearchButton.IsEnabled);
+                Assert.Contains("No matching listings",overlay.PriceCheck.Status.Text);
+                overlay.PriceCheck.Results.ItemsSource = previousCards;
+                var rejected = overlay.PriceCheck.SearchAsync((_,_,_,_,_)=>throw new NotSupportedException("Invalid filter"));
+                Assert.True(rejected.IsCompletedSuccessfully);
+                Assert.Equal(Visibility.Collapsed,overlay.PriceCheck.MarketLoader.Visibility);
+                Assert.Same(previousCards,overlay.PriceCheck.Results.ItemsSource);
+                Assert.Contains("Invalid filter",overlay.PriceCheck.Status.Text);
+                Assert.True(overlay.PriceCheck.BindItem(InspectionTests.Boots,"Standard"));
+                Assert.Equal(new[] { "More filters", "Modifiers" },
                     overlay.PriceCheck.Filters.Children.OfType<System.Windows.Controls.Expander>().Select(group => group.Header));
                 var modifierGroup = overlay.PriceCheck.Filters.Children.OfType<System.Windows.Controls.Expander>()
                     .Single(group => Equals(group.Header,"Modifiers"));
@@ -395,6 +415,21 @@ public class CraftingTests
                 var inputs = Assert.IsType<System.Windows.Controls.Primitives.UniformGrid>(modifier.Children[0]);
                 Assert.Equal(Dock.Right,DockPanel.GetDock(inputs));
                 Assert.Equal(2,inputs.Children.OfType<TextBox>().Count());
+                var bound = inputs.Children.OfType<TextBox>().First();
+                overlay.PriceCheck.Results.ItemsSource = previousCards;
+                var savedBound = bound.Text;
+                bound.Text = "27";
+                Assert.Same(previousCards,overlay.PriceCheck.Results.ItemsSource);
+                var maximum = inputs.Children.OfType<TextBox>().Last();
+                var savedMaximum = maximum.Text;
+                maximum.Text = "20";
+                Assert.True(overlay.PriceCheck.SearchAsync((_,_,_,_,_)=>throw new Exception("Invalid range submitted")).IsCompletedSuccessfully);
+                Assert.Equal(Visibility.Visible,overlay.PriceCheck.Review.Visibility);
+                Assert.Same(previousCards,overlay.PriceCheck.Results.ItemsSource);
+                maximum.Text = savedMaximum;
+                bound.Text = savedBound;
+                Assert.Equal(Visibility.Collapsed,overlay.PriceCheck.Review.Visibility);
+                ((CheckBox)modifier.Children[1]).IsChecked = false;
                 var enable = Assert.IsType<Button>(modifierGroup.Tag);
                 var affixes = Assert.IsType<StackPanel>(modifierGroup.Content).Children.OfType<DockPanel>()
                     .SelectMany(row => row.Children.OfType<CheckBox>()).ToArray();
@@ -408,19 +443,27 @@ public class CraftingTests
                 Assert.Equal("Enable all", enable.Content);
                 Assert.All(affixes, affix => Assert.False(affix.IsChecked));
                 Assert.Equal(minValue, inputs.Children.OfType<TextBox>().First().Text);
-                Assert.Contains(overlay.PriceCheck.Filters.Children.OfType<CheckBox>(),
+                Assert.Contains(Assert.IsType<StackPanel>(overlay.PriceCheck.Filters.Children.OfType<System.Windows.Controls.Expander>().Single(g=>Equals(g.Header,"More filters")).Content).Children.OfType<CheckBox>(),
                     filter => filter.IsChecked == true && filter.Tag is PriceFilter { Field: "type" });
+                overlay.PriceCheck.ResetButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert.Same(previousCards,overlay.PriceCheck.Results.ItemsSource);
                 if (Environment.GetEnvironmentVariable("REVIEW_DIR") is { } previewDir)
                 {
                     overlay.PriceCheck.Results.ItemsSource = new[]
                     {
-                        new PriceListingCard(Assert.Single(TradeMarket.ParseListings(PriceCheckTests.DetailedListing))),
-                        new PriceListingCard(new(2,"chaos",default,"Oblivion Claw","Embroidered Gloves",58) { FrameType = 2 }),
+                        new PriceListingCard(Assert.Single(TradeMarket.ParseListings(PriceCheckTests.DetailedListing)) with { Indexed = DateTimeOffset.UtcNow.AddMinutes(-23) }),
+                        new PriceListingCard(new(2,"chaos",DateTimeOffset.UtcNow.AddHours(-4),"Oblivion Claw","Embroidered Gloves",58) { FrameType = 2, Seller = "LongMarketSellerName#1234" }),
                         new PriceListingCard(new(1,"divine",default,"Jarngreipr","Ringmail Gauntlets",75) { FrameType = 3 }),
                         new PriceListingCard(new(1,"exalted",default,"","Embroidered Gloves of the Philosopher",58) { FrameType = 1 })
                     };
                     var priceView = overlay.PriceCheck;
                     priceView.Visibility = Visibility.Visible;
+                    priceView.MarketLoader.Visibility = Visibility.Visible;
+                    priceView.Status.Text = "";
+                    CapturePriceCheck(870, 600, "price-loader.png");
+                    priceView.MarketLoader.Visibility = Visibility.Collapsed;
+                    priceView.Summary.Text = "Mixed currencies";
+                    priceView.Status.Text = "4 matches · Showing 4 priced listings in trade order.";
                     CapturePriceCheck(870, 600, "price-check.png");
                     CapturePriceCheck(840, 420, "price-check-short.png");
                     Assert.True(priceView.FilterScroll.ExtentHeight <= priceView.FilterScroll.ViewportHeight + 1,

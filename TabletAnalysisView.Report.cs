@@ -17,23 +17,24 @@ public partial class TabletAnalysisView
                 : "This older report had no saved offers. Refresh analysis to search trade now.";
             return;
         }
-        var elapsed=(run.Ended ?? DateTimeOffset.UtcNow)-run.Started;
-        var next=run.Next;
         var now=DateTimeOffset.UtcNow;
-        var deadline=next?.Retry ?? run.BlockedUntil;
-        string wait=deadline is {} retry && retry>now && run.Status==TabletStatus.Running
-            ? $" · {next?.Error??"Pacing"} · {(retry-now).TotalSeconds:0}s until next request" : "";
-        var eta=run.Status!=TabletStatus.Running?"":run.Done<2 || run.Phase>2?" · Estimating…":
-            $" · ~{elapsed.TotalSeconds*(run.Searches.Count-run.Done)/run.Done:0}s of searches left";
+        var elapsed=(run.Ended ?? now)-run.Started;
+        var duration=$"{(int)elapsed.TotalHours:00}:{elapsed.Minutes:00}:{elapsed.Seconds:00}";
+        var next=run.Next;
+        var deadline=TabletEta.Deadline(run);
+        string wait=deadline>now && run.Status==TabletStatus.Running
+            ? $" · {next?.Error??"Pacing"} · {TabletEta.Duration(deadline-now)} until next request" : "";
+        var eta=selected?.Eta.Label(run,now)??"";
+        var timing=(eta.Length>0?eta+" · ":"")+$"{duration} elapsed{wait}";
         if (run.Phase==0)
         {
-            Progress.Text=$"{run.Requests} HTTP requests · {elapsed:hh\\:mm\\:ss} elapsed{wait}";
+            Progress.Text=$"{run.Requests} HTTP requests · {timing}";
             return;
         }
         var empty=run.Local ? "unmatched in sample" : "without verified listings";
         Progress.Text=$"{run.Done}/{run.Searches.Count} {(run.Local?"local checks":"searches")} · {run.Requests} HTTP requests · {run.Empty} {empty} · {run.Failed} failed\n"+
-            $"{elapsed:hh\\:mm\\:ss} elapsed{eta}{wait}"+
-            (run.Phase is 3 or 4?$" · {run.Position} estimates · batch {(run.Position+99)/100}":
+            timing+
+            (run.Phase is 3 or 4?$" · {run.Position} combinations · batch {(run.Position+99)/100}":
              next!=null?$" · {run.Plan.Label(next.Key)}":"");
     }
 
@@ -86,7 +87,7 @@ public partial class TabletAnalysisView
             (run.FullScan?"\nEach search checks returned listing IDs in pages of ten. Partial means some evidence was unavailable.":
                 "\nPartial coverage. Each live search samples up to ten listings. Targeted searches include earlier offers.")+
             " Extra affixes can affect asking prices. Each known seller contributes only their cheapest offer."+
-            "\nPair estimates can dilute premiums and miss interactions. Evidence quality does not predict sales."+
+            "\nTriples and quadruples use matching listings when available. The highest priced pair sets the minimum. Evidence quality does not predict sales."+
             (validation==null?"":$"\nHoldout groups {validation.Groups} · Median absolute error {Price(validation.MedianAbsoluteError)} · Ranking agreement {validation.Agreement?.ToString("P0")??"unavailable"}");
         foreach (Button b in Tabs.Children)
         {
@@ -116,7 +117,7 @@ public partial class TabletAnalysisView
                 .Select(s=>new TabletResult(s.Key,null,TabletQuality.Low,s.Error??"Pending",s.At??default,[])));
             var ranks=TabletPricing.Rank(results);
             var filtered=ranks.Where(r=>(quality<=0 || (int)r.Result.Quality==quality-1) &&
-                (source<=0 || source==(n<=2?1:2)) &&
+                (source<=0 || source==(r.Result.IsEstimate?2:1)) &&
                 terms.All(t=>run.Plan.Label(r.Result.Key).Contains(t,StringComparison.OrdinalIgnoreCase)));
             var ordered=filtered.OrderBy(r=>r.Result.Price==null);
             var sorted=sort switch
@@ -150,7 +151,7 @@ public partial class TabletAnalysisView
         Counts.Text=n>=3 && run.Phase<3?"Waiting for pair analysis":
             $"{rows.Count(l=>l.Priced)} priced · {rows.Count(l=>!l.Priced)} unpriced"+
             (!run.Maxima.ContainsKey(n)?" · No data. No eligible sample yet.":"")+
-            (n>=3?" · Estimates from pairs only":run.FullScan?" · Verified asking prices":" · Partial market coverage");
+            (n>=3?" · Matching listings and pair estimates":run.FullScan?" · Verified asking prices":" · Partial market coverage");
     }
 
     private static ScrollViewer? FindScroll(DependencyObject parent)
@@ -186,7 +187,7 @@ public partial class TabletAnalysisView
         public string Head=>Priced?$"#{rank.Rank}     {Price(Row.Price)}     ·     Score {rank.Score:0.##}":Reason;
         public string Name=>run.Plan.Label(Key);
         public string Meta=>NoMatch && run.Local && run.Market?.Key!=Key ? $"Checked {run.Offers.Count} saved listings locally" :
-            Row.At==default || !Priced && run.Searches.GetValueOrDefault(Key)?.Status==SearchStatus.Pending?"Awaiting sample":(Row.Size>2?"Estimate":"Observed")+" · "+Row.Quality+
+            Row.At==default || !Priced && run.Searches.GetValueOrDefault(Key)?.Status==SearchStatus.Pending?"Awaiting sample":(Row.IsEstimate?"Estimate":"Observed")+" · "+Row.Quality+
             (Row.At==default?"":$" · {Stamp(Row.At)}")+(Row.Truncated?" · Partial":"");
         public bool Expanded { get=>expanded.Contains(Key); set { if(value) expanded.Add(Key); else expanded.Remove(Key); } }
         public string Evidence
@@ -203,23 +204,25 @@ public partial class TabletAnalysisView
                     if (run.Searches.GetValueOrDefault(Key) is {} s) parts.Add(s.Skipped
                         ? "Finished early · Based on listings collected before stopping."
                         : $"{s.Status} · {s.Attempts} attempts · {s.Error}");
-                    foreach(var id in Row.Sample)
-                    {
-                        var o=run.Offers[id];
-                        parts.Add($"{o.Amount} {o.Currency} → {Price(o.Ex)} · {Stamp(o.Collected)}\n"+string.Join(" · ",o.Lines));
-                    }
                     if (Row.Factor!=null) parts.Add($"Pair factor {Row.Factor:0.###}× the higher single");
                     if (Row.Size==2) foreach(var id in Key.Split('|')) parts.Add($"{run.Plan.Label(id)} · {Price(run.Results.GetValueOrDefault(id)?.Price)}");
                 }
                 else
                 {
-                    parts.Add($"{Row.ObservedPairs}/{(Row.Size==3?3:6)} observed · {Row.Incidental} incidental listings");
+                    parts.Add($"{Row.ObservedPairs}/{(Row.Size==3?3:6)} observed pairs · {Row.Incidental} matching listings");
+                    if (Row.ListingMedian is {} median)
+                        parts.Add($"Listing median {Price(median)} · {Row.Sample.Length} sellers used");
                     foreach(var pair in TabletPricing.Pairs(Key.Split('|')))
                     {
                         var descriptor=Row.Imputed!.Contains(pair)?"Imputed from singles":Row.Missing!.Contains(pair)?"Missing":
                             Price(run.Results.GetValueOrDefault(pair)?.Price);
                         parts.Add($"{(pair==Row.BestPair?"Highest · ":"")}{run.Plan.Label(pair)} · {descriptor}");
                     }
+                }
+                foreach(var id in Row.Sample)
+                {
+                    var o=run.Offers[id];
+                    parts.Add($"{o.Amount} {o.Currency} → {Price(o.Ex)} · {Stamp(o.Collected)}\n"+string.Join(" · ",o.Lines));
                 }
                 return string.Join("\n",parts);
             }
@@ -257,7 +260,7 @@ public partial class TabletAnalysisView
         else
         {
             var subsets=run.Results.Values.Where(r=>r.Key.Split('|').All(match.Rolls.ContainsKey)).OrderByDescending(r=>r.Size);
-            foreach(var r in subsets) lines.Add($"{plan.Label(r.Key)} · {Price(r.Price)}"+(r.Size>2?" estimate":""));
+            foreach(var r in subsets) lines.Add($"{plan.Label(r.Key)} · {Price(r.Price)}"+(r.IsEstimate?" estimate":""));
             if (!subsets.Any()) lines.Add("No compatible recognized subset.");
         }
         return string.Join("\n",lines);

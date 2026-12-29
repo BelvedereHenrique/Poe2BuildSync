@@ -50,6 +50,8 @@ internal sealed record TabletResult(string Key, decimal? Price, TabletQuality Qu
     int ObservedPairs = 0, string[]? Imputed = null, string[]? Missing = null,
     string? BestPair = null, int Incidental = 0)
 {
+    public decimal? ListingMedian { get; init; }
+    internal bool IsEstimate => Size>2 && (ListingMedian==null || ListingMedian!=Price);
     internal int Size => Key.Count(c => c == '|') + 1;
 }
 
@@ -58,7 +60,7 @@ internal sealed record TabletValidation(int Groups, decimal? MedianAbsoluteError
 
 internal static class TabletPricing
 {
-    internal const int Version = 1;
+    internal const int Version = 2;
 
     private static decimal Median(decimal[] sorted)
     {
@@ -68,16 +70,17 @@ internal static class TabletPricing
     }
 
     internal static TabletResult Observe(string key, IEnumerable<TabletOffer> offers, int limit,
-        bool truncated, DateTimeOffset at, IReadOnlyDictionary<string, TabletResult> observed)
+        bool truncated, DateTimeOffset at, IReadOnlyDictionary<string, TabletResult> observed, bool requireSeller=false)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
         var all = offers.DistinctBy(o => o.Id).ToArray();
         var priced = all.Where(o => o.Ex > 0).OrderBy(o => o.Ex).ThenBy(o => o.Id, StringComparer.Ordinal).ToArray();
-        var distinct = priced.DistinctBy(o => (o.Seller != null, o.Seller ?? o.Id)).ToArray();
+        var distinct = priced.Where(o=>!requireSeller || !string.IsNullOrWhiteSpace(o.Seller))
+            .DistinctBy(o => (o.Seller != null, o.Seller ?? o.Id)).ToArray();
         var sample = distinct.Take(limit).ToArray();
         if (sample.Length == 0)
         {
-            string reason = all.Length == 0 ? "Empty" :
+            string reason = all.Length == 0 ? "Empty" : priced.Length>0 ? "Missing seller" :
                 all.Any(o => o.Amount > 0 && o.Quantity > 0) ? "Missing exchange rate" : "Invalid price or ambiguous bundle";
             return new(key, null, TabletQuality.Low, reason, at, [], all.Length, Truncated: truncated);
         }
@@ -102,8 +105,16 @@ internal static class TabletPricing
             yield return $"{ids[i]}|{ids[j]}";
     }
 
+    // Each listing contributes to every legal subset of its perfect rolls, just as a pair search
+    // can return an item with extra modifiers. Never count the same listing twice in one sample.
+    internal static ILookup<string,TabletOffer> Matches(TabletPlan plan,IEnumerable<TabletOffer> offers,int size) =>
+        offers.Where(o=>o.Base==plan.Base && o.Uses==plan.Uses && o.Perfect.Length>=size)
+            .SelectMany(o=>(plan with { Affixes=plan.Affixes.Where(a=>o.Perfect.Contains(a.Id)).ToArray() })
+                .Combinations(size).Select(key=>(key,offer:o)))
+            .ToLookup(x=>x.key,x=>x.offer);
+
     internal static TabletResult Infer(string key, IReadOnlyDictionary<string, TabletResult> observed,
-        DateTimeOffset at, int incidental = 0)
+        DateTimeOffset at, int incidental = 0, TabletResult? listings = null)
     {
         var ids = key.Split('|');
         var values = new List<decimal>();
@@ -136,6 +147,18 @@ internal static class TabletPricing
         if (count * 2 >= values.Count + missing.Count && covered.Count == ids.Length)
             reference = values.All(v => v == values[0]) ? values[0] :
                 (decimal)Math.Exp(values.Average(v => Math.Log((double)v)));
+        if (listings?.Price is decimal median)
+        {
+            var price=Math.Max(median,best?.Price??0);
+            return listings with
+            {
+                Price=price,ListingMedian=median,Incidental=incidental,ObservedPairs=count,
+                Imputed=imputed.ToArray(),Missing=missing.ToArray(),BestPair=best?.Key,
+                Reason=price>median ? "Estimate raised to highest pair price" : "Median of matching listings",
+                Quality=price>median ? TabletQuality.Low : listings.Quality
+            };
+        }
+        if (reference is decimal estimate && best?.Price is decimal floor) reference=Math.Max(estimate,floor);
         if (reference == null || missing.Count + imputed.Count > 0) quality = TabletQuality.Low;
         return new(key, reference, quality, reference == null ? "Insufficient data" : "Pair-based estimate",
             at, [], ObservedPairs: count, Imputed: imputed.ToArray(), Missing: missing.ToArray(),
@@ -159,13 +182,17 @@ internal static class TabletPricing
         var training = new Dictionary<string, TabletResult>();
         foreach (var s in run.Searches.Values.Where(s => s.Status == SearchStatus.Done).OrderBy(s => s.Key.Contains('|')))
             training[s.Key] = Observe(s.Key, s.Ids.Where(id => !heldOut.ContainsKey(id)).Select(id => run.Offers[id]),
-                run.SampleSize, s.Truncated, run.Saved, training);
+                run.SampleSize, s.Truncated, run.Saved, training,requireSeller:run.FullScan);
+        var remaining=run.Offers.Values.Where(o=>!heldOut.ContainsKey(o.Id));
+        var trainingOffers=new[]{3,4}.ToDictionary(n=>n,n=>Matches(run.Plan,remaining,n));
         var predictions = new List<(decimal Prediction, decimal Actual, int Size)>();
         foreach (var group in heldOut.Values.GroupBy(o => string.Join('|', o.Perfect)))
         {
             if (group.First().Perfect.Length > 4 || !run.Results.ContainsKey(group.Key)) continue;
-            var actual = Observe(group.Key, group, run.SampleSize, false, run.Saved, training);
-            if (actual.Price is decimal price && Infer(group.Key, training, run.Saved).Price is decimal estimate)
+            var actual = Observe(group.Key, group, run.SampleSize, false, run.Saved, training,requireSeller:run.FullScan);
+            var available=Observe(group.Key,trainingOffers[group.First().Perfect.Length][group.Key],
+                run.SampleSize,true,run.Saved,training,requireSeller:true);
+            if (actual.Price is decimal price && Infer(group.Key, training, run.Saved,listings:available).Price is decimal estimate)
                 predictions.Add((estimate, price, group.First().Perfect.Length));
         }
         if (predictions.Count < 2) return new(predictions.Count, null, null);

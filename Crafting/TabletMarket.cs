@@ -160,9 +160,9 @@ internal static partial class TradeMarket
     }
     internal record TabletCursor(string Query,string[] Remaining);
 
-    private static DateTimeOffset TabletReady()
+    private static DateTimeOffset TabletSpacing()
     {
-        lock(PacingLock) return new[]{_next,_cooldown,_tabletNext}.Max();
+        lock(PacingLock) return _cooldown>_tabletNext ? _cooldown : _tabletNext;
     }
 
     // One HTTP request per checkpoint. Never hold the shared gate while sleeping.
@@ -173,19 +173,21 @@ internal static partial class TradeMarket
         await SearchGate.WaitAsync(token);
         try
         {
-            var ready=TabletReady();
+            var endpoint=search.Cursor!=null ? "fetch" : _priceStats==null ? "stats" : "search";
+            var ready=Ready(endpoint,true);
             if (ready>DateTimeOffset.UtcNow)
                 return new([],search.Cursor,Ready:ready,Prepared:true,Sent:false);
             if (search.Cursor==null && _priceStats==null)
             {
                 _priceStats=ParsePriceStats(await SendTablet(HttpMethod.Get,"/api/trade2/data/stats",null,token));
-                return new([],Prepared:true,Ready:TabletReady());
+                return new([],Prepared:true,Ready:Ready("search",true));
             }
             var result=await ReadTabletPage(plan,search,_priceStats??[],
                 (method,path,body)=>SendTablet(method,path,body,token));
-            return result with { Ready=TabletReady() };
+            // The worker decides whether the next operation is another fetch or a new search.
+            return result with { Ready=TabletSpacing() };
         }
-        catch (MarketDelay) { throw new MarketDelay(TabletReady()); }
+        catch (MarketDelay delay) { throw new MarketDelay(new[]{delay.Retry,TabletSpacing()}.Max()); }
         finally { SearchGate.Release(); }
     }
 

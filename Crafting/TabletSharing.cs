@@ -16,7 +16,8 @@ internal static class TabletSharing
     private record Report(int Format,string Context,string Base,string League,int Algorithm,
         DateTimeOffset Started,DateTimeOffset Ended,int SampleSize,TabletRates Rates,
         bool FullScan,bool Local,int Requests,int RateLimits,TabletValidation? Validation,
-        Sample[] Samples,Observation[] Observations,Dictionary<string,int> Incidental,bool FinishedEarly=false);
+        Sample[] Samples,Observation[] Observations,Dictionary<string,int> Incidental,bool FinishedEarly=false,
+        Dictionary<string,string[]>? CombinationSamples=null);
 
     internal static byte[] Encode(TabletRun run)
     {
@@ -39,9 +40,11 @@ internal static class TabletSharing
             return new Observation(row with { Sample=row.Sample.Select(AddSample).ToArray(),
                 Reason=failed?"Search failed":row.Reason },s.Attempts,failed,s.Skipped);
         }).ToArray();
+        var combinations=run.Results.Values.Where(r=>r.Size>2 && r.Sample.Length>0)
+            .ToDictionary(r=>r.Key,r=>r.Sample.Select(AddSample).ToArray());
         var report=new Report(1,run.Plan.Context,run.Plan.Base,run.Plan.League,run.Algorithm,run.Started,ended,
             run.SampleSize,run.Rates,run.FullScan,run.Local,run.Requests,run.RateLimits,run.Validation,
-            samples.ToArray(),rows,run.Results.Values.Where(r=>r.Size>2 && r.Incidental>0).ToDictionary(r=>r.Key,r=>r.Incidental),run.FinishedEarly);
+            samples.ToArray(),rows,run.Results.Values.Where(r=>r.Size>2 && r.Incidental>0).ToDictionary(r=>r.Key,r=>r.Incidental),run.FinishedEarly,combinations);
         var data=JsonSerializer.SerializeToUtf8Bytes(report);
         if (data.Length>MaxBytes) throw new InvalidDataException("This report exceeds the 32 MB sharing limit.");
         return data;
@@ -74,7 +77,7 @@ internal static class TabletSharing
         {
             if (data.Length is <=0 or >MaxBytes) throw new InvalidDataException("Invalid report size.");
             var file=JsonSerializer.Deserialize<Report>(data);
-            if (file is not { Format:1 } || file.Algorithm!=TabletPricing.Version)
+            if (file is not { Format:1 } || file.Algorithm is <1 or >TabletPricing.Version)
                 throw new InvalidDataException("Unsupported Tablet report version. Check for an app update.");
             var catalog=TabletCatalog.Current;
             var item=catalog.Bases.SingleOrDefault(b=>b.Name==file.Base);
@@ -99,10 +102,12 @@ internal static class TabletSharing
             if (!valid) throw new InvalidDataException("Invalid or incomplete Tablet evidence.");
         }
         var keys=plan.Combinations(1).Concat(plan.Combinations(2)).ToHashSet();
+        var combinations=file.CombinationSamples??new();
+        Require(combinations.Count<=plan.Combinations(3).Count()+plan.Combinations(4).Count());
         Require(file.SampleSize is >=1 and <=20 && file.Ended>=file.Started && file.Requests>=0 &&
             file.RateLimits>=0 && file.Rates.League==plan.League && file.Rates.Values.GetValueOrDefault("Exalted Orb")==1 &&
             file.Rates.Values.Values.All(v=>v>0) && file.Observations.Length==keys.Count &&
-            file.Samples.Length<=keys.Count*file.SampleSize);
+            file.Samples.Length<=(keys.Count+combinations.Count)*file.SampleSize);
         var offers=ImmutableDictionary.CreateBuilder<string,TabletOffer>();
         foreach (var sample in file.Samples)
         {
@@ -136,8 +141,16 @@ internal static class TabletSharing
         {
             int count=file.Incidental.GetValueOrDefault(key);
             Require(count>=0);
-            results.Add(key,TabletPricing.Infer(key,results,file.Ended,count));
+            TabletResult? listings=null;
+            if (combinations.Remove(key,out var ids))
+            {
+                Require(ids.Length>0 && ids.Length<=file.SampleSize && ids.Length<=count && ids.Distinct().Count()==ids.Length);
+                // The exported sample has already been filtered to one offer per seller.
+                listings=TabletPricing.Observe(key,ids.Select(id=>offers[id]),file.SampleSize,true,file.Ended,results);
+            }
+            results.Add(key,TabletPricing.Infer(key,results,file.Ended,count,listings));
         }
+        Require(combinations.Count==0);
         return new TabletRun(Guid.NewGuid(),plan,file.Rates,file.Started,file.SampleSize)
         {
             FinishedEarly=file.FinishedEarly,

@@ -119,6 +119,7 @@ internal static class TabletRender
             fullButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Wait(()=>page.Progress.Text.Contains("Rate limited"));
             Assert.Contains("Full scan",page.MarketStatus.Text);
+            Assert.Contains("left · Expected finish",page.Progress.Text);
             Render(view,690,"cooldown");
             var scanBorder=((Grid)fullTile.Child).Children.OfType<TabletScanBorder>().Single();
             Assert.Equal(Visibility.Visible,scanBorder.Visibility);

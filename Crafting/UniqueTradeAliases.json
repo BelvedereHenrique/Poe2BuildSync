@@ -1,0 +1,238 @@
+[
+  {
+    "names": [
+      "Collapsing Horizon"
+    ],
+    "pattern": "Trigger skills refund half of Energy spent",
+    "id": "explicit.stat_599320227",
+    "template": "#% chance for Trigger skills to refund half of Energy Spent"
+  },
+  {
+    "names": [
+      "The Smiling Knight"
+    ],
+    "pattern": "Aggravate Bleeding on targets you Critically Hit with Attacks",
+    "id": "explicit.stat_2438634449",
+    "template": "#% chance to Aggravate Bleeding on targets you Critically Hit with Attacks"
+  },
+  {
+    "names": [
+      "Rondel de Ezo"
+    ],
+    "pattern": "Curse Enemies with Enfeeble on Block",
+    "id": "explicit.stat_3830953767",
+    "template": "#% chance to Curse Enemies with Enfeeble on Block"
+  },
+  {
+    "names": [
+      "Splinter of Lorrata"
+    ],
+    "pattern": "Always Poison on Hit with this weapon",
+    "id": "explicit.stat_3885634897",
+    "template": "#% chance to Poison on Hit with this weapon"
+  },
+  {
+    "names": [
+      "Serpent's Egg"
+    ],
+    "pattern": "Gain an additional Charge when you gain a Charge",
+    "id": "explicit.stat_1555237944",
+    "template": "#% chance when you gain a Charge to gain an additional Charge"
+  },
+  {
+    "names": [
+      "Winter's Bite",
+      "Oro's Sacrifice",
+      "The Sentry",
+      "Skysliver"
+    ],
+    "pattern": "No Physical Damage",
+    "id": "explicit.stat_1509134228",
+    "template": "#% increased Physical Damage"
+  },
+  {
+    "names": [
+      "Liminal Coil"
+    ],
+    "pattern": "Magnitudes of Curses you inflict are zero",
+    "id": "explicit.stat_2939415499",
+    "template": "#% more Curse Magnitudes"
+  },
+  {
+    "names": [
+      "Silks of Veneration"
+    ],
+    "pattern": "Current Energy Shield also grants Elemental Damage reduction",
+    "id": "explicit.stat_2342939473",
+    "template": "#% of Current Energy Shield also grants Elemental Damage reduction"
+  },
+  {
+    "names": [
+      "The Burden of Shadows"
+    ],
+    "pattern": "Skill Mana Costs Converted to Life Costs",
+    "id": "explicit.stat_2480498143",
+    "template": "#% of Skill Mana Costs Converted to Life Costs"
+  },
+  {
+    "names": [
+      "Viper's Pledge"
+    ],
+    "pattern": "Ambushing Hits with this Weapon inflict Corrupted Blood on\nHit equal to #% of Damage dealt",
+    "id": "implicit.stat_435806025",
+    "template": "Ambushing Hits with this Weapon are Corrupting"
+  },
+  {
+    "names": [
+      "Mist Whisper"
+    ],
+    "pattern": "Attacks Chain # additional times",
+    "id": "explicit.stat_3868118796",
+    "template": "Attacks Chain an additional time"
+  },
+  {
+    "names": [
+      "Wraeclast Besieged"
+    ],
+    "pattern": "Breach Hives in Map have # additional waves of Hiveborn Monsters",
+    "id": "explicit.stat_2734787892",
+    "template": "Breach Hives in Map have an additional wave of Hiveborn Monsters"
+  },
+  {
+    "names": [
+      "Dreadfist"
+    ],
+    "pattern": "Critical Hits Impale # times",
+    "id": "explicit.stat_3571024603",
+    "template": "Critical Hits Impale"
+  },
+  {
+    "names": [
+      "Viper's Pledge",
+      "Zerphi's Serape"
+    ],
+    "pattern": "Eat a Soul when you Hit a Unique Enemy, no more than once every # seconds",
+    "id": "explicit.stat_2103621252",
+    "template": "Eat a Soul when you Hit a Unique Enemy, no more than once every second"
+  },
+  {
+    "names": [
+      "Seed of Cataclysm"
+    ],
+    "pattern": "#% chance to grant Volatility on Critical Hit",
+    "id": "explicit.stat_2931872063",
+    "template": "Gain Volatility on Critical Hit"
+  },
+  {
+    "names": [
+      "Serle's Grit"
+    ],
+    "pattern": "Has # Sockets",
+    "id": "implicit.stat_4077843608",
+    "template": "Has 1 Socket"
+  },
+  {
+    "names": [
+      "Belmund's Bane"
+    ],
+    "pattern": "Hits with this Weapon Impale # times",
+    "id": "explicit.stat_3386654651",
+    "template": "Hits with this Weapon Impale"
+  },
+  {
+    "names": [
+      "Winter's Bite"
+    ],
+    "pattern": "Hits with this Weapon Impale Frozen Enemies # times",
+    "id": "explicit.stat_2380815789",
+    "template": "Hits with this Weapon Impale Frozen Enemies"
+  },
+  {
+    "names": [
+      "The Whispering Ice"
+    ],
+    "pattern": "Inflict Elemental Exposure on Hit, lowering Total Elemental Resistances by #%",
+    "id": "explicit.stat_533542952",
+    "template": "Inflict Elemental Exposure on Hit"
+  },
+  {
+    "names": [
+      "The Burrower"
+    ],
+    "pattern": "Lightning Damage of Enemies Hitting you is Unlucky",
+    "id": "explicit.stat_4224965099",
+    "template": "Lightning Damage of Enemies Hitting you is Lucky"
+  },
+  {
+    "names": [
+      "The Black Cat"
+    ],
+    "pattern": "Lightning Damage of Enemies Hitting you is Unlucky during effect",
+    "id": "explicit.stat_3246948616",
+    "template": "Lightning Damage of Enemies Hitting you is Lucky during effect"
+  },
+  {
+    "names": [
+      "The Sunken Vessel"
+    ],
+    "pattern": "Physical Damage of Enemies Hitting you is Unlucky",
+    "id": "explicit.stat_2424163939",
+    "template": "Physical Damage of Enemies Hitting you is Lucky"
+  },
+  {
+    "names": [
+      "Belmund's Bane"
+    ],
+    "pattern": "Projectile Attacks Chain an additional time",
+    "id": "implicit.stat_1028592286",
+    "template": "Projectile Attacks have #% chance to Chain"
+  },
+  {
+    "names": [
+      "Wraeclast Besieged"
+    ],
+    "pattern": "Unstable Breaches in Map spawn # additional Rare Monsters when Stabilised",
+    "id": "explicit.stat_3762913035",
+    "template": "Unstable Breaches in Map spawn an additional Rare Monster when Stabilised"
+  },
+  {
+    "names": [
+      "Wraeclast Besieged"
+    ],
+    "pattern": "Unstable Breaches in Map take # additional seconds to collapse after timer is filled",
+    "id": "explicit.stat_4104094246",
+    "template": "Unstable Breaches in Map take an additional second to collapse after timer is filled"
+  },
+  {
+    "names": [
+      "Berek's Respite"
+    ],
+    "pattern": "Wind Skills which can be boosted by Elemental Ground Surfaces count\nas being boosted by Ignited Ground",
+    "id": "explicit.stat_2626360934",
+    "template": "Wind Skills which can be boosted by Elemental Ground Surfaces count\nas being boosted by Chilled Ground"
+  },
+  {
+    "names": [
+      "Berek's Grip"
+    ],
+    "pattern": "Wind Skills which can be boosted by Elemental Ground Surfaces count\nas being boosted by Shocked Ground",
+    "id": "explicit.stat_2626360934",
+    "template": "Wind Skills which can be boosted by Elemental Ground Surfaces count\nas being boosted by Chilled Ground"
+  },
+  {
+    "names": [
+      "The Taming"
+    ],
+    "pattern": "Wind Skills which can be boosted by Elemental Ground Surfaces have:\n#% chance to count as being boosted by Ignited Ground,\n#% chance to count as being boosted by Shocked Ground,\n#% chance to count as being boosted by Chilled Ground",
+    "id": "explicit.stat_1555892157",
+    "template": "Wind Skills which can be boosted by Elemental Ground Surfaces have #% chance\nto count as being boosted by Ignited Ground"
+  },
+  {
+    "names": [
+      "Solus Ipse"
+    ],
+    "pattern": "You can Socket # additional copies of each Lineage Support Gem, in different Skills",
+    "id": "explicit.stat_664024640",
+    "template": "You can Socket an additional copy of each Lineage Support Gem, in different Skills"
+  }
+]

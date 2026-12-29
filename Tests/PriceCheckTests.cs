@@ -7,16 +7,295 @@ namespace Poe2BuildSync.Tests;
 
 public class PriceCheckTests
 {
+    [Theory]
+    [InlineData("Charms", "15% increased Duration", "charm", 15)]
+    [InlineData("Mana Flasks", "15% increased Duration", "flask", 15)]
+    [InlineData("Life Flasks", "15% increased Duration", "flask", 15)]
+    [InlineData("Belts", "Has 2 Charm Slots (implicit)", "slots", 2)]
+    [InlineData("Relics", "Zarokh, the Temporal takes 75% less Damage", "relic", -75)]
+    [InlineData("Gloves", "Require 3 fewer enemies to be Surrounded", "surrounded", -3)]
+    [InlineData("Boots", "-12% to amount of Damage Prevented by Deflection", "deflect", -12)]
+    [InlineData("Rings", "Right ring slot: Projectiles from Spells Chain +1 times", "ring", 1)]
+    [InlineData("Wands", "The next 2 Fire Spells you cast after gaining a Fire Infusion are Ancestrally Boosted", "spell", 2)]
+    [InlineData("Helmets", "Lose 10 Life per enemy killed", "loss", -10)]
+    public void UniqueModifiersUseTheCorrectSourceAndSignedRoll(string type, string line, string id, int expected)
+    {
+        var stats = TradeMarket.ParsePriceStats("""
+            {"result":[{"id":"explicit","entries":[
+                {"id":"charm","text":"#% increased Duration (Charm)"},
+                {"id":"flask","text":"#% increased Duration (Flask)"},
+                {"id":"surrounded","text":"Require # additional enemies to be Surrounded"},
+                {"id":"deflect","text":"Prevent #% of Damage from Deflected Hits"},
+                {"id":"ring","text":"Right ring slot: Projectiles from Spells Chain +# times"},
+                {"id":"spell","text":"The next # Fire Spell you cast after gaining a Fire Infusion is Ancestrally Boosted"},
+                {"id":"loss","text":"Gain # Life per enemy killed"}]},
+                {"id":"implicit","entries":[{"id":"slots","text":"Has # Charm Slot"}]},
+                {"id":"sanctum","entries":[{"id":"relic","text":"Zarokh, the Temporal takes #% more Damage"}]}]}
+            """);
+        var item = PriceItem.Parse($"Item Class: {type}\nRarity: Unique\nSample\nBase\n--------\nItem Level: 80\n--------\n{line}")!;
+        var filter = Assert.Single(item.Filters, f => f.Group.StartsWith("stat:"));
+        using var doc = JsonDocument.Parse(PriceItem.Query([filter], stats));
+        var stat = doc.RootElement.GetProperty("query").GetProperty("stats")[0].GetProperty("filters")[0];
+        Assert.Equal(id, stat.GetProperty("id").GetString());
+        Assert.Equal(expected, stat.GetProperty("value").GetProperty("min").GetDecimal());
+    }
+
+    [Fact]
+    public void UniqueAliasesRequireTheNameSourceAndLiveId()
+    {
+        var stats = TradeMarket.ParsePriceStats("""
+            {"result":[{"id":"explicit","entries":[{"id":"explicit.stat_1509134228","text":"#% increased Physical Damage"}]}]}
+            """);
+        var filters = PriceItem.Parse("Item Class: Bows\nRarity: Unique\nThe Sentry\nBow\n--------\nItem Level: 75\n--------\nNo Physical Damage")!.Filters;
+        var name = filters.Single(f => f.Field == "name");
+        var mod = filters.Single(f => f.Group == "stat:explicit");
+        Assert.Contains("explicit.stat_1509134228", PriceItem.Query([name,mod],stats));
+        Assert.Throws<NotSupportedException>(() => PriceItem.Query([mod],stats));
+        Assert.Throws<NotSupportedException>(() => PriceItem.Query([name,mod with { Group = "stat:implicit" }],stats));
+        Assert.Throws<NotSupportedException>(() => PriceItem.Query([name with { Value = "Other" },mod],stats));
+        stats.Clear();
+        Assert.Throws<NotSupportedException>(() => PriceItem.Query([name,mod],stats));
+    }
+
+    [Theory]
+    [InlineData(-5,"<1 min")]
+    [InlineData(59,"<1 min")]
+    [InlineData(60,"1 min")]
+    [InlineData(3599,"59 min")]
+    [InlineData(3600,"1h")]
+    [InlineData(86399,"23h")]
+    [InlineData(86400,"1d")]
+    [InlineData(259200,"3d")]
+    public void ListingAgeUsesTradeIndexTime(int seconds, string expected)
+    {
+        var indexed = new DateTimeOffset(2026,12,20,11,0,0,TimeSpan.FromHours(-3));
+        var now = indexed.ToUniversalTime().AddSeconds(seconds);
+        Assert.Equal(expected, PriceListingCard.FormatAge(indexed,now));
+        Assert.Null(PriceListingCard.FormatAge(default,now));
+    }
+
+    [Fact]
+    public void DragUsesIndependentStartingValueAndPrecision()
+    {
+        Assert.Equal(12m, PriceCheckView.DragValue(10m,16));
+        Assert.Equal(1.3m, PriceCheckView.DragValue(1.5m,-16));
+        Assert.Equal(-4m, PriceCheckView.DragValue(-5m,8));
+        Assert.Equal(20m, PriceCheckView.DragValue(20m,2));
+    }
+
+    [Fact]
+    public void SummaryOnlyComparesPricesInTheSameCurrency()
+    {
+        MarketListing[] rows = [new(10,"chaos",default,"","Gloves",58),new(2,"chaos",default,"","Gloves",58)];
+        var summary = PriceListingCard.Summarize(rows);
+        Assert.Contains("2 Chaos",summary);
+        Assert.Contains("6 Chaos",summary);
+        rows[0] = new(1,"divine",default,"","Gloves",58);
+        Assert.Contains("Mixed currencies",PriceListingCard.Summarize(rows));
+    }
+
+    [Fact]
+    public void QuillRainUsesSignedMoreAttackDamage()
+    {
+        const string raw = """
+            Item Class: Bows
+            Rarity: Unique
+            Quill Rain
+            Shortbow
+            --------
+            Physical Damage: 7-14
+            Attacks per Second: 2.50
+            --------
+            Item Level: 74
+            --------
+            100% increased Attack Speed
+            +18 to Dexterity
+            57% increased Arrow Speed
+            40% less Attack Damage
+            """;
+        var filters = PriceItem.Parse(raw)!.Filters;
+        var less = filters.Single(f => f.Label == "40% less Attack Damage");
+        Assert.Equal(new PriceRange(-40), less.Value);
+        const string fixture = """
+            {"result":[{"id":"explicit","entries":[{"id":"explicit.stat_412462523","text":"#% more Attack Damage"}]}]}
+            """;
+        var catalog = Environment.GetEnvironmentVariable("PRICE_CHECK_TEST_CATALOG");
+        var stats = TradeMarket.ParsePriceStats(catalog == null ? fixture : System.IO.File.ReadAllText(catalog));
+        var selected = catalog == null ? [less] : filters.Where(f => f.Group is "stat:explicit" or "identity").ToArray();
+        using var doc = JsonDocument.Parse(PriceItem.Query(selected,stats));
+        var mods = doc.RootElement.GetProperty("query").GetProperty("stats")[0].GetProperty("filters");
+        Assert.Equal(catalog == null ? 1 : 4, mods.GetArrayLength());
+        var damage = mods.EnumerateArray().Single(m => m.GetProperty("id").GetString() == "explicit.stat_412462523");
+        Assert.Equal(-40,damage.GetProperty("value").GetProperty("min").GetDecimal());
+    }
+
+    [Theory]
+    [InlineData("30% reduced Attack Speed","#% increased Attack Speed (Local)",-35,-25)]
+    [InlineData("30% reduced Attack Speed","#% reduced Attack Speed",25,35)]
+    [InlineData("30% less Attack Damage","#% less Attack Damage",25,35)]
+    [InlineData("-30% to Fire Resistance","#% to Fire Resistance",-35,-25)]
+    public void SignedRollsRespectCatalogDirection(string line,string template,int min,int max)
+    {
+        var item = PriceItem.Parse("Item Class: Bows\nRarity: Unique\nExample\nShortbow\n--------\nAttacks per Second: 2.50\n--------\nItem Level: 74\n--------\n" + line)!;
+        var filter = item.Filters.Single(f => f.Group=="stat:explicit");
+        Assert.Equal(new PriceRange(-30),filter.Value);
+        var stats = TradeMarket.ParsePriceStats(JsonSerializer.Serialize(new {result=new[]{
+            new {id="explicit",entries=new[]{new {id="explicit.example",text=template}}}
+        }}));
+        using var doc = JsonDocument.Parse(PriceItem.Query([filter with { Value = new PriceRange(-35,-25) }],stats));
+        var range = doc.RootElement.GetProperty("query").GetProperty("stats")[0].GetProperty("filters")[0].GetProperty("value");
+        Assert.Equal(min,range.GetProperty("min").GetDecimal());
+        Assert.Equal(max,range.GetProperty("max").GetDecimal());
+    }
+
     private const string ScopeStats = """
         {"result":[{"id":"explicit","entries":[
           {"id":"explicit.stat_210067635","text":"#% increased Attack Speed (Local)"},
           {"id":"explicit.stat_681332047","text":"#% increased Attack Speed"},
           {"id":"explicit.stat_691932474","text":"# to Accuracy Rating (Local)"},
           {"id":"explicit.stat_803737631","text":"# to Accuracy Rating"},
+          {"id":"explicit.stat_2481353198","text":"#% increased Block chance (Local)"},
+          {"id":"explicit.stat_4147897060","text":"#% increased Block chance"},
+          {"id":"explicit.stat_1062208444","text":"#% increased Armour (Local)"},
+          {"id":"explicit.stat_2866361420","text":"#% increased Armour"},
+          {"id":"explicit.stat_4080418644","text":"# to Strength"},
+          {"id":"explicit.stat_915769802","text":"# to Stun Threshold"},
+          {"id":"explicit.stat_265561984","text":"Enemies in your Presence have double Power"},
+          {"id":"explicit.stat_2949855061","text":"Gain Redblade Ferocity for # second when your Warcry counts at least # Power"},
           {"id":"explicit.local_es","text":"# to maximum Energy Shield (Local)"},
           {"id":"explicit.global_es","text":"# to maximum Energy Shield"}
         ]}]}
         """;
+
+    [Fact]
+    public void GreentuskUsesOneTradeStatForAnySelectionOfItsThreeFixedLines()
+    {
+        const string raw="""
+            Item Class: One Hand Swords
+            Rarity: Unique
+            Greentusk
+            Sanctuary Sword
+            --------
+            Item Level: 78
+            --------
+            Parried lasts for an additional +1 second (implicit)
+            --------
+            Adds 10 to 18 Physical Damage
+            13% increased Attack Speed
+            +17 to Dexterity
+            Engage applies Parried on Hit while in Off-hand
+            Hits do not remove the Parried Debuff while in your Main Hand
+            All Hits count as Consuming the Parried Debuff while in your Main Hand
+            """;
+        const string template="Engage applies Parried on Hit while in Off-hand\n Hits do not remove the Parried Debuff while in your Main Hand\n All Hits count as Consuming the Parried Debuff while in your Main Hand";
+        var stats=TradeMarket.ParsePriceStats(JsonSerializer.Serialize(new {result=new[]{
+            new {id="explicit",entries=new[]{new {id="explicit.stat_1811098987",text=template}}}
+        }}));
+        var filters=PriceItem.Parse(raw)!.Filters;
+        var lines=filters.Where(f=>f.Group=="stat:explicit").TakeLast(3).ToArray();
+        Assert.Equal(3,lines.Length);
+        for(int mask=1;mask<8;mask++)
+        {
+            var selected=filters.Where(f=>f.Field is "name" or "type").Concat(lines.Where((_,i)=>(mask&(1<<i))!=0));
+            using var doc=JsonDocument.Parse(PriceItem.Query(selected,stats));
+            var query=doc.RootElement.GetProperty("query");
+            Assert.Equal("Greentusk",query.GetProperty("name").GetString());
+            Assert.Equal("Sanctuary Sword",query.GetProperty("type").GetString());
+            var stat=Assert.Single(query.GetProperty("stats")[0].GetProperty("filters").EnumerateArray());
+            Assert.Equal("explicit.stat_1811098987",stat.GetProperty("id").GetString());
+            Assert.False(stat.TryGetProperty("value",out _));
+        }
+        Assert.Throws<NotSupportedException>(()=>PriceItem.Query([lines[0] with { ModifierLines=[lines[0].Label] }],stats));
+        Assert.Throws<NotSupportedException>(()=>PriceItem.Query([lines[1] with { Group="stat:implicit" }],stats));
+        var key=stats.Keys.Single();
+        stats[key]=[..stats[key],new TradeStat("explicit.ambiguous",template)];
+        using var duplicate=JsonDocument.Parse(PriceItem.Query(lines,stats));
+        var either=Assert.Single(duplicate.RootElement.GetProperty("query").GetProperty("stats").EnumerateArray());
+        Assert.Equal("count",either.GetProperty("type").GetString());
+        Assert.Equal(1,either.GetProperty("value").GetProperty("min").GetInt32());
+        Assert.Equal(2,either.GetProperty("filters").GetArrayLength());
+    }
+
+    [Fact]
+    public void MultilineStatKeepsOnlyTheVariableBoundAndRespectsModifierBoundaries()
+    {
+        const string raw="""
+            Item Class: Body Armours
+            Rarity: Rare
+            Test Mantle
+            Scoundrel Jacket
+            --------
+            Item Level: 80
+            --------
+            { Prefix Modifier }
+            Every 5 seconds
+            Recover 17% of Life
+            """;
+        var stats=TradeMarket.ParsePriceStats("""
+            {"result":[{"id":"explicit","entries":[
+                {"id":"explicit.timed","text":"Every 5 seconds\nRecover #% of Life"},
+                {"id":"explicit.other","text":"Every 6 seconds\nRecover #% of Life"},
+                {"id":"explicit.standalone","text":"Recover #% of Life"}
+            ]}]}
+            """);
+        PriceFilter[] Mods(string text)=>PriceItem.Parse(text)!.Filters.Where(f=>f.Group=="stat:explicit").ToArray();
+        var pair=Mods(raw);
+        Assert.Equal(2,pair.Length);
+        Assert.DoesNotContain("\"min\"",PriceItem.Query([pair[0]],stats));
+        var query=PriceItem.Query([pair[1] with { Value=new PriceRange(10,20) },pair[0]],stats);
+        Assert.Contains("explicit.timed",query);
+        Assert.DoesNotContain("standalone",query);
+        Assert.Contains("\"min\":10",query);
+        Assert.Contains("\"max\":20",query);
+        var separate=Mods(raw.Replace("Recover","{ Suffix Modifier }\nRecover"));
+        Assert.Contains("explicit.standalone",PriceItem.Query([separate[1]],stats));
+        Assert.Throws<NotSupportedException>(()=>PriceItem.Query([separate[0]],stats));
+    }
+
+    [Fact]
+    public void EquivalentStatIdsStayWithinBaseScopeAndPreserveBounds()
+    {
+        var stats=TradeMarket.ParsePriceStats("""
+            {"result":[{"id":"explicit","entries":[
+                {"id":"explicit.first","text":"# to all Attributes"},
+                {"id":"explicit.second","text":"# to all Attributes"},
+                {"id":"explicit.local","text":"# to all Attributes (Local)"}
+            ]}]}
+            """);
+        var roll=new PriceFilter("Attributes","stat:explicit","# to all attributes",new PriceRange(15))
+            { RolledText="+15 to all Attributes", Scope=PriceStatScope.Global };
+        var basis=new PriceFilter("Ring","identity","type","Gold Ring");
+        using var doc=JsonDocument.Parse(PriceItem.Query([roll,basis],stats));
+        var group=Assert.Single(doc.RootElement.GetProperty("query").GetProperty("stats").EnumerateArray());
+        Assert.Equal("count",group.GetProperty("type").GetString());
+        var options=group.GetProperty("filters").EnumerateArray().ToArray();
+        Assert.Equal(["explicit.first","explicit.second"],options.Select(o=>o.GetProperty("id").GetString()));
+        Assert.All(options,o=>Assert.Equal(15,o.GetProperty("value").GetProperty("min").GetInt32()));
+        Assert.Throws<NotSupportedException>(()=>PriceItem.Query([basis,roll with { Scope=PriceStatScope.Unknown }],stats));
+        Assert.Throws<NotSupportedException>(()=>PriceItem.Query([basis,roll with { KnownTradeId="explicit.missing" }],stats));
+    }
+
+    [Fact]
+    public void FixedNegativeStatRequiresTheCorrectSign()
+    {
+        var stats=TradeMarket.ParsePriceStats("""
+            {"result":[{"id":"explicit","entries":[
+              {"id":"explicit.stat_123","text":"-# second to base Energy Shield Recharge delay"}
+            ]}]}
+            """);
+        var raw="Item Class: Rings\nRarity: Unique\nTest\nGold Ring\n--------\nItem Level: 80\n--------\n-1 second to base Energy Shield Recharge delay";
+        PriceFilter Read(string text)=>PriceItem.Parse(text)!.Filters.Single(f=>f.Group=="stat:explicit");
+        Assert.Contains("explicit.stat_123",PriceItem.Query([Read(raw)],stats));
+        Assert.Throws<NotSupportedException>(()=>PriceItem.Query([Read(raw.Replace("-1 second","+1 second"))],stats));
+    }
+
+    [Fact]
+    public void RequiresInModifierTextIsNotAnItemRequirement()
+    {
+        var raw="Item Class: Rings\nRarity: Unique\nTest\nGold Ring\n--------\nItem Level: 80\n--------\nRequires no charge to use\nCannot be used more than once per second";
+        var filters=PriceItem.Parse(raw)!.Filters.Where(f=>f.Group=="stat:explicit").ToArray();
+        Assert.Equal(2,filters.Length);
+    }
 
     [Fact]
     public void CommanderSwordUsesLocalSpeedAndCombinedLocalAccuracy()
@@ -52,6 +331,75 @@ public class PriceCheckTests
     }
 
     [Theory]
+    [InlineData("Shields","Block chance: 32% (augmented)")]
+    [InlineData("Shields","")]
+    [InlineData("Tower Shields","")]
+    [InlineData("Shield","")]
+    public void RedbladeBannerUsesTheListedLocalRolls(string itemClass, string block)
+    {
+        var item = PriceItem.Parse($"""
+            Item Class: {itemClass}
+            Rarity: Unique
+            Redblade Banner
+            Heraldric Tower Shield
+            --------
+            Tower Shield
+            {block}
+            Armour: 215 (augmented)
+            --------
+            Item Level: 82
+            --------
+            21% increased Block chance
+            109% increased Armour
+            +28 to Strength
+            +115 to Stun Threshold
+            Enemies in your Presence have double Power
+            Gain Redblade Ferocity for 8 seconds when your Warcry counts at least 20 Power
+            """)!;
+        var roll = item.Filters.Single(f => f.Label == "21% increased Block chance");
+        var selected = item.Filters.Where(f => f.Group == "identity").Append(roll with { Value = new PriceRange(10) }).ToArray();
+        AssertTradeStats(selected, ("explicit.stat_2481353198", 10));
+        AssertTradeStats([item.Filters.Single(f => f.Label == "109% increased Armour")], ("explicit.stat_1062208444", 109));
+        if (block.Length == 0) return;
+
+        var catalog = Environment.GetEnvironmentVariable("PRICE_CHECK_TEST_CATALOG");
+        var stats = TradeMarket.ParsePriceStats(catalog == null ? ScopeStats : System.IO.File.ReadAllText(catalog));
+        var mods = item.Filters.Where(f => f.Group == "stat:explicit").ToArray();
+        string[] ids = ["explicit.stat_2481353198", "explicit.stat_1062208444", "explicit.stat_4080418644",
+            "explicit.stat_915769802", "explicit.stat_265561984", "explicit.stat_2949855061"];
+        Assert.Equal(ids.Length, mods.Length);
+        for (int mask = 1; mask < 1 << mods.Length; mask++)
+        {
+            var inputs = item.Filters.Where(f => f.Group == "identity")
+                .Concat(mods.Where((_, i) => (mask & (1 << i)) != 0));
+            using var doc = JsonDocument.Parse(PriceItem.Query(inputs, stats));
+            var filters = doc.RootElement.GetProperty("query").GetProperty("stats")[0].GetProperty("filters");
+            Assert.Equal(ids.Where((_, i) => (mask & (1 << i)) != 0),
+                filters.EnumerateArray().Select(f => f.GetProperty("id").GetString()));
+            foreach (var filter in filters.EnumerateArray().Where(f => f.GetProperty("id").GetString() == ids[^1]))
+                Assert.False(filter.TryGetProperty("value", out _));
+        }
+    }
+
+    [Theory]
+    [InlineData("# metre to Dodge Roll distance", "2.5 metres to Dodge Roll distance")]
+    [InlineData("Repeat # times", "Repeat 1 time")]
+    [InlineData("Gain # Charge every 5 seconds", "Gain 3 Charges every 5 seconds")]
+    public void CountedUnitsMatchWithoutIgnoringFixedNumbers(string template, string line)
+    {
+        var stats = TradeMarket.ParsePriceStats(JsonSerializer.Serialize(new { result = new[] {
+            new { id = "explicit", entries = new[] { new { id = "explicit.example", text = template } } }
+        }}));
+        string? Resolve(string text) => VerifiedTradeStats.Resolve(stats, "explicit", TradeMarket.Normalize(text),
+            PriceStatScope.Global, null, text);
+        Assert.Equal("explicit.example", Resolve(line));
+        Assert.Null(Resolve(line + " on Kill"));
+        if (line.Contains("5 seconds")) Assert.Null(Resolve(line.Replace("5 seconds", "6 seconds")));
+    }
+
+    [Theory]
+    [InlineData("Amulets","Amber Amulet","","10% increased Block chance","explicit.stat_4147897060")]
+    [InlineData("Bucklers","Wooden Buckler","","10% increased Block chance","explicit.stat_2481353198")]
     [InlineData("Gloves","Goldcast Cuffs","Armour: 58","13% increased Attack Speed","explicit.stat_681332047")]
     [InlineData("Rings","Topaz Ring","","+226 to Accuracy Rating","explicit.stat_803737631")]
     [InlineData("Amulets","Amber Amulet","","+22 to maximum Energy Shield","explicit.global_es")]
@@ -89,6 +437,25 @@ public class PriceCheckTests
         """;
 
     [Fact]
+    public void ListingDividersOnlyAppearBetweenPopulatedGroups()
+    {
+        for (int mask=0;mask<8;mask++)
+        {
+            var mods=new List<TradeModifier>();
+            if ((mask&1)!=0) mods.AddRange([new("Implicit","A"),new("Enchant","B")]);
+            if ((mask&2)!=0) mods.AddRange([new("Rune","C"),new("Socketed","D")]);
+            if ((mask&4)!=0) mods.AddRange([new("Fractured","E"),new("Explicit","F")]);
+            var card=new PriceListingCard(new(1,"exalted",default,"","",80)
+            {
+                Details=TradeItemDetails.Empty with { Modifiers=mods.ToArray() }
+            });
+            Assert.Equal(mods,card.Implicits.Concat(card.SocketEffects).Concat(card.Modifiers));
+            Assert.Equal(mask is 3 or 7,card.DivideAugments);
+            Assert.Equal(mask is 5 or 6 or 7,card.DivideAffixes);
+        }
+    }
+
+    [Fact]
     public void ListingKeepsPropertiesAndSpecialAffixesSeparate()
     {
         var listing = Assert.Single(TradeMarket.ParseListings(DetailedListing));
@@ -102,6 +469,8 @@ public class PriceCheckTests
         Assert.Contains(new TradeModifier("Desecrated","+15% to Lightning Resistance","Suffix","S6"),details.Modifiers);
         Assert.Contains(new TradeModifier("Forgemarked","Unrevealed modifier"),details.Modifiers);
         var card = new PriceListingCard(listing);
+        Assert.Equal("Implicit",Assert.Single(card.Implicits).Source);
+        Assert.DoesNotContain(card.Modifiers,mod=>mod.Source=="Implicit");
         Assert.Equal(new[]{ "P4 + P8", "S5", "S6" },card.Modifiers.Where(mod=>mod.Tier.Length>0).Select(mod=>mod.Tier));
         Assert.Equal(2,card.SocketEffects.Length);
         Assert.DoesNotContain(card.Modifiers,mod=>mod.IsSocketEffect);

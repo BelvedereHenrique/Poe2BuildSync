@@ -80,7 +80,6 @@ internal static partial class TradeMarket
     private static readonly SemaphoreSlim SearchGate = new(1);
     private static readonly object PacingLock = new();
     internal static readonly TimeSpan SearchCooldown = TimeSpan.FromSeconds(2.5);
-    private static DateTimeOffset _next;
     private static DateTimeOffset _cooldown;
 
     internal static string CurrencyName(string id) => id switch
@@ -90,9 +89,16 @@ internal static partial class TradeMarket
         "transmute" => "Orb of Transmutation", "mirror" => "Mirror of Kalandra", _ => id
     };
 
-    internal static string Normalize(string text) => Regex.Replace(Regex.Replace(
-        Regex.Replace(text, @"\(?[+-]?\d+(\.\d+)?(\s*[-–—]\s*\d+(\.\d+)?)?\)?", "#"), @"\+(?=#)", ""), @"\s+", " ")
-        .Trim().ToLowerInvariant();
+    // Trade templates can use "# second" for rolls displayed as "8 seconds".
+    // Keep literal numbers, signs and all words outside the counted noun intact.
+    private static readonly Regex CountedPlural = new(
+        @"(?<=[#\d] )(?<noun>(?:additional )?(?:second|metre|time|charge|stack|remnant|hit|soul|target|modifier|projectile|attack|curse|arrow|charm slot|skill slot|cooldown use|wind blade|(?:chaos|cold|fire) surge|socket|barya|wave|rare monster))s\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    internal static string NormalizeCounts(string text) => CountedPlural.Replace(text, "${noun}");
+
+    internal static string Normalize(string text) => NormalizeCounts(Regex.Replace(Regex.Replace(
+        Regex.Replace(text, @"\(?[+-]?\d+(\.\d+)?(\s*[-–—]\s*\d+(\.\d+)?)?\)?", "#"), @"[+-](?=#)", ""), @"\s+", " ")
+        .Trim().ToLowerInvariant());
 
     // Each target becomes one filter per stat line at the lowest roll of its tier, so higher tiers also match.
     internal static string Query(IEnumerable<Affix> targets, IReadOnlyDictionary<string, TradeStat[]> stats, ArmourSlot slot = ArmourSlot.Boots)
@@ -171,56 +177,6 @@ internal static partial class TradeMarket
         return result.ToArray();
     }
 
-    private static readonly RateWindows Windows = new();
-
-    // Access under PacingLock. Each successful response gives us one known hit.
-    // Other clients' hits count against the budget but have no known expiry.
-    internal sealed class RateWindows
-    {
-        private readonly Dictionary<(string Policy, string Rule, int Period, int Cap), Queue<DateTimeOffset>> history = new();
-
-        internal DateTimeOffset Observe(Func<string, string?> header, DateTimeOffset now,
-            string fallbackPolicy = "trade", bool accepted = true)
-        {
-            var next = now;
-            var policy = header("X-Rate-Limit-Policy") ?? fallbackPolicy;
-            var rules = (header("X-Rate-Limit-Rules") ?? "").Split(',',
-                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            foreach (var rule in rules.Distinct(StringComparer.OrdinalIgnoreCase))
-            {
-                var limits = (header($"X-Rate-Limit-{rule}") ?? "").Split(',');
-                var states = (header($"X-Rate-Limit-{rule}-State") ?? "").Split(',');
-                for (int i = 0; i < Math.Min(limits.Length, states.Length); i++)
-                {
-                    var limit = limits[i].Split(':');
-                    var state = states[i].Split(':');
-                    if (limit.Length != 3 || state.Length != 3 ||
-                        !int.TryParse(limit[0], out int cap) || cap <= 0 ||
-                        !int.TryParse(limit[1], out int period) || period <= 0 ||
-                        !int.TryParse(state[0], out int hits) || hits < 0 ||
-                        !int.TryParse(state[2], out int penalty)) continue;
-
-                    var key = (policy, rule.ToUpperInvariant(), period, cap);
-                    if (!history.TryGetValue(key, out var expiries)) history[key] = expiries = new();
-                    while (expiries.TryPeek(out var expiry) && expiry <= now) expiries.Dequeue();
-                    if (accepted && hits > 0) expiries.Enqueue(now.AddSeconds(period));
-                    // Keep the newest observations when the server reports fewer hits.
-                    while (expiries.Count > hits) expiries.Dequeue();
-
-                    if (penalty > 0) next = Later(next, now.AddSeconds(penalty));
-                    if (hits < cap) continue;
-                    // At capacity one slot must expire. Above it we need more than one.
-                    int extra = hits - cap;
-                    var ready = extra < expiries.Count ? expiries.ElementAt(extra) : now.AddSeconds(period);
-                    next = Later(next, ready);
-                }
-            }
-            return next;
-        }
-
-        private static DateTimeOffset Later(DateTimeOffset a, DateTimeOffset b) => a > b ? a : b;
-    }
-
     private static async Task<string> Send(HttpMethod method, string path, string? body, CancellationToken token,
         Action? sending = null)
     {
@@ -229,33 +185,37 @@ internal static partial class TradeMarket
         var identifier = Environment.GetEnvironmentVariable("POE2BUILDSYNC_CLIENT_ID") ?? "Poe2BuildSync";
         request.Headers.UserAgent.ParseAdd($"OAuth {identifier}/{version} (contact: https://github.com/BelvedereHenrique/Poe2BuildSync/issues)");
         if (body != null) request.Content = new StringContent(body, Encoding.UTF8, "application/json");
-        bool listingRequest = path.Contains("/search/") || path.Contains("/fetch/");
-        if (listingRequest)
-            lock (PacingLock) _cooldown = DateTimeOffset.UtcNow + SearchCooldown;
+        var endpoint = path.Contains("/search/") ? "search" : path.Contains("/fetch/") ? "fetch" :
+            path.EndsWith("/stats") ? "stats" : "leagues";
+        bool listingRequest = endpoint is "search" or "fetch";
+        lock (PacingLock)
+        {
+            var ready=Windows.Ready(endpoint);
+            if (ready>DateTimeOffset.UtcNow) throw new MarketDelay(ready);
+            if (listingRequest) _cooldown = DateTimeOffset.UtcNow + SearchCooldown;
+        }
         token.ThrowIfCancellationRequested();
         sending?.Invoke();
         using var response = await Client.SendAsync(request, token);
         var now = DateTimeOffset.UtcNow;
-        string? Header(string name) => response.Headers.TryGetValues(name, out var values) ? string.Join(",", values) : null;
-        if (listingRequest || response.Headers.Contains("X-Rate-Limit-Rules"))
+        var headers = RateHeaders(response);
+        bool limited=response.StatusCode==HttpStatusCode.TooManyRequests;
+        DateTimeOffset? retry=response.Headers.RetryAfter?.Date;
+        if (response.Headers.RetryAfter?.Delta is {} seconds) retry=now.Add(seconds);
+        if (limited) retry ??= now.AddMinutes(1);
+        DateTimeOffset until;
+        bool persisted;
+        lock (PacingLock)
         {
-            var endpoint = path.Contains("/search/") ? "search" : path.Contains("/fetch/") ? "fetch" : path;
-            lock (PacingLock)
-            {
-                _cooldown = now + SearchCooldown;
-                var until = Windows.Observe(Header, now, endpoint, response.IsSuccessStatusCode);
-                if (until > _next) _next = until;
-            }
+            if (listingRequest || headers.Count>0) _cooldown = now + SearchCooldown;
+            until=Windows.Observe(key=>headers.GetValueOrDefault(key),now,endpoint,response.IsSuccessStatusCode,retry);
+            persisted=Windows.Save();
         }
-        if (response.StatusCode == HttpStatusCode.TooManyRequests)
+        ProjectStore.Tablets.LogTablet(null,"","market-rate",new
         {
-            var until = response.Headers.RetryAfter?.Date ?? now.Add(response.Headers.RetryAfter?.Delta ?? TimeSpan.FromMinutes(1));
-            lock (PacingLock)
-            {
-                if (until > _next) _next = until;
-                throw new MarketDelay(_next);
-            }
-        }
+            endpoint,status=(int)response.StatusCode,headers,retryAfter=retry,allowedAt=until,persisted
+        });
+        if (limited) throw new MarketDelay(until);
         if (response.StatusCode==HttpStatusCode.BadRequest && path.Contains("/search/"))
             throw new TradeQueryRejected(await response.Content.ReadAsStringAsync(token));
         response.EnsureSuccessStatusCode();
@@ -330,40 +290,38 @@ internal static partial class TradeMarket
         Action<TabletTraffic>? progress = null)
     {
         if (league.Length == 0) throw new NotSupportedException("Choose a league first.");
-        await SearchGate.WaitAsync(token);
-        try
-        {
-            Task<string> Paced(Func<Task<string>> request,bool cooldown) => progress==null
-                ? SendWhenAllowed(request,cooldown,token,waiting)
-                : SendWhenAllowed(request,TabletReady,TimeProvider.System,token,waiting);
-            Task<string> Request(HttpMethod method,string path,string? body,TabletTraffic state) => progress==null
-                ? Send(method,path,body,token)
-                : SendTablet(method,path,body,token,()=>progress(state));
-            var query = await Paced(makeQuery,true);
-            var (id, total, hashes) = ParseSearch(await Paced(() => Request(HttpMethod.Post,
-                $"/api/trade2/search/poe2/{Uri.EscapeDataString(league)}", query,
-                new("Searching trade", Sent:true)),true), maximum);
-            var listings = hashes.Length == 0 ? [] : ParseListings(await Paced(() => Request(HttpMethod.Get,
-                $"/api/trade2/fetch/{string.Join(",", hashes)}?query={Uri.EscapeDataString(id)}", null,
-                new($"Fetching {hashes.Length} listings", Sent:true,Total:total)),false));
-            return new(league, targets,
-                $"{Site}/trade2/search/poe2/{Uri.EscapeDataString(league)}/{id}", total, listings, DateTimeOffset.UtcNow);
-        }
-        finally { SearchGate.Release(); }
+        Task<string> Paced(Func<Task<string>> request,string endpoint) =>
+            SendWhenAllowed(request,()=>Ready(endpoint,progress!=null),TimeProvider.System,token,waiting,SearchGate);
+        Task<string> Request(HttpMethod method,string path,string? body,TabletTraffic state) => progress==null
+            ? Send(method,path,body,token)
+            : SendTablet(method,path,body,token,()=>progress(state));
+        var query = await Paced(makeQuery,_priceStats==null ? "stats" : "search");
+        var (id, total, hashes) = ParseSearch(await Paced(() => Request(HttpMethod.Post,
+            $"/api/trade2/search/poe2/{Uri.EscapeDataString(league)}", query,
+            new("Searching trade", Sent:true)),"search"), maximum);
+        var listings = hashes.Length == 0 ? [] : ParseListings(await Paced(() => Request(HttpMethod.Get,
+            $"/api/trade2/fetch/{string.Join(",", hashes)}?query={Uri.EscapeDataString(id)}", null,
+            new($"Fetching {hashes.Length} listings", Sent:true,Total:total)),"fetch"));
+        return new(league, targets,
+            $"{Site}/trade2/search/poe2/{Uri.EscapeDataString(league)}/{id}", total, listings, DateTimeOffset.UtcNow);
     }
 
-    private static Task<T> SendWhenAllowed<T>(Func<Task<T>> send, bool includeCooldown,
-        CancellationToken token, Action<DateTimeOffset>? waiting) =>
-        SendWhenAllowed(send, () =>
+    private static DateTimeOffset Ready(string endpoint,bool tablet)
+    {
+        lock (PacingLock)
         {
-            lock (PacingLock) return includeCooldown && _cooldown > _next ? _cooldown : _next;
-        }, TimeProvider.System, token, waiting);
+            var until=Windows.Ready(endpoint);
+            if ((tablet || endpoint!="fetch") && _cooldown>until) until=_cooldown;
+            return tablet && _tabletNext>until ? _tabletNext : until;
+        }
+    }
 
     internal static async Task<T> SendWhenAllowed<T>(Func<Task<T>> send, Func<DateTimeOffset> nextAllowed,
-        TimeProvider time, CancellationToken token, Action<DateTimeOffset>? waiting = null)
+        TimeProvider time, CancellationToken token, Action<DateTimeOffset>? waiting = null, SemaphoreSlim? gate = null)
     {
         var retry = DateTimeOffset.MinValue;
-        for (int attempt = 0; ; attempt++)
+        int attempt=0;
+        while (true)
         {
             while (true)
             {
@@ -375,8 +333,15 @@ internal static partial class TradeMarket
                 waiting?.Invoke(allowed);
                 await Task.Delay(delay, time, token);
             }
-            try { return await send(); }
-            catch (MarketDelay ex) when (attempt == 0) { retry = ex.Retry; }
+            if (gate!=null) await gate.WaitAsync(token);
+            try
+            {
+                // A concurrent request may have changed the deadline while we queued.
+                if (gate!=null && nextAllowed()>time.GetUtcNow()) continue;
+                return await send();
+            }
+            catch (MarketDelay ex) when (attempt++ == 0) { retry = ex.Retry; }
+            finally { gate?.Release(); }
         }
     }
 

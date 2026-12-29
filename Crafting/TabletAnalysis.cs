@@ -190,10 +190,10 @@ internal sealed class TabletAnalysis(ProjectStore store, TabletFetch? fetch = nu
                          action == TabletAction.FinishEarly && old.Active && old.FullScan && old.Phase<=2 ||
                          action == TabletAction.Retry && old.Status==TabletStatus.Errors))
                 {
-                    if ((!old.FullScan && old.Local != (fetch==null)) || old.Algorithm!=TabletPricing.Version ||
+                    if ((!old.FullScan && old.Local != (fetch==null)) || old.Algorithm is <1 or >TabletPricing.Version ||
                         !old.Searches.Keys.ToHashSet().SetEquals(plan.Combinations(1).Concat(plan.Combinations(2))))
                         throw new InvalidOperationException("Plan changed. Cancel and analyze again.");
-                    var next = old with { Owner=owner, Status=TabletStatus.Running, Ended=null, Error=null };
+                    var next = old with { Algorithm=TabletPricing.Version, Owner=owner, Status=TabletStatus.Running, Ended=null, Error=null };
                     if (action==TabletAction.Retry)
                     {
                         next = next with { Searches=old.Searches.ToImmutableDictionary(p=>p.Key,p=>
@@ -202,6 +202,8 @@ internal sealed class TabletAnalysis(ProjectStore store, TabletFetch? fetch = nu
                         run = Save(old,next,Rebuild(next),true);
                     }
                     else if (action==TabletAction.FinishEarly) run = FinishOffline(old,next);
+                    else if (old.Algorithm!=TabletPricing.Version && old.Phase>=3)
+                        run = Save(old,next with { Phase=3,Position=0,Validation=null },Rebuild(next),true);
                     else run = Save(old,next);
                 }
                 else
@@ -228,7 +230,7 @@ internal sealed class TabletAnalysis(ProjectStore store, TabletFetch? fetch = nu
             rows[s.Key] = s.Skipped && s.Ids.Count==0
                 ? new TabletResult(s.Key,null,TabletQuality.Low,"Not searched",run.Saved,[],Truncated:true)
                 : TabletPricing.Observe(s.Key,s.Ids.Select(id=>run.Offers[id]),run.SampleSize,
-                s.Truncated,s.At ?? run.Saved,rows);
+                s.Truncated,s.At ?? run.Saved,rows,requireSeller:run.FullScan);
         foreach (var s in run.Searches.Values.Where(s=>s.Status==SearchStatus.Failed))
             rows[s.Key]=new TabletResult(s.Key,null,TabletQuality.Low,s.Error??"Search failed",s.At??run.Saved,[]);
         return rows.Values.ToArray();
@@ -248,6 +250,30 @@ internal sealed class TabletAnalysis(ProjectStore store, TabletFetch? fetch = nu
         var next=run with { FinishedEarly=true, Searches=searches.ToImmutable(), Phase=3, Position=0,
             BlockedUntil=null, Error=null };
         return Save(old,next,Rebuild(next),true);
+    }
+
+    private TabletRun SaveSample(TabletRun run,TabletRun next,TabletSearch search)
+    {
+        var links=search.Ids;
+        var offers=next.Offers;
+        var result=search.Cursor!=null && links.Count==0
+            ? new TabletResult(search.Key,null,TabletQuality.Low,"Fetching listings",Now,[])
+            : TabletPricing.Observe(search.Key,links.Select(id=>offers[id]),run.SampleSize,
+                search.Truncated || search.Cursor!=null,Now,run.Results,requireSeller:run.FullScan);
+        bool stoppedAtSample=run.FullScan && search.Cursor!=null && result.Sample.Length>=run.SampleSize;
+        if (stoppedAtSample)
+            search=search with { Status=SearchStatus.Done,Cursor=null,Truncated=true,Retry=null,Error=null };
+        var changes=new List<TabletResult>{result};
+        if (run.FullScan && search.Cursor==null)
+            store.LogTablet(run.Id,run.Plan.Base,"search-result",new
+            {
+                search.Key, search.Total, search.Truncated, stoppedAtSample, result.Raw, result.Eligible,
+                result.Sellers, result.Reason, priced=result.Price!=null
+            });
+        if (next.Phase==1 && run.Results.Count>0 && run.Searches.Values.Any(s=>s.Status==SearchStatus.Done && s.Key.Contains('|')))
+            changes.AddRange(Rebuild(next with { Searches=run.Searches.SetItem(search.Key,search) })
+                .Where(r=>r.Size==2 && r.Key.Split('|').Contains(search.Key)));
+        return Save(run,next with { Searches=run.Searches.SetItem(search.Key,search) },changes.ToArray());
     }
 
     private async Task Work(TabletRun run, Job job)
@@ -324,6 +350,15 @@ internal sealed class TabletAnalysis(ProjectStore store, TabletFetch? fetch = nu
                 token.ThrowIfCancellationRequested();
                 int phase = search.Key.Contains('|') ? 2 : 1;
                 if (run.Phase!=phase) run=Save(run,run with { Phase=phase });
+                // A checkpoint from an older build may already have enough sellers.
+                // Keep its cooldown for the next actual request.
+                if (run.FullScan && search.Cursor!=null && search.Ids.Count>=run.SampleSize &&
+                    search.Ids.Select(id=>run.Offers[id]).Where(o=>o.Ex>0 && !string.IsNullOrWhiteSpace(o.Seller))
+                        .Select(o=>o.Seller).Distinct().Take(run.SampleSize).Count()==run.SampleSize)
+                {
+                    run=SaveSample(run,run,search);
+                    continue;
+                }
                 var now=Now;
                 var deadline=search.Retry>run.BlockedUntil || run.BlockedUntil==null ? search.Retry : run.BlockedUntil;
                 if (deadline is {} allowed && allowed>now) await Task.Delay(allowed-now,time,token);
@@ -405,35 +440,24 @@ internal sealed class TabletAnalysis(ProjectStore store, TabletFetch? fetch = nu
                 }
                 search=search with { Cursor=page.Cursor, Ids=links, Total=page.Total??search.Total, Truncated=search.Truncated || page.Truncated,
                     Status=page.Cursor==null?SearchStatus.Done:SearchStatus.Pending, At=Now, Failures=0 };
-                var result=page.Cursor!=null && links.Count==0
-                    ? new TabletResult(search.Key,null,TabletQuality.Low,"Fetching listings",Now,[])
-                    : TabletPricing.Observe(search.Key,links.Select(id=>offers[id]),run.SampleSize,
-                        search.Truncated || page.Cursor!=null,Now,run.Results);
-                var changes=new List<TabletResult>{result};
-                if (run.FullScan && page.Cursor==null)
-                    store.LogTablet(run.Id,run.Plan.Base,"search-result",new
-                    {
-                        search.Key, search.Total, search.Truncated, result.Raw, result.Eligible,
-                        result.Sellers, result.Reason, priced=result.Price!=null
-                    });
-                if (phase==1 && run.Results.Count>0 && run.Searches.Values.Any(s=>s.Status==SearchStatus.Done && s.Key.Contains('|')))
-                    changes.AddRange(Rebuild(next with { Offers=offers,Searches=run.Searches.SetItem(search.Key,search) })
-                        .Where(r=>r.Size==2 && r.Key.Split('|').Contains(search.Key)));
-                run=Save(run,next with { Offers=offers, Searches=run.Searches.SetItem(search.Key,search) },changes.ToArray());
+                run=SaveSample(run,next with { Offers=offers },search);
             }
             token=job.Stop.Token;
             for (var size=Math.Max(3,run.Phase); size<=4; size++)
             {
                 token.ThrowIfCancellationRequested();
                 if (run.Phase!=size) run=Save(run,run with { Phase=size, Position=0, BlockedUntil=null });
-                var incidental=run.Offers.Values.Where(o=>o.Perfect.Length>=size).ToArray();
+                var matches=TabletPricing.Matches(run.Plan,run.Offers.Values,size);
                 foreach (var keys in run.Plan.Combinations(size).Skip(run.Position).Chunk(100))
                 {
                     token.ThrowIfCancellationRequested();
                     var rows=keys.Select(k=>
                     {
-                        var ids=k.Split('|');
-                        return TabletPricing.Infer(k,run.Results,Now,incidental.Count(o=>ids.All(o.Perfect.Contains)));
+                        var offers=matches[k];
+                        var listings=matches.Contains(k)
+                            ? TabletPricing.Observe(k,offers,run.SampleSize,true,Now,run.Results,requireSeller:true)
+                            : null;
+                        return TabletPricing.Infer(k,run.Results,Now,offers.Count(),listings);
                     }).ToArray();
                     run=Save(run,run with { Position=run.Position+rows.Length },rows);
                 }

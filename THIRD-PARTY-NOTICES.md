@@ -6,6 +6,8 @@ Poe2BuildSync is independently developed and has no affiliation with or endorsem
 
 ## Exiled Exchange 2
 
+The alternative modifier descriptions and identifiers in `Crafting/UniqueTradeAliases.json` were derived from the [English trade stat mappings](https://github.com/Kvan7/Exiled-Exchange-2/blob/a025aebee21c7cda8076186806df482bba791204/renderer/public/data/en/stats.ndjson).
+
 MIT License
 
 Copyright (c) 2020 Alexander Drozdov

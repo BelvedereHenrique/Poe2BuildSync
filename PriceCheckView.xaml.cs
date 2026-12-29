@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media.Animation;
 using Poe2BuildSync.Crafting;
 using Poe2BuildSync.Services;
 using CheckBox = System.Windows.Controls.CheckBox;
@@ -28,8 +29,19 @@ public partial class PriceCheckView : System.Windows.Controls.UserControl
     public PriceCheckView()
     {
         InitializeComponent();
+        Filters.AddHandler(CheckBox.CheckedEvent,new RoutedEventHandler(FilterChanged));
+        Filters.AddHandler(CheckBox.UncheckedEvent,new RoutedEventHandler(FilterChanged));
+        Filters.AddHandler(TextBox.TextChangedEvent,new TextChangedEventHandler(FilterChanged));
+        Filters.AddHandler(ComboBox.SelectionChangedEvent,new SelectionChangedEventHandler(FilterChanged));
+        var ageTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+        ageTimer.Tick += (_, _) =>
+        {
+            if (Results.ItemsSource is PriceListingCard[] cards)
+                foreach (var card in cards) card.RefreshAge();
+        };
         IsVisibleChanged += (_, _) =>
         {
+            ageTimer.IsEnabled = IsVisible;
             if (IsVisible) return;
             _request?.Cancel();
             CancelArtwork(ref _itemArtwork);
@@ -48,16 +60,25 @@ public partial class PriceCheckView : System.Windows.Controls.UserControl
     internal bool BindItem(string? raw, string leagueOverride)
     {
         _request?.Cancel();
+        _request = null;
+        MarketLoader.Visibility = Visibility.Collapsed;
         CancelArtwork(ref _itemArtwork);
         CancelArtwork(ref _listingArtwork);
         ScannedIcon.Source = null;
         ScannedIcon.Visibility = Visibility.Collapsed;
         _result = null;
         Results.ItemsSource = null;
+        Summary.Text=SelectionCount.Text="";
+        Stale.Visibility=UndoButton.Visibility=Review.Visibility=Visibility.Collapsed;
+        _highlight=null;
+        _undo=_fix=null;
+        FilterScroll.ScrollToTop();
+        MarketScroll.ScrollToTop();
         OpenTrade.Visibility = Visibility.Collapsed;
         Filters.Children.Clear();
         _filterInputs.Clear();
         var item = _item = raw == null ? null : PriceItem.Parse(raw);
+        ResetButton.IsEnabled=item!=null;
         ItemName.Text = item?.Name ?? "Hover over an item and try again";
         ItemBase.Text = item?.BaseType == item?.Name ? "" : item?.BaseType ?? "";
         ItemStates.Text = string.Join("  ·  ",item?.States ?? []);
@@ -68,7 +89,7 @@ public partial class PriceCheckView : System.Windows.Controls.UserControl
         SearchButton.IsEnabled = _league != null;
         LeagueName.Text = item == null ? "" : _league == null ? "Finding the current league…" : $"League · {_league}";
         if (item == null) return false;
-        FillFilters(item);
+        RebuildFilters(item);
         return true;
     }
 
@@ -110,11 +131,12 @@ public partial class PriceCheckView : System.Windows.Controls.UserControl
             "map_filters" => "Endgame filters", _ => ""
         };
         var groups = item.Filters.ToLookup(Group);
+        var more = AddSection(Filters, "More filters", false);
         var header = groups[""].Where(filter=>!filter.Numeric);
         foreach (var filter in header.OrderBy(filter => filter.Field switch
         {
             "category" => 0, "type" => 1, "name" => 2, "rarity" => 3, "quality" => 4, "ilvl" => 6, _ => 5
-        })) AddFilter(Filters, filter);
+        })) AddFilter(more, filter);
         var stats = groups["Modifiers"].Concat(groups["Socket effects"]).ToArray();
         if (stats.Length > 0 || item.Unsearchable.Length > 0)
         {
@@ -126,6 +148,15 @@ public partial class PriceCheckView : System.Windows.Controls.UserControl
             };
             int first = _filterInputs.Count;
             var modifiers = AddSection(Filters, "Modifiers", true, stats.Length > 0 ? toggle : null);
+            if (stats.Any(f=>f.Numeric))
+            {
+                var bounds=new System.Windows.Controls.Primitives.UniformGrid
+                    { Rows=1, Columns=2, Width=100, HorizontalAlignment=System.Windows.HorizontalAlignment.Right };
+                foreach (var name in new[]{"Min","Max"})
+                    bounds.Children.Add(new TextBlock { Text=name,FontSize=12,TextAlignment=TextAlignment.Center,
+                        Foreground=(System.Windows.Media.Brush)FindResource("MutedBrush") });
+                modifiers.Children.Add(bounds);
+            }
             foreach (var filter in groups["Modifiers"]) AddFilter(modifiers, filter);
             if (groups.Contains("Socket effects"))
             {
@@ -163,7 +194,6 @@ public partial class PriceCheckView : System.Windows.Controls.UserControl
                 });
         }
 
-        var more = AddSection(Filters, "More filters", false);
         var properties = groups[""].Where(filter=>filter.Numeric).ToArray();
         if (properties.Length > 0)
         {
@@ -273,12 +303,12 @@ public partial class PriceCheckView : System.Windows.Controls.UserControl
         var max = Bound("Maximum", original?.Max);
         var bounds = new System.Windows.Controls.Primitives.UniformGrid
         {
-            Rows = 1, Columns = 2, Width = 92, Margin = new Thickness(7,0,0,0),
+            Rows = 1, Columns = 2, Width = 100, Margin = new Thickness(7,0,0,0),
             VerticalAlignment = VerticalAlignment.Center
         };
         bounds.Children.Add(min);
         bounds.Children.Add(max);
-        var row = new DockPanel { MinHeight = 25, Margin = new Thickness(0,1,0,1) };
+        var row = new DockPanel { MinHeight = 29, Margin = new Thickness(0,2,0,2) };
         DockPanel.SetDock(bounds,Dock.Right);
         row.Children.Add(bounds);
         row.Children.Add(selection);
@@ -291,11 +321,12 @@ public partial class PriceCheckView : System.Windows.Controls.UserControl
             {
                 Tag = label.StartsWith("Min") ? "Min" : "Max",
                 Text = value?.ToString(CultureInfo.InvariantCulture) ?? "",
-                FontSize = 12, MinHeight = 22, Padding = new Thickness(3,1,3,1),
-                Margin = new Thickness(0,0,4,0), ToolTip = label
+                FontSize = 13, MinHeight = 25, Padding = new Thickness(3,2,3,2),
+                Margin = new Thickness(0,0,4,0), ToolTip = label + (filter.PositiveText == null ? "" : " · Enter reductions as negative percentages") + " · Drag left or right, or click to type"
             };
             System.Windows.Automation.AutomationProperties.SetName(box, $"{label} · {filter.Label}");
             box.TextChanged += (_, _) => selection.IsChecked = true;
+            EnableDrag(box, value ?? original?.Min ?? original?.Max ?? 0, filter.Group.StartsWith("stat:", StringComparison.Ordinal));
             return box;
         }
     }
@@ -325,8 +356,20 @@ public partial class PriceCheckView : System.Windows.Controls.UserControl
         finally { if (_request == request) _request = null; }
     }
 
-    private async void Search_Click(object sender, RoutedEventArgs e)
+    private void MarketLoader_VisibilityChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
+        var spin = MarketLoader.IsVisible && SystemParameters.ClientAreaAnimation
+            ? new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1.6)) { RepeatBehavior = RepeatBehavior.Forever }
+            : null;
+        OrbitRotation.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty, spin);
+    }
+
+    private async void Search_Click(object sender, RoutedEventArgs e) =>
+        await SearchAsync((league,filters,seller,currency,token)=>TradeMarket.CheckItem(league,filters,seller,currency,token));
+
+    internal async Task SearchAsync(Func<string,PriceFilter[],string,string?,CancellationToken,Task<MarketCheck>> search)
+    {
+        ClearReview();
         var selected = new List<PriceFilter>();
         foreach (var input in _filterInputs.Where(input => input.Selection.IsChecked == true))
         {
@@ -338,7 +381,15 @@ public partial class PriceCheckView : System.Windows.Controls.UserControl
             if (input.Min == null || input.Max == null) { selected.Add(input.Filter); continue; }
             if (!TryBound(input.Min.Text, out var min) || !TryBound(input.Max.Text, out var max) || min > max)
             {
-                Status.Text = $"Enter a valid minimum and maximum for {input.Filter.Label}.";
+                Status.Text = "Check your filters.";
+                bool reversed=TryBound(input.Min.Text,out var low) && TryBound(input.Max.Text,out var high) && low>high;
+                ShowReview(input.Filter,reversed?"Minimum is higher than maximum.":"Enter a valid numeric range.",
+                    reversed?"Swap values and retry":"Edit range",()=>
+                    {
+                        if (!reversed) { input.Min.Focus(); input.Min.SelectAll(); return; }
+                        (input.Min.Text,input.Max.Text)=(input.Max.Text,input.Min.Text);
+                        Search_Click(this,new RoutedEventArgs());
+                    });
                 return;
             }
             selected.Add(input.Filter with { Value = min == null && max == null && input.Filter.Group.StartsWith("stat:")
@@ -351,28 +402,29 @@ public partial class PriceCheckView : System.Windows.Controls.UserControl
             return;
         }
         _request?.Cancel();
-        CancelArtwork(ref _listingArtwork);
         using var request = new CancellationTokenSource();
         _request = request;
-        _result = null;
-        Results.ItemsSource = null;
-        OpenTrade.Visibility = Visibility.Collapsed;
-        Status.Text = "Searching official PoE2 trade…";
+        SearchButton.IsEnabled = false;
+        Status.Text = "";
+        MarketLoader.Visibility = Visibility.Visible;
+        int submitted=_changes;
         try
         {
             var seller = _seller.SelectedValue as string ?? "available";
-            var result = await TradeMarket.CheckItem(league, selected.ToArray(),
-                seller, _currency.SelectedValue as string, request.Token,
-                retry =>
-                {
-                    if (_request == request) Status.Text = $"Search queued · starts after {retry.ToLocalTime():HH:mm:ss}.";
-                });
+            var result = await search(league, selected.ToArray(),
+                seller, _currency.SelectedValue as string, request.Token);
             if (request.IsCancellationRequested || _request != request) return;
+            CancelArtwork(ref _listingArtwork);
             _result = result;
+            Stale.Visibility=submitted==_changes?Visibility.Collapsed:Visibility.Visible;
+            Summary.Text=PriceListingCard.Summarize(result.Listings);
+            if (result.Total==0 && submitted==_changes) SuggestRelaxation();
             Status.Text = result.Total == 0 ? "No matching listings. Try fewer filters." :
                 $"{result.Total:N0} matches · Showing {result.Listings.Length} priced listings in trade order.";
             var cards = result.Listings.Select(listing => new PriceListingCard(listing)).ToArray();
             Results.ItemsSource = cards;
+            MarketScroll.ScrollToTop();
+            MarketLoader.Visibility = Visibility.Collapsed;
             OpenTrade.Visibility = Visibility.Visible;
             _ = ShowListingArtworkAsync(cards);
             if (seller == "available" && result.Listings.Any(l => (l.BaseType ?? l.Base).EndsWith(" Tablet")))
@@ -391,14 +443,27 @@ public partial class PriceCheckView : System.Windows.Controls.UserControl
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (Exception ex) when (TradeFailure(ex))
         {
-            if (_request == request) Status.Text = ex is HttpRequestException
+            if (_request == request && submitted==_changes && ex.Data[nameof(PriceFilter)] is PriceFilter problem)
+            {
+                Status.Text=_result==null?"Search blocked.":"Search blocked. Showing previous results.";
+                ShowReview(problem,"No verified trade filter for this modifier.","Skip this filter and search",()=>
+                {
+                    var input=FindInput(problem);
+                    if (input==null) return;
+                    input.IsChecked=false;
+                    SetUndo(()=>input.IsChecked=true);
+                    Search_Click(this,new RoutedEventArgs());
+                });
+            }
+            else if (_request == request) Status.Text = (ex is HttpRequestException
                 ? "Official trade could not complete the search. Check the league or try again later."
-                : ex.Message;
+                : ex.Message) + (_result == null ? "" : " Showing previous results.");
         }
         finally
         {
             if (_request == request)
             {
+                MarketLoader.Visibility = Visibility.Collapsed;
                 _request = null;
                 SearchButton.IsEnabled = _league != null;
             }

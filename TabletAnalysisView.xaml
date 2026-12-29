@@ -69,7 +69,7 @@
        <TextBlock x:Name="Phase" Foreground="{DynamicResource GoldBrush}" AutomationProperties.LiveSetting="Polite"/>
       </StackPanel>
      </DockPanel>
-     <TextBlock x:Name="Progress" Margin="0,6"/>
+     <TextBlock x:Name="Progress" Margin="0,6" TextWrapping="Wrap"/>
      <TextBlock x:Name="MarketStatus" Foreground="{DynamicResource GoldBrush}" Margin="0,0,0,6" AutomationProperties.LiveSetting="Polite"/>
      <CheckBox x:Name="ReportBatch" IsChecked="{Binding IsChecked,ElementName=Batch,Mode=TwoWay}"
                Click="ReportBatch_Click" Margin="0,0,0,6" Visibility="Collapsed">

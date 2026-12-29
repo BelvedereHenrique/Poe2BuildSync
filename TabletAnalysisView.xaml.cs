@@ -137,6 +137,7 @@ public partial class TabletAnalysisView : UserControl
     private sealed class Card(TabletPlan plan)
     {
         internal readonly TabletPlan Plan=plan;
+        internal readonly TabletEta Eta=new();
         internal readonly Border Frame=new() { Margin=new(0,6,10,4), Padding=new(8), BorderThickness=new(1),
             Focusable=true, Background=new SolidColorBrush(System.Windows.Media.Color.FromRgb(32,33,37)) };
         internal readonly Grid ArtArea=new() { Margin=new(0,3,0,6) };
@@ -292,7 +293,7 @@ public partial class TabletAnalysisView : UserControl
         foreach (var row in top)
         {
             var label=string.Join(" + ",row.Key.Split('|').Select(id=>ShortAffix(id).Replace(' ','\u00a0')));
-            var price=(row.Size>2?"≈":"")+Price(row.Price);
+            var price=(row.IsEstimate?"≈":"")+Price(row.Price);
             Line($"{label} ({price.Replace(' ','\u00a0')})","SuccessBrush",c.Plan.Label(row.Key)+" "+price);
         }
         if (top.Length==0) Line(c.Run?.State ?? (!worker.UsesMarket && c.Samples==0 ?
@@ -315,13 +316,17 @@ public partial class TabletAnalysisView : UserControl
         TabletStatus.Errors=>"Retry failed searches", _=>ActionFor(run).ToString()
     };
 
+    private static string RunningStatus(Card c,TabletRun run,DateTimeOffset now) =>
+        $"{(c.Last!=null?"Refreshing":run.State)} · {run.Done}/{run.Searches.Count}\n{run.Stage} · {c.Eta.Label(run,now,true)}";
+
     private void Update(Card c)
     {
         var run=c.Run;
         c.Icon.Opacity=c.Last==null?.6:1;
         c.Status.Text=run==null?"Not analyzed":run.Status==TabletStatus.Completed?
             $"{run.State}\n{Stamp(run.Ended)}":
-            $"{(run.Status==TabletStatus.Running && c.Last!=null?"Refreshing":run.State)} · {run.Done}/{run.Searches.Count}\n{run.Stage}";
+            run.Status==TabletStatus.Running?RunningStatus(c,run,DateTimeOffset.UtcNow):
+            $"{run.State} · {run.Done}/{run.Searches.Count}\n{run.Stage}";
         c.Action.Content=ActionLabel(run);
         c.Action.IsEnabled=league.Length>0 && !busy && (worker.UsesMarket || c.Samples>0 || ActionFor(run)!=TabletAction.Analyze);
         AutomationProperties.SetName(c.Action,$"{c.Action.Content} {c.Plan.Base}");
@@ -353,6 +358,7 @@ public partial class TabletAnalysisView : UserControl
         foreach (var c in cards.Values) Update(c);
     });
 
+    private long lastCardSecond;
     private void Flush()
     {
         foreach (var (context,run) in updates)
@@ -367,6 +373,14 @@ public partial class TabletAnalysisView : UserControl
             Draw();
         }
         updates.Clear();
+        var now=DateTimeOffset.UtcNow;
+        if (selected==null && lastCardSecond!=now.ToUnixTimeSeconds())
+        {
+            lastCardSecond=now.ToUnixTimeSeconds();
+            foreach (var card in cards.Values)
+                if (card.Run is { Status:TabletStatus.Running } active)
+                    card.Status.Text=RunningStatus(card,active,now);
+        }
         if (Current!=null) Timing(Current);
     }
 
