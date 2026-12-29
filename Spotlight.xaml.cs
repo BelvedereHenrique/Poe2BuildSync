@@ -26,6 +26,7 @@ public partial class Spotlight : Canvas
     private Size _card;
     private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromMilliseconds(85) };
     internal bool Active => _steps.Count != 0;
+    internal FrameworkElement? Page { get; private set; }
     internal event Action? SkipAll;
     internal event Action? Ended;
     internal bool Navigating { get; private set; }
@@ -38,10 +39,11 @@ public partial class Spotlight : Canvas
         Unloaded += (_, _) => Stop();
     }
 
-    internal void Start(IReadOnlyList<GuideStep> steps, bool reducedMotion)
+    internal void Start(IReadOnlyList<GuideStep> steps, bool reducedMotion, FrameworkElement? page=null)
     {
         Stop();
         if (steps.Count == 0) return;
+        Page=page;
         _restore = Keyboard.FocusedElement;
         _steps = steps;
         if (!reducedMotion && SystemParameters.ClientAreaAnimation)
@@ -113,6 +115,7 @@ public partial class Spotlight : Canvas
             Move(_index + 1, false);
             return;
         }
+        if (target!=_target && target.ActualHeight<ActualHeight) target.BringIntoView();
         _target = target;
         Next.IsEnabled = step.Ready?.Invoke() ?? true;
         var hint = step.Hint?.Invoke() ?? step.Body;
@@ -182,7 +185,9 @@ public partial class Spotlight : Canvas
         if (e.Key != Key.Enter) return false;
         if (e.IsRepeat || _moving) return true;
         if (Keyboard.FocusedElement is Button b && Card.IsAncestorOf(b)) return false;
-        if (_target is Button action && action.IsKeyboardFocused && _steps[_index].Interactive && !Next.IsEnabled)
+        if (_target != null && _steps[_index].Interactive && Keyboard.FocusedElement is UIElement focused &&
+            (focused == _target || _target.IsAncestorOf(focused)) &&
+            focused is Button or System.Windows.Controls.ComboBox or System.Windows.Controls.Primitives.ToggleButton)
             return false;
         Advance();
         return true;
@@ -212,6 +217,7 @@ public partial class Spotlight : Canvas
         _moving = false;
         _tick.Stop();
         _steps = [];
+        Page = null;
         _history.Clear();
         _target = null;
         Visibility = Visibility.Collapsed;

@@ -152,6 +152,35 @@ public class GuidanceTests
             first.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.Equal(ToolPage.Gear,launched);
             Assert.False(wheel.IsVisible);
+
+            var folder=Directory.CreateTempSubdirectory();
+            try
+            {
+                var store=new Crafting.ProjectStore(Path.Combine(folder.FullName,"guide.db"));
+                var craft=new CraftingView(store);
+                var character=new CharacterProfile(Guid.NewGuid(),"Guide");
+                craft.Open(character,"Standard");
+                int scans=0;
+                craft.ScanRequested+=()=>scans++;
+                shell.Children.Remove(price);
+                shell.Children.Insert(0,craft);
+                Pump();
+                var tips=ToolGuides.Crafting(craft).Where(s=>s.Find()?.IsVisible==true).ToArray();
+                Assert.Contains(tips,s=>s.Find()==craft.SlotPicker);
+                Assert.DoesNotContain(tips,s=>s.Find()==craft.Resume);
+                layer.Start(tips,true,craft.StartPage);
+                Pump();
+                Assert.Same(craft.StartPage,layer.Page);
+                for(int i=0;i<tips.Length;i++) { layer.Advance(); Pump(); }
+                Assert.Null(layer.Page);
+                Assert.Equal(0,scans);
+                Assert.Empty(store.List(character.Id));
+                craft.ReviewScan(InspectionTests.Boots);
+                Pump();
+                Assert.Contains(ToolGuides.Crafting(craft),s=>s.Find()==craft.Accept);
+                shell.Children.Remove(craft);
+            }
+            finally { folder.Delete(true); }
         }
         finally {window.Close(); app.ShutdownMode=mode;}
     }

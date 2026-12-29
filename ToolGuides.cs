@@ -1,0 +1,105 @@
+using System.Windows;
+
+namespace Poe2BuildSync;
+
+// Describe the current surface only. Changing a subpage can start a new visit,
+// but rebuilding lists, refreshing prices or advancing a timer never does.
+internal static class ToolGuides
+{
+    internal static FrameworkElement[] Pages(CraftingView craft) =>
+    [
+        craft.StartPage, craft.Workbench, craft.Lab, craft.ActionPage, craft.RoutePage,
+        craft.MethodPage, craft.Review, craft.Tablets.Gallery, craft.Tablets.Report
+    ];
+
+    private static GuideStep Tip(FrameworkElement target, string title, string body, bool interactive=false) =>
+        new(() => target,title,body,interactive);
+
+    internal static GuideStep[] Gear(GearDashboardView gear) =>
+    [
+        Tip(gear.Profiles,"Choose your character","Equipment, build and optional league belong to this character."),
+        Tip(gear.Variants,"Choose a variant","Compare this character against the selected build variant."),
+        Tip(gear.Board,"Inspect equipped gear","Choose an equipment slot to review its saved item.",true),
+        Tip(gear.SelectedCard,"Check the selected slot","Review the equipped item and compare its modifiers before replacing it.")
+    ];
+
+    internal static GuideStep[] Crafting(CraftingView craft)
+    {
+        if (craft.Tablets.IsVisible) return Tablets(craft.Tablets);
+        if (craft.Review.IsVisible) return
+        [
+            Tip(craft.ReviewTitle,"Check the imported item","Confirm the item and base before choosing where to keep it."),
+            Tip(craft.RawItem,"Paste a copy","Copy your item in game and paste its text here. Review any missing or ambiguous modifiers.",true),
+            Tip(craft.EvidenceRows,"Check detected rolls","Confirm the matched tiers and look for uncertain rolls."),
+            Tip(craft.Accept,"Confirm the import","Apply the scanned item only after you have checked the project and its targets.")
+        ];
+        if (craft.StartPage.IsVisible) return
+        [
+            Tip(craft.Projects,"Select a project","Reopen a saved plan or manage your projects."),
+            Tip(craft.StartScan,"Start from an item","Choose Scan my armour, then use "+craft.ScanKey.Text+" over the armour in PoE2."),
+            Tip(craft.SlotPicker,"Plan from scratch","Choose a slot here to start fresh. The guide will follow you to the next page.",true),
+            Tip(craft.Resume,"Resume your project","Continue from the current goals without creating a new project.",true)
+        ];
+        if (craft.Workbench.IsVisible) return
+        [
+            Tip(craft.BasePicker,"Choose a base","Check the armour type for your build. A change here can affect your available modifiers.",true),
+            Tip(craft.Level,"Check item level","Item level determines which tiers can roll.",true),
+            Tip(craft.Slots,"Count the open slots","Check prefix and suffix space before selecting another target."),
+            Tip(craft.Search,"Find a modifier","Search for a stat, then select the tier you want in the results.",true),
+            Tip(craft.PlanButton,"Review crafting routes","Open the route comparison once your goals are ready. No currency is spent by viewing routes.",true)
+        ];
+        if (craft.Lab.IsVisible) return
+        [
+            Tip(craft.LabRoute,"Choose a route","Select the strategy you want to test.",true),
+            Tip(craft.LabCost,"Check material costs","Review known prices and look for any missing costs before treating this as a budget."),
+            Tip(craft.LabOdds,"Check the odds","These estimates depend on the modifiers and available data for this route."),
+            Tip(craft.TryStep,"Simulate a roll","Try a roll on the simulated item without recording real currency spent.",true),
+            Tip(craft.UndoStep,"Undo a simulation","Go back one simulation step to try a different outcome.",true)
+        ];
+        if (craft.MethodPage.IsVisible) return
+        [
+            Tip(craft.Methods,"Set the allowed methods","Select which materials and actions the planner can consider."),
+            Tip(craft.Removal,"Review removal risk","Only include removal if you accept losing a modifier."),
+            Tip(craft.MechanicSearch,"Look up a mechanic","Search the reference for a material or method.",true)
+        ];
+        if (craft.RoutePage.IsVisible) return
+        [
+            Tip(craft.BudgetBox,"Set your budget","Compare the expected costs with the currency you are willing to spend."),
+            Tip(craft.LeadTitle,"Check the suggested route","Check the starting item, costs and warnings before choosing a route."),
+            Tip(craft.LeadFollow,"Choose a route","When you are ready, open the route to see the next craft.",true),
+            Tip(craft.Alternatives,"Compare alternatives","Other methods may trade lower costs for a higher risk.")
+        ];
+        if (craft.SpendEditor.IsVisible) return
+        [
+            Tip(craft.SpentMethod,"Record the material","Choose what you used on the item in game."),
+            Tip(craft.Quantity,"Check the quantity","Include any consumed omen before confirming."),
+            Tip(craft.ConfirmSpend,"Review spending","Confirm only when this matches the actual craft. The guide saves nothing.")
+        ];
+        return
+        [
+            Tip(craft.Completed,"Check the finished item","Review the final rolls against your goals."),
+            Tip(craft.StepName,"Check the next step","Confirm the material and the modifier you are targeting."),
+            Tip(craft.StepRisk,"Review the risk","Check what could change before applying a material."),
+            Tip(craft.Preflight,"Verify the conditions","Compare your item and any locks with the conditions shown here."),
+            Tip(craft.VerifyItem,"Verify your item","Only confirm after checking the actual item in game."),
+            Tip(craft.HistoryPanel,"Review your history","Open the history to review the steps and currency already recorded.")
+        ];
+    }
+
+    private static GuideStep[] Tablets(TabletAnalysisView tablets) => tablets.Report.IsVisible ?
+    [
+        Tip(tablets.Conditions,"Review the search","Check the league, tablet, uses and roll requirements."),
+        Tip(tablets.Primary,"Control the analysis","Start or resume a scan here. The guide never starts market searches."),
+        Tip(tablets.Progress,"Track the scan","Watch completed searches, requests and estimated time remaining."),
+        Tip(tablets.FinishEarly,"Finish with current evidence","Stop fetching new offers and estimate combinations from the evidence collected so far."),
+        Tip(tablets.Tabs,"Inspect combinations","Select singles, pairs, triples or quadruples to compare the price evidence.",true),
+        Tip(tablets.Required,"Narrow the report","Filter the current results by modifier without starting another scan.",true),
+        Tip(tablets.ExportButton,"Share the report","Export a copy to share with another Waymark user.")
+    ] :
+    [
+        Tip(tablets.SearchMode,"Choose coverage","Check whether you are taking a quick sample or searching each single and pair."),
+        Tip(tablets.DelayPanel,"Pace your requests","Configure the delay range. Server cooldowns still apply.",true),
+        Tip(tablets.ImportButton,"Bring in a report","Open an exported analysis to review another player's findings."),
+        Tip(tablets.Tiles,"Choose a tablet","Open a tablet to review a saved report or see the available search actions.",true)
+    ];
+}

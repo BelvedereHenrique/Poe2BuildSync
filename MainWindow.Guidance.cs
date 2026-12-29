@@ -175,6 +175,7 @@ public partial class MainWindow
         [
             Tip(AnalysisVariantBox,"Select a build variant","Choose the equipment you want to compare against."),
             Tip(AnalysisItemText,"Compare a drop","Hover over an item in game and press "+Shortcut(OverlayAction.Analyze)+" to compare it with your build."),
+            Tip(AnalysisResult,"Read the comparison","Look for the modifiers that match your build and check what you would give up."),
             Tip(DashboardButton,"View equipped gear","Open Gear to manage saved equipment for each character.")
         ];
         Guide.Start(other,_settings.ReduceMotion);
@@ -185,10 +186,10 @@ public partial class MainWindow
         steps.Add(new(()=>price.ItemName,"Check the item","Verify the base, quality and item states before setting your filters.",Enter:enter));
         steps.Add(new(()=>price.FilterScroll,"Choose matching modifiers","Select the properties you care about. More filters includes base type and rarity. P and S mark prefixes and suffixes.",true));
         steps.Add(new(()=>price.GuideFilter,"Adjust the range","Drag a minimum or maximum left or right, or click to type. Leave a bound empty for no limit.",true));
-        steps.Add(new(()=>price.SearchButton,"Search the market","",true,()=>price.HasCurrentResult,
+        steps.Add(new(()=>price.Review.IsVisible ? price.Review : price.SearchButton,"Search the market","",true,()=>price.HasCurrentResult,
             Hint:()=> price.HasCurrentResult ? "Your results are ready. Next explains the market response." :
                 price.MarketLoader.IsVisible ? "Waiting for listings. Your search will only run once." :
-                price.Review.IsVisible ? "Use Back to adjust your filters, or skip the tour to review this search." :
+                price.Review.IsVisible ? "Review the highlighted filter. Choose the suggested fix yourself, or go Back to adjust the values. Skipping a filter broadens your search." :
                 !price.SearchButton.IsEnabled ? price.LeagueName.Text :
                 "Click the highlighted Search listings button to request live prices. Next becomes available when the search completes."));
         steps.Add(new(()=>price.Results.HasItems ? price.MarketScroll : price.Status,"Read the results","",
@@ -221,16 +222,19 @@ public partial class MainWindow
             else ToolGuide(overlay.Guide,overlay);
         }
         overlay.PageShown+=Open;
-        overlay.Crafting.Tablets.Report.IsVisibleChanged+=(_,_) =>
-        {
-            if (!overlay.Crafting.Tablets.Report.IsVisible || _settings.ToursDisabled) return;
-            Dispatcher.InvokeAsync(()=>
+        var pages=ToolGuides.Pages(overlay.Crafting);
+        foreach (var page in pages)
+            page.IsVisibleChanged+=(_,_) =>
             {
-                if (!overlay.Crafting.Tablets.Report.IsVisible || _settings.ToursDisabled) return;
-                var host=DesktopHost.Children.Contains(overlay.Crafting) ? Guide : overlay.Guide;
-                if (!host.Active) ToolGuide(host,overlay);
-            },System.Windows.Threading.DispatcherPriority.Loaded);
-        };
+                if (!page.IsVisible || _settings.ToursDisabled || _changingSection) return;
+                Dispatcher.InvokeAsync(()=>
+                {
+                    if (!page.IsVisible || _settings.ToursDisabled || overlay.Wheel.IsVisible || Wheel.IsVisible ||
+                        !ReferenceEquals(overlay,_analysisOverlay)) return;
+                    var host=DesktopHost.Children.Contains(overlay.Crafting) ? Guide : overlay.Guide;
+                    if (host.Page != page) ToolGuide(host,overlay);
+                },System.Windows.Threading.DispatcherPriority.Loaded);
+            };
         overlay.Crafting.SectionChanged+=_=> {
             if (overlay.CraftingOpen) Open();
             else if (!_changingSection && DesktopHost.Children.Contains(overlay.Crafting) && !_settings.ToursDisabled)
@@ -240,32 +244,11 @@ public partial class MainWindow
 
     private void ToolGuide(Spotlight guide,ItemAnalysisOverlay overlay)
     {
-        var gear=overlay.Dashboard;
-        var craft=overlay.Crafting;
-        var tablets=craft.Tablets;
-        GuideStep[] steps=gear.Visibility==Visibility.Visible ?
-        [
-            Tip(gear.Profiles,"Choose your character","Each profile keeps its own equipment, build and optional league."),
-            Tip(gear.Variants,"Choose a variant","Compare this character against the selected build variant."),
-            Tip(gear.Board,"Inspect equipped gear","Choose an equipment slot to review its saved item.")
-        ] : tablets.Visibility==Visibility.Visible ?
-        [
-            Tip(tablets.SearchMode,"Choose coverage","Check the search mode before starting an analysis."),
-            Tip(tablets.DelayPanel,"Pace your requests","Configure the delay range. Server cooldowns still apply."),
-            Tip(tablets.Tiles,"Choose a tablet","Open a tablet to review a saved report or start an analysis."),
-            Tip(tablets.SearchProgress,"Track the scan","Watch completed searches, requests and estimated time remaining."),
-            Tip(tablets.FinishEarly,"Finish with current evidence","Stop fetching new offers and calculate combinations from the evidence collected so far."),
-            Tip(tablets.Tabs,"Inspect combinations","Compare prices and evidence by number of modifiers."),
-            Tip(tablets.ExportButton,"Share the report","Export a copy to share with another Waymark user.")
-        ] :
-        [
-            Tip(craft.Projects,"Select a project","Reopen your existing plan or manage saved projects."),
-            Tip(craft.StartScan,"Start from an item","Scan armour in game to plan around its current modifiers."),
-            Tip(craft.SlotPicker,"Start from scratch","Choose a slot to plan an item without scanning one."),
-            Tip(craft.Level,"Check item level","The item level determines which tiers can roll."),
-            Tip(craft.PlanButton,"Review the plan","Compare available routes before spending any currency."),
-            Tip(craft.StepRisk,"Review risk","Check the consequences before applying a material.")
-        ];
-        guide.Start(steps.Where(s=>s.Find()?.IsVisible==true).ToArray(),_settings.ReduceMotion);
+        var gear = overlay.Dashboard;
+        var craft = overlay.Crafting;
+        var page = gear.IsVisible ? (FrameworkElement)gear :
+            ToolGuides.Pages(craft).FirstOrDefault(p => p.IsVisible);
+        var steps = gear.IsVisible ? ToolGuides.Gear(gear) : ToolGuides.Crafting(craft);
+        guide.Start(steps.Where(s=>s.Find()?.IsVisible==true).ToArray(),_settings.ReduceMotion,page);
     }
 }
