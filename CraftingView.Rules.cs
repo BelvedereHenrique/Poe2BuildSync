@@ -16,7 +16,7 @@ public partial class CraftingView
         MaxResponseContentBufferSize = SignedRules.Limit, Timeout = TimeSpan.FromSeconds(20)
     };
 
-    private static bool RuleFailure(Exception ex) => IsStorageError(ex) ||
+    internal static bool RuleFailure(Exception ex) => IsStorageError(ex) ||
         ex is InvalidDataException or CryptographicException or FormatException or HttpRequestException or OperationCanceledException;
 
     private void RuleLabel(CraftProject? project)

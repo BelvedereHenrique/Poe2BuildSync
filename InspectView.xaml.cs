@@ -20,7 +20,7 @@ public partial class InspectView : UserControl
     private CancellationTokenSource? _artwork;
     private ItemSnapshot? _displayed;
     private bool _loadIcons;
-    internal event Action<ItemSnapshot>? PriceRequested,CompareRequested;
+    internal event Action<ItemSnapshot>? PriceRequested,CompareRequested,ReviewRequested;
     internal Func<string?>? LastCheck;
     internal bool Pinned => _session.Pinned;
     internal bool HasItem => _session.Current!=null;
@@ -70,6 +70,11 @@ public partial class InspectView : UserControl
     private void Fresh_Click(object sender,RoutedEventArgs e) => _session.Accept(false);
     private void Keep_Click(object sender,RoutedEventArgs e) => _session.Keep();
     private void Pin_Click(object sender,RoutedEventArgs e) => _session.TogglePin();
+    private void Review_Click(object sender,RoutedEventArgs e)
+    {
+        if (_session.Pending==null && _session.Current is { Potential.Armour:true } item)
+            ReviewRequested?.Invoke(item);
+    }
     private void Price_Click(object sender,RoutedEventArgs e)
     {
         if (_session.Current is {} item) PriceRequested?.Invoke(item);
@@ -116,11 +121,13 @@ public partial class InspectView : UserControl
             if (!Pinned || item==null || _session.Changes.Length==0)
             {
                 _inverted.Clear();
+                Potential.IsExpanded=Pool.IsExpanded=false;
                 Scroll.ScrollToTop();
                 Scale.SelectedIndex=0;
             }
         }
         Rows.Children.Clear();
+        RenderPotential(item?.Potential);
         Stats.Visibility=ScaleRow.Visibility=Visibility.Collapsed;
         Evidence.Text="";
         if (item==null) return;
@@ -139,6 +146,41 @@ public partial class InspectView : UserControl
         if (!hasCatalog) Scale.SelectedIndex=0;
         RenderRows(item);
         if (_loadIcons && Icon.Source==null) LoadImage(item);
+    }
+
+    private void RenderPotential(CraftPotential? potential)
+    {
+        Potential.Visibility=When(potential!=null);
+        if (potential==null) return;
+        var result=potential;
+        Slots.Text=result.Summary;
+        Slots.Foreground=Ink(result.Block==null ? "GoldBrush" : "MutedBrush");
+        ReviewArmour.Visibility=When(result.Armour);
+        ReviewArmour.IsEnabled=_session.Pending==null;
+        var info=new List<string>();
+        if (result.Block!=null)
+            info.Add("Waymark cannot verify a safe addition for this copy.");
+        else
+        {
+            info.Add($"Prefixes  {result.Prefixes}/{result.PrefixLimit}      Suffixes  {result.Suffixes}/{result.SuffixLimit}");
+            foreach (var t in result.Limits)
+            {
+                var fixedRoll=t.Fractured ? "  ·  Fractured" : "";
+                var next=t.NextLevel!=null ? $"  ·  T{t.NextTier} at iLvl {t.NextLevel}" : "";
+                info.Add($"{t.Name}{fixedRoll}\nT{t.Tier} requires iLvl {t.Required}  ·  Best here T{t.Best}{next}");
+            }
+            if (result.Limits.Length>0)
+                info.Add("Best here is the strongest tier for this base and level. Existing modifiers block their own group.");
+            if (result.PoolNote!=null) info.Add(result.PoolNote);
+        }
+        Limits.Text=string.Join("\n\n",info);
+        Pool.Visibility=When(result.Additions.Length>0);
+        Pool.Header=$"Possible additions ({result.Additions.Length})";
+        PoolText.Text=string.Join("\n\n",result.Additions.OrderBy(a=>a.Side).ThenBy(a=>a.Text)
+            .GroupBy(a=>a.Side).Select(g=>(g.Key=="prefix" ? "Prefixes" : "Suffixes")+"\n"+
+                string.Join("\n",g.Select(a=>a.Tier is {} t ? $"T{t}   {a.Text}" : a.Text))));
+        DataNote.Text=result.Revision+"  ·  Local rules, live patch unverified."+
+            (result.Additions.Length>0 ? " Each option is considered separately. No roll is guaranteed." : "");
     }
 
     private async void LoadImage(ItemSnapshot item)

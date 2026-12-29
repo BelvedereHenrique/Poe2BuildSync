@@ -233,6 +233,8 @@ public class GuidanceTests
             Assert.True(inspect.HasItem);
             Assert.Contains("Entropy Braid",inspect.Title.Text);
             Assert.False(inspect.Scale.IsVisible);
+            Assert.Contains("1 prefix open",inspect.Slots.Text);
+            Assert.False(inspect.ReviewArmour.IsVisible);
             inspect.Pin.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             session.Read(ItemSnapshotTests.Amulet.Replace("+97(","+100("));
             Pump();
@@ -255,6 +257,18 @@ public class GuidanceTests
             Assert.True(inspect.Scroll.ScrollableHeight>0);
             Assert.True(inspect.Footer.TranslatePoint(new Point(),inspect).Y+inspect.Footer.ActualHeight<=inspect.ActualHeight);
             Shot("inspect-compact");
+            session.Read(CraftPotentialTests.Boots);
+            inspect.Height=620;
+            inspect.Potential.IsExpanded=true;
+            Pump();
+            Assert.True(inspect.ReviewArmour.IsVisible);
+            Assert.Contains("T1 at iLvl 82",inspect.Limits.Text);
+            Assert.True(inspect.Pool.IsVisible);
+            Shot("inspect-potential");
+            string? reviewRaw=null;
+            inspect.ReviewRequested+=item=>reviewRaw=item.Raw;
+            inspect.ReviewArmour.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(CraftPotentialTests.Boots,reviewRaw);
             inspect.Disconnect();
             shell.Children.Remove(inspect);
 
@@ -279,9 +293,11 @@ public class GuidanceTests
                 Assert.Null(layer.Page);
                 Assert.Equal(0,scans);
                 Assert.Empty(store.List(character.Id));
-                craft.ReviewScan(InspectionTests.Boots);
+                craft.ReviewScan(reviewRaw);
                 Pump();
                 Assert.Contains(ToolGuides.Crafting(craft),s=>s.Find()==craft.Accept);
+                Assert.Empty(store.List(character.Id));
+                Assert.Equal(0,scans);
                 shell.Children.Remove(craft);
             }
             finally { folder.Delete(true); }

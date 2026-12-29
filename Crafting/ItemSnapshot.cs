@@ -62,7 +62,9 @@ internal sealed record ItemSnapshot(string Raw,string ItemClass,string Rarity,Pr
     internal string Name => Item.Name;
     internal string? Base => Item.BaseType;
     private static readonly Regex DamageRange=new(@"^(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)$");
-    internal static ItemSnapshot? Parse(string? raw)
+    internal CraftPotential? Potential { get; init; }
+
+    internal static ItemSnapshot? Parse(string? raw,Func<BootCatalog?>? activeBoots=null)
     {
         if (string.IsNullOrWhiteSpace(raw) || raw.Length>32768 || ItemAnalysis.ParseItem(raw) is not {} item ||
             string.IsNullOrWhiteSpace(item.Class) || item.Lines.Count==0) return null;
@@ -85,9 +87,10 @@ internal sealed record ItemSnapshot(string Raw,string ItemClass,string Rarity,Pr
             // Without advanced headers, even identical adjacent text cannot prove a hybrid.
             var affixes=rows.GroupBy(r=>(r.Section,Line:r.Header==null ? r.Line : -1,r.Source))
                 .Select(g=>InspectAffix.From(g)).ToArray();
-            if (rarity is "Rare" or "Magic" && price.BaseType!=null && level is >0)
-                InspectFamily.Resolve(affixes,item.Class,price.BaseType,price.Magic,level.Value);
-            return new(raw,item.Class,rarity,price,level,stats.ToArray(),affixes);
+            var snapshot=new ItemSnapshot(raw,item.Class,rarity,price,level,stats.ToArray(),affixes);
+            if (rarity is not ("Rare" or "Magic") || price.BaseType==null || level is not (>0 and <=100)) return snapshot;
+            var armour=InspectFamily.Resolve(affixes,item.Class,price.BaseType,price.Magic,level.Value,activeBoots);
+            return snapshot with { Potential=CraftPotential.Evaluate(snapshot,armour) };
         }
         catch (Exception ex) when (ex is OverflowException or FormatException or InvalidDataException)
         {
@@ -156,7 +159,7 @@ internal sealed record ItemSnapshot(string Raw,string ItemClass,string Rarity,Pr
     }
 }
 
-internal sealed class InspectSession
+internal sealed class InspectSession(Func<BootCatalog?>? activeBoots=null)
 {
     internal ItemSnapshot? Current { get; private set; }
     internal ItemSnapshot? Pending { get; private set; }
@@ -184,7 +187,7 @@ internal sealed class InspectSession
         Pending=null;
         Notice=null;
         Changes=[];
-        if (ItemSnapshot.Parse(raw) is not {} next)
+        if (ItemSnapshot.Parse(raw,activeBoots) is not {} next)
             Notice=Current==null ? "No item detected. Copy one English item and try again." :
                 "Could not read the new item. Showing the previous inspection.";
         else if (!Pinned || Current==null) Current=next;

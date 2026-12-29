@@ -5,7 +5,13 @@ namespace Poe2BuildSync;
 
 public partial class MainWindow
 {
-    private readonly InspectSession _inspection=new();
+    private readonly InspectSession _inspection=new(InspectBootRules);
+
+    private static BootCatalog? InspectBootRules()
+    {
+        try { return ProjectStore.Tablets.LoadRules(); }
+        catch (Exception ex) when (CraftingView.RuleFailure(ex)) { return null; }
+    }
 
     private void AttachInspector(InspectView view,ItemAnalysisOverlay? overlay)
     {
@@ -13,6 +19,12 @@ public partial class MainWindow
         view.Connect(_inspection,Shortcut(OverlayAction.Inspect));
         if (overlay!=null) overlay.Closed+=(_,_)=>view.Disconnect();
 
+        view.ReviewRequested+=item=>
+        {
+            if (overlay!=null) OpenCrafting(overlay.DashboardAnchor);
+            else NavCrafting.IsChecked=true;
+            GetOverlay().Crafting.ReviewScan(item.Raw);
+        };
         view.PriceRequested+=item=>
         {
             if (overlay!=null)
@@ -53,6 +65,8 @@ public partial class MainWindow
                 $"Hover over an item in PoE2 and press {Shortcut(OverlayAction.Inspect)}, or copy it with Ctrl+Alt+C and choose Paste item. You can also use your last price check when available.",
                 true,()=>view.HasItem));
         steps.Add(Tip(view.Header,"Check the item","Confirm the base, item level and any special properties before comparing rolls."));
+        steps.Add(new(()=>view.Potential,"Check crafting potential",
+            "Expand this line for slot limits and item level requirements. On supported armour, Review in Crafting opens a preview without saving a project.",true));
         steps.Add(new(()=>view.ScaleRow,"Choose a range",
             "This tier uses the copied range. Wider comparisons need a verified match in the local armour data.",true));
         steps.Add(new(()=>view.Rows,"Read the rolls",

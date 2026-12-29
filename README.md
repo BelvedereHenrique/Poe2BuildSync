@@ -32,6 +32,8 @@ Hover over an item in PoE2 and press **F8**. On desktop, copy the item with **Ct
 
 **P** means prefix, **S** means suffix and **T** gives the tier. A bar measures the roll within its range. Click the bar to reverse it when a lower number is better. A perfect roll can still belong to a lower tier. For verified armour modifiers, use **All tiers** or **At item level** to compare against the local armour data.
 
+Expand the [crafting potential](docs/inspect.md) line to see open slots, level limits and possible additions where local rules are available. **Review in Crafting** opens a preview for supported armour.
+
 Choose **Pin item**, perform the craft in game, then press **F8** over the result or paste a fresh copy. Choose **Same item** to review changes, **Start fresh** to replace the baseline or **Keep pinned** to discard the new copy. The pin lasts for this session and clears when you switch profiles.
 
 Check **Settings → Shortcuts** if F8 was already assigned. To add Inspect to the eight-slot launcher, choose a position under **Arrange tools** and apply the layout. Press **F9** to use the launcher with the default binding.
