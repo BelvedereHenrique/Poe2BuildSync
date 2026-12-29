@@ -262,6 +262,8 @@
               <TextBlock x:Name="ItemName" Foreground="{StaticResource GoldBrush}" FontFamily="{StaticResource SerifFont}" FontSize="20" TextWrapping="Wrap"/>
               <TextBlock x:Name="ItemBase" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
               <TextBlock x:Name="ItemStates" Foreground="{StaticResource PendingBrush}" FontSize="12" TextWrapping="Wrap"/>
+              <WrapPanel x:Name="ItemDefences" Visibility="Collapsed" Margin="0,2,0,0"
+                         ToolTip="Parentheses show estimated defences at 20% quality."/>
             </StackPanel>
           </DockPanel>
         </Border>

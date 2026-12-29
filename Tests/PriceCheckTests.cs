@@ -8,6 +8,117 @@ namespace Poe2BuildSync.Tests;
 public class PriceCheckTests
 {
     [Theory]
+    [InlineData("Jewels", "Fractured Suffix", "fractured", "Jewel")]
+    [InlineData("Time-Lost Jewels", "Desecrated Prefix", "desecrated", "Jewel")]
+    [InlineData("Abyss Jewels", "Prefix", "explicit", "Jewel")]
+    [InlineData("Skill Gems", "Prefix", "explicit", "Gem")]
+    [InlineData("Support Gems", "Suffix", "explicit", "Gem")]
+    [InlineData("Amulets", "Prefix", "explicit", "Jewellery")]
+    [InlineData("Boots", "Suffix", "explicit", "Armour")]
+    [InlineData("Bows", "Suffix", "explicit", "Weapons")]
+    public void ClassSpecificStatsWinWithoutIdentityFilters(string type, string header, string source, string qualifier)
+    {
+        var stats = TradeMarket.ParsePriceStats($$$"""
+            {"result":[{"id":"{{{source}}}","entries":[
+                {"id":"generic","text":"#% increased Damage"},
+                {"id":"specific","text":"#% increased Damage ({{{qualifier}}})"}]}]}
+            """);
+        var item = PriceItem.Parse($"Item Class: {type}\nRarity: Rare\nSample\nBase\n--------\nItem Level: 80\n--------\n{{ {header} Modifier }}\n12% increased Damage")!;
+        var mod = Assert.Single(item.Filters, f => f.Group == "stat:" + source);
+        Assert.Contains("specific", PriceItem.Query([mod], stats));
+    }
+
+    [Fact]
+    public void SapphireUsesJewelManaRecoveryAndGenericCastSpeedWithoutBaseFilter()
+    {
+        var stats = TradeMarket.ParsePriceStats("""
+            {"result":[{"id":"explicit","entries":[
+                {"id":"explicit.stat_1030153674","text":"Recover #% of maximum Mana on Kill"},
+                {"id":"explicit.stat_1604736568","text":"Recover #% of maximum Mana on Kill (Jewel)"},
+                {"id":"explicit.stat_2891184298","text":"#% increased Cast Speed"}]}]}
+            """);
+        var item = PriceItem.Parse("""
+            Item Class: Jewels
+            Rarity: Rare
+            Sol Eye
+            Sapphire
+            --------
+            Item Level: 80
+            --------
+            { Suffix Modifier }
+            Recover 2(1-2)% of maximum Mana on Kill
+            { Suffix Modifier }
+            4(2-4)% increased Cast Speed
+            """)!;
+        using var doc = JsonDocument.Parse(PriceItem.Query(item.Filters.Where(f => f.Default), stats));
+        var query = doc.RootElement.GetProperty("query");
+        Assert.False(query.TryGetProperty("type", out _));
+        var mods = query.GetProperty("stats")[0].GetProperty("filters").EnumerateArray()
+            .ToDictionary(m => m.GetProperty("id").GetString()!, m => m.GetProperty("value").GetProperty("min").GetDecimal());
+        Assert.Equal(2, mods.Count);
+        Assert.Equal(2, mods["explicit.stat_1604736568"]);
+        Assert.Equal(4, mods["explicit.stat_2891184298"]);
+    }
+
+    [Theory]
+    [InlineData("Jewels", "Rare", "Blight Star\nEmerald")]
+    [InlineData("Jewel", "Magic", "Precise Emerald of Ailing")]
+    public void JewelSearchStartsWithOnlyAffixes(string itemClass, string rarity, string name)
+    {
+        var item = PriceItem.Parse($$"""
+            Item Class: {{itemClass}}
+            Rarity: {{rarity}}
+            {{name}}
+            --------
+            Item Level: 80
+            --------
+            { Prefix Modifier }
+            12(10-12)% increased Accuracy Rating with Bows
+            { Suffix Modifier }
+            10(8-12)% increased chance to inflict Ailments
+            --------
+            Place into an allocated Jewel Socket on the Passive Skill Tree. Right click to remove from the Socket.
+            """)!;
+        Assert.DoesNotContain(item.Filters, f => f.Label.Contains("Jewel Socket"));
+        var selected = item.Filters.Where(f => f.Default).ToArray();
+        Assert.Equal(2, selected.Length);
+        Assert.All(selected, f => Assert.Equal("stat:explicit", f.Group));
+        if (rarity == "Rare") Assert.Contains(item.Filters, f => f.Field == "type" && !f.Default);
+    }
+
+    [Theory]
+    [InlineData(0, 100)]
+    [InlineData(10, 110)]
+    [InlineData(20, 120)]
+    public void HeaderProjectsExistingQualityAndTracksAdvancedAffixes(int quality, int es)
+    {
+        var item = PriceItem.Parse($$"""
+            Item Class: Boots
+            Rarity: Rare
+            Dusk Urge
+            Sekhema Sandals
+            --------
+            Quality: +{{quality}}% (augmented)
+            Energy Shield: {{es}} (augmented)
+            Evasion Rating: {{es * 2}}
+            Armour: {{es * 3}}
+            --------
+            Item Level: 80
+            --------
+            { Prefix Modifier "Hybrid" }
+            +45 to maximum Energy Shield
+            +12 to maximum Life
+            { Fractured Suffix Modifier "of Wisdom" }
+            +28 to Intelligence
+            --------
+            +8 to Strength (rune)
+            """)!;
+        Assert.Equal(new decimal[] {120,240,360}, item.Defences().Select(d => d.AtTwenty));
+        Assert.Equal(new string?[] {"Prefix","Prefix","Suffix",null},
+            item.Filters.Where(f => f.Group.StartsWith("stat:")).Select(f => f.AffixSide));
+    }
+
+    [Theory]
     [InlineData("Charms", "15% increased Duration", "charm", 15)]
     [InlineData("Mana Flasks", "15% increased Duration", "flask", 15)]
     [InlineData("Life Flasks", "15% increased Duration", "flask", 15)]

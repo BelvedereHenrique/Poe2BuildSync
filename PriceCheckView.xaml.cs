@@ -82,6 +82,17 @@ public partial class PriceCheckView : System.Windows.Controls.UserControl
         ItemName.Text = item?.Name ?? "Hover over an item and try again";
         ItemBase.Text = item?.BaseType == item?.Name ? "" : item?.BaseType ?? "";
         ItemStates.Text = string.Join("  ·  ",item?.States ?? []);
+        ItemDefences.Children.Clear();
+        foreach (var defence in item?.Defences() ?? [])
+        {
+            var stat = new TextBlock { Text = $"{defence.Name} {defence.Current}", Margin = new Thickness(0,0,12,0) };
+            stat.Inlines.Add(new System.Windows.Documents.Run($" ({defence.AtTwenty})")
+            {
+                FontSize = 11, Foreground = (System.Windows.Media.Brush)FindResource("GoldBrush")
+            });
+            ItemDefences.Children.Add(stat);
+        }
+        ItemDefences.Visibility = ItemDefences.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         ItemBase.Visibility = ItemBase.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         ItemStates.Visibility = ItemStates.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         Status.Text = item == null ? "No English item text was copied." : "Choose the details that matter, then search. Prices are asking prices from online sellers.";
@@ -268,6 +279,14 @@ public partial class PriceCheckView : System.Windows.Controls.UserControl
             label.Inlines.Add(new System.Windows.Documents.Run("  Perfect roll")
             {
                 FontSize = 11, Foreground = (System.Windows.Media.Brush)FindResource("SuccessBrush")
+            });
+        }
+        if (filter.AffixSide is { } side)
+        {
+            label.Inlines.InsertBefore(label.Inlines.FirstInline, new System.Windows.Documents.Run(side[..1] + " ")
+            {
+                FontSize = 10, FontWeight = FontWeights.Normal, ToolTip = side,
+                Foreground = side == "Prefix" ? System.Windows.Media.Brushes.LightCoral : System.Windows.Media.Brushes.LightSkyBlue
             });
         }
         var selection = new CheckBox

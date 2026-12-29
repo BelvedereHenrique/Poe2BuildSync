@@ -18,6 +18,7 @@ internal sealed record PriceFilter(string Label, string Group, string Field, obj
     internal bool Numeric { get; init; }
     internal bool Perfect { get; init; }
     internal string? Source { get; init; }
+    internal string? AffixSide { get; init; }
     internal PriceStatScope Scope { get; init; }
     internal string? KnownTradeId { get; init; }
     internal string? TradeCategory { get; init; }
@@ -39,6 +40,19 @@ internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? Bas
     internal TradeModifier[] Unsearchable { get; init; } = [];
     internal string[] GrantedSkills { get; init; } = [];
     internal string[] States { get; init; } = [];
+    internal IEnumerable<(string Name, decimal Current, decimal AtTwenty)> Defences()
+    {
+        var quality = (Filters.FirstOrDefault(f => f.Group == "type_filters" && f.Field == "quality")?.Value as PriceRange)?.Min ?? 0;
+        foreach (var filter in Filters)
+        {
+            if (filter.Group != "equipment_filters" || filter.Value is not PriceRange { Min: > 0 } range) continue;
+            var name = filter.Field switch { "ar" => "Armour", "ev" => "Evasion", "es" => "Energy Shield", _ => null };
+            if (name == null) continue;
+            var current = range.Min.Value;
+            // The clipboard only supplies rounded totals, including existing quality.
+            yield return (name, current, decimal.Round(current * 120 / (100 + quality)));
+        }
+    }
     private static readonly Regex UnscalableAnnotation = new(@"\s+[-–—]\s+Unscalable Value$", RegexOptions.IgnoreCase);
     private static readonly Regex RollRange = new(
         @"(?<value>[+-]?\d+(?:\.\d+)?)\(\s*(?<low>[+-]?\d+(?:\.\d+)?)\s*[-–—]\s*(?<high>[+-]?\d+(?:\.\d+)?)\s*\)");
@@ -105,6 +119,22 @@ internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? Bas
             item.BaseType?.EndsWith(" Shield", StringComparison.OrdinalIgnoreCase) == true))
             category = "armour.shield";
         bool tablet = category == "map.tablet";
+        bool jewel = item.Class is "Jewel" or "Jewels" || item.Class.EndsWith(" Jewels", StringComparison.Ordinal)
+            || item.Class.EndsWith(" Jewel", StringComparison.Ordinal);
+        // Resolve class-specific trade stats independently of the optional base/type filters.
+        var qualifier = item.Class switch
+        {
+            _ when jewel => "Jewel",
+            "Gems" or "Gem" => "Gem",
+            _ when item.Class.EndsWith(" Gems", StringComparison.Ordinal) => "Gem",
+            "Life Flasks" or "Mana Flasks" or "Flasks" => "Flask",
+            "Charms" => "Charm",
+            _ when tablet => "Tablets",
+            _ when category?.StartsWith("accessory.", StringComparison.Ordinal) == true => "Jewellery",
+            _ when category?.StartsWith("weapon.", StringComparison.Ordinal) == true => "Weapons",
+            _ when category?.StartsWith("armour.", StringComparison.Ordinal) == true && category != "armour.quiver" => "Armour",
+            _ => null
+        };
         var baseType = item.BaseType;
         if (tablet && rarity == "magic")
         {
@@ -127,6 +157,7 @@ internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? Bas
         var sawUniqueModifiers = false;
         var pastUniqueModifiers = false;
         string? modifierSource = null;
+        string? affixSide = null;
         bool perfectBlock = false;
         int section=0;
         var advanced = item.Lines.ToArray();
@@ -135,11 +166,15 @@ internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? Bas
         for (int index = 0; index < advanced.Length; index++)
         {
             var original = advanced[index];
+            if (jewel && (original.StartsWith("Place into an allocated Jewel Socket", StringComparison.OrdinalIgnoreCase) ||
+                          original.StartsWith("Right click to remove from the Socket", StringComparison.OrdinalIgnoreCase)))
+                continue;
             if (original.StartsWith("--------"))
             {
                 section++;
                 pastUniqueModifiers = sawUniqueModifiers;
                 modifierSource = null;
+                affixSide = null;
                 inRequirements = perfectBlock = false;
                 continue;
             }
@@ -161,6 +196,10 @@ internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? Bas
             {
                 section++;
                 var header = original.TrimStart('{', ' ');
+                affixSide = Regex.Match(header, @"\b(Prefix|Suffix) Modifier\b").Groups[1].Value switch
+                {
+                    "Prefix" => "Prefix", "Suffix" => "Suffix", _ => null
+                };
                 modifierSource = header.StartsWith("Implicit ") ? "implicit" :
                     header.StartsWith("Fractured ") ? "fractured" : header.StartsWith("Desecrated ") ? "desecrated" :
                     header.Contains("Forgemark",StringComparison.OrdinalIgnoreCase) ? "forgemarked" :
@@ -254,13 +293,8 @@ internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? Bas
             var knownTradeId = rarity is "magic" or "rare" ? VerifiedTradeStats.EquipmentSpiritId(source, shape, category) : null;
             filters.Add(new PriceFilter(display, "stat:" + source, shape, value, perfect)
                 { Numeric = !unscalable && numbers.Count > 0, Perfect = perfect, Source = sourceLabel,
-                  PositiveText = positiveText,
-                  TradeQualifier = item.Class switch
-                  {
-                      "Life Flasks" or "Mana Flasks" or "Flasks" => "Flask",
-                      "Charms" => "Charm",
-                      _ => null
-                  },
+                  AffixSide = affixSide, PositiveText = positiveText,
+                  TradeQualifier = qualifier,
                   Scope = ScopeFor(positiveText == null ? shape : TradeMarket.Normalize(positiveText), category, properties), KnownTradeId = knownTradeId,
                   TradeCategory = category, RolledText = line, Section=section, CopiedRange=value });
         }
@@ -295,7 +329,13 @@ internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? Bas
             }
             first=end;
         }
-        return new(item.Name, CombineFilters(filters).ToArray(), baseType, item.UniqueName, rarity == "magic")
+        var choices = CombineFilters(filters).ToArray();
+        if (jewel)
+        {
+            for (int i = 0; i < choices.Length; i++)
+                choices[i] = choices[i] with { Default = choices[i].Group is "stat:explicit" or "stat:fractured" or "stat:desecrated" or "stat:crafted" };
+        }
+        return new(item.Name, choices, baseType, item.UniqueName, rarity == "magic")
         { States = states.ToArray(), Unsearchable = unsearchable.ToArray(), GrantedSkills = grantedSkills.Distinct().ToArray() };
     }
 
