@@ -59,6 +59,11 @@
       </Setter>
     </Style>
 
+    <!-- The tool wheel paints its own sector and focus outline. -->
+    <ControlTemplate x:Key="WheelLabel" TargetType="Button">
+      <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+    </ControlTemplate>
+
     <!-- Shared button surfaces -->
     <ControlTemplate x:Key="ButtonTemplate" TargetType="Button">
       <Grid x:Name="Root">

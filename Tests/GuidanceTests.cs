@@ -61,6 +61,7 @@ public class GuidanceTests
     public void WheelHasStableDirectionsAndNeutralCenter()
     {
         Assert.Equal(-1,ToolWheel.Sector(0,0));
+        Assert.Equal(-1,ToolWheel.Sector(0,63));
         Assert.Equal(-1,ToolWheel.Sector(500,0));
         for (int i=0;i<8;i++)
         {
@@ -70,6 +71,34 @@ public class GuidanceTests
             Assert.Equal(i,ToolWheel.Sector(150*Math.Sin(edge),-150*Math.Cos(edge),i));
         }
         Assert.Equal(-1,ToolWheel.Sector(0,0,4));
+    }
+
+    private static void CheckWheelSpacing(ToolWheel wheel)
+    {
+        foreach (Button button in wheel.Children)
+        {
+            Assert.Same(wheel.FindResource("WheelLabel"),button.Template);
+            Assert.False(button.IsHitTestVisible);
+            Assert.True(button.Focusable);
+        }
+        var image=new RenderTargetBitmap((int)wheel.ActualWidth,(int)wheel.ActualHeight,96,96,PixelFormats.Pbgra32);
+        image.Render(wheel);
+        Color Sample(double spoke,double radius)
+        {
+            var x=(int)(wheel.ActualWidth/2+radius*Math.Sin(spoke*Math.PI/4));
+            var y=(int)(wheel.ActualHeight/2-radius*Math.Cos(spoke*Math.PI/4));
+            var pixel=new byte[4];
+            image.CopyPixels(new Int32Rect(x,y,1,1),pixel,4,0);
+            return Color.FromArgb(pixel[3],pixel[2],pixel[1],pixel[0]);
+        }
+        var gutter=((SolidColorBrush)wheel.FindResource("InputBrush")).Color;
+        for (int i=0;i<8;i++)
+        {
+            Assert.Equal(gutter,Sample(i,62));
+            Assert.Equal(gutter,Sample(i+.5,82));
+            Assert.Equal(gutter,Sample(i+.5,194));
+            Assert.NotEqual(gutter,Sample(i,90));
+        }
     }
 
     [Fact]
@@ -163,6 +192,7 @@ public class GuidanceTests
             layer.Stop();
             Assert.False(layer.IsVisible);
             wheel.Open(false); Pump(); Shot("wheel");
+            CheckWheelSpacing(wheel);
             wheel.Hide();
             ToolPage? preview=null,launched=null;
             wheel.Previewed+=page=>preview=page;
@@ -175,6 +205,8 @@ public class GuidanceTests
             Assert.Equal(ToolPage.Tablets,preview);
             wheel.Open(true,order:["Gear"]);
             Pump();
+            Assert.True(first.IsHitTestVisible);
+            Assert.Same(wheel.FindResource("ButtonTemplate"),first.Template);
             first.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.Equal(ToolPage.Gear,launched);
             Assert.False(wheel.IsVisible);

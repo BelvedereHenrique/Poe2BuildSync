@@ -9,6 +9,7 @@ using Brushes = System.Windows.Media.Brushes;
 using Pen = System.Windows.Media.Pen;
 using FontFamily = System.Windows.Media.FontFamily;
 using Orientation = System.Windows.Controls.Orientation;
+using MediaBrush = System.Windows.Media.Brush;
 
 namespace Poe2BuildSync;
 
@@ -16,6 +17,33 @@ internal enum ToolPage { Price, Analysis, Gear, Crafting, Tablets, Builds, Setti
 
 public sealed class ToolWheel : Canvas
 {
+    private const double OuterRadius = 212, InnerRadius = 67, HubRadius = 58;
+    private const double LabelRadius = 144, HalfGap = 3.5;
+    private const int Hub = -2;
+    private static readonly StreamGeometry[] Slices = Enumerable.Range(0,8).Select(CreateSlice).ToArray();
+
+    // Offset each edge by the same distance at both radii to keep the gutters parallel.
+    private static StreamGeometry CreateSlice(int index)
+    {
+        Point Edge(double radius, int side)
+        {
+            double angle = index * Math.PI/4 + side * (Math.PI/8 - Math.Asin(HalfGap/radius));
+            return new Point(radius*Math.Sin(angle),-radius*Math.Cos(angle));
+        }
+        var slice = new StreamGeometry();
+        using (var ctx = slice.Open())
+        {
+            ctx.BeginFigure(Edge(OuterRadius,-1),true,true);
+            ctx.ArcTo(Edge(OuterRadius,1),new System.Windows.Size(OuterRadius,OuterRadius),
+                0,false,SweepDirection.Clockwise,true,false);
+            ctx.LineTo(Edge(InnerRadius,1),true,false);
+            ctx.ArcTo(Edge(InnerRadius,-1),new System.Windows.Size(InnerRadius,InnerRadius),
+                0,false,SweepDirection.Counterclockwise,true,false);
+        }
+        slice.Freeze();
+        return slice;
+    }
+
     internal static readonly (ToolPage Page,string Title,string Icon)[] Tools =
     [
         (ToolPage.Price,"Price Check","\uE8EC"),(ToolPage.Analysis,"Compare","\uE8AB"),
@@ -73,16 +101,20 @@ public sealed class ToolWheel : Canvas
         _cancel.Click += (_,_)=>Pick(-1);
         Children.Add(_cancel);
         SizeChanged += (_,_)=>Layout();
+        GotKeyboardFocus += (_,e) =>
+        {
+            if (e.NewFocus is Button button)
+                Highlight(button == _cancel ? Hub : Array.IndexOf(_buttons,button));
+        };
         MouseMove += (_,e) =>
         {
             if (_list) return;
             var p=e.GetPosition(this);
-            int next=Sector(p.X-ActualWidth/2,p.Y-ActualHeight/2,_hover);
-            if (_hover==next) return;
-            _hover=next;
-            InvalidateVisual();
+            double dx=p.X-ActualWidth/2, dy=p.Y-ActualHeight/2;
+            Highlight(dx*dx+dy*dy<=HubRadius*HubRadius ? Hub : Sector(dx,dy,_hover));
+            Cursor=_hover==-1 ? null : System.Windows.Input.Cursors.Hand;
         };
-        MouseLeave += (_,_)=> { _hover=-1; InvalidateVisual(); };
+        MouseLeave += (_,_)=>Highlight(-1);
         IsVisibleChanged += (_,_)=> { if (IsVisible) Layout(); };
         MouseLeftButtonDown += (_,e)=>
         {
@@ -92,10 +124,17 @@ public sealed class ToolWheel : Canvas
         };
     }
 
+    private void Highlight(int index)
+    {
+        if (_hover==index) return;
+        _hover=index;
+        InvalidateVisual();
+    }
+
     internal static int Sector(double dx,double dy,int previous=-1)
     {
         var r2=dx*dx+dy*dy;
-        if (r2 < 60*60 || r2 > 212*212) return -1;
+        if (r2 < InnerRadius*InnerRadius || r2 > OuterRadius*OuterRadius) return -1;
         double angle = (Math.Atan2(dx,-dy)*180/Math.PI+360)%360;
         if (previous is >=0 and <8 && Math.Abs(Math.IEEERemainder(angle-previous*45,360))<25)
             return previous;
@@ -114,6 +153,7 @@ public sealed class ToolWheel : Canvas
         _pressedAt=null;
         _preview=false;
         _hover=-1;
+        Cursor=null;
         Visibility=Visibility.Collapsed;
     }
     internal void ReleaseSelection()
@@ -157,6 +197,16 @@ public sealed class ToolWheel : Canvas
     {
         if(!IsVisible || ActualWidth<=0 || ActualHeight<=0) return;
         _list=_forceList || Math.Min(ActualHeight,ActualWidth)<440;
+        var template=(ControlTemplate)FindResource(_list ? "ButtonTemplate" : "WheelLabel");
+        foreach (var button in _buttons.Append(_cancel))
+        {
+            button.Template=template;
+            // Only the circular hit test selects tools in wheel mode, even over text.
+            button.IsHitTestVisible=_list;
+            if (_list) button.ClearValue(FocusVisualStyleProperty);
+            else button.FocusVisualStyle=null;
+        }
+        if (_list) Cursor=null;
         double x=ActualWidth/2,y=ActualHeight/2;
         double row=Math.Min(54,ActualHeight/5);
         for(int i=0;i<8;i++)
@@ -173,8 +223,8 @@ public sealed class ToolWheel : Canvas
             b.Background=_list?(System.Windows.Media.Brush)FindResource("PanelBrush"):Brushes.Transparent;
             b.Width=_list?Math.Clamp(x-4,1,172):102;
             b.Height=_list?Math.Max(1,row-4):60;
-            SetLeft(b,x+(_list?(i%2-.5)*(b.Width+4):Math.Sin(i*Math.PI/4)*149)-b.Width/2);
-            SetTop(b,y+(_list?(i/2-2)*row:-Math.Cos(i*Math.PI/4)*149)-b.Height/2);
+            SetLeft(b,x+(_list?(i%2-.5)*(b.Width+4):Math.Sin(i*Math.PI/4)*LabelRadius)-b.Width/2);
+            SetTop(b,y+(_list?(i/2-2)*row:-Math.Cos(i*Math.PI/4)*LabelRadius)-b.Height/2);
         }
         _cancel.Width=84;
         _cancel.Height=Math.Max(1,Math.Min(36,row-2));
@@ -187,27 +237,16 @@ public sealed class ToolWheel : Canvas
     {
         base.OnRender(dc);
         if (_list) return;
-        var center=new Point(ActualWidth/2,ActualHeight/2);
-        var pen=new Pen((System.Windows.Media.Brush)FindResource("GoldDimBrush"),1);
-        dc.DrawEllipse((System.Windows.Media.Brush)FindResource("PanelBrush"),pen,center,212,212);
-        if (_hover >= 0)
-        {
-            Point Edge(double direction) => new(center.X+212*Math.Sin(direction*Math.PI/4),
-                center.Y-212*Math.Cos(direction*Math.PI/4));
-            var slice=new StreamGeometry();
-            using (var ctx=slice.Open())
-            {
-                ctx.BeginFigure(center,true,true);
-                ctx.LineTo(Edge(_hover-.5),true,false);
-                ctx.ArcTo(Edge(_hover+.5),new System.Windows.Size(212,212),0,false,SweepDirection.Clockwise,true,false);
-            }
-            dc.DrawGeometry((System.Windows.Media.Brush)FindResource("NavActiveBrush"),null,slice);
-        }
-        for(int i=0;i<8;i++)
-        {
-            double a=(i+.5)*Math.PI/4;
-            dc.DrawLine(pen,center,new Point(center.X+212*Math.Sin(a),center.Y-212*Math.Cos(a)));
-        }
-        dc.DrawEllipse((System.Windows.Media.Brush)FindResource("ContentBrush"),pen,center,60,60);
+        var outline = new Pen((MediaBrush)FindResource("GoldDimBrush"),1) { LineJoin=PenLineJoin.Round };
+        var focus = new Pen((MediaBrush)FindResource("GoldBrush"),1.5) { LineJoin=PenLineJoin.Round };
+        var panel=(MediaBrush)FindResource("PanelBrush");
+        var active=(MediaBrush)FindResource("NavActiveBrush");
+        dc.PushTransform(new TranslateTransform(ActualWidth/2,ActualHeight/2));
+        dc.DrawEllipse((MediaBrush)FindResource("InputBrush"),null,new Point(),OuterRadius,OuterRadius);
+        for (int i=0;i<Slices.Length;i++)
+            dc.DrawGeometry(_hover==i ? active : panel,_hover==i ? focus : outline,Slices[i]);
+        dc.DrawEllipse(_hover==Hub ? active : (MediaBrush)FindResource("ContentBrush"),
+            _hover==Hub ? focus : outline,new Point(),HubRadius,HubRadius);
+        dc.Pop();
     }
 }
