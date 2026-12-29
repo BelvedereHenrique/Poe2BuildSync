@@ -8,6 +8,25 @@ namespace Poe2BuildSync.Tests;
 public class PriceCheckTests
 {
     [Theory]
+    [InlineData("Map contains 3 additional Rare Chests", "Map contains an additional Rare Chest", 3)]
+    [InlineData("32% increased Gold found in Map", "#% increased Gold found in Map (Gold Piles)", 32)]
+    [InlineData("Ritual Altars in Map allow rerolling Favours 3 additional times", "Ritual Altars in Map allow rerolling Favours an additional time", 3)]
+    [InlineData("Expeditions contain 2 buried Strongboxes in Map", "Expeditions contain 1 buried Strongbox in Map", 2)]
+    public void TabletExampleWordingPreservesPriceBounds(string line, string template, int min)
+    {
+        var stats = TradeMarket.ParsePriceStats($$$"""
+            {"result":[{"id":"explicit","entries":[{"id":"target","text":"{{{template}}}"}]}]}
+            """);
+        var item = PriceItem.Parse($"Item Class: Tablets\nRarity: Rare\nLegendary Judgment\nRitual Tablet\n--------\nItem Level: 80\n--------\n{{ Prefix Modifier }}\n{line}")!;
+        var mod = Assert.Single(item.Filters, f => f.Group == "stat:explicit");
+        using var doc = JsonDocument.Parse(PriceItem.Query([mod with {Value = new PriceRange(min, min+1)}], stats));
+        var result = doc.RootElement.GetProperty("query").GetProperty("stats")[0].GetProperty("filters")[0];
+        Assert.Equal("target", result.GetProperty("id").GetString());
+        Assert.Equal(min, result.GetProperty("value").GetProperty("min").GetDecimal());
+        Assert.Equal(min+1, result.GetProperty("value").GetProperty("max").GetDecimal());
+    }
+
+    [Theory]
     [InlineData("Jewels", "Fractured Suffix", "fractured", "Jewel")]
     [InlineData("Time-Lost Jewels", "Desecrated Prefix", "desecrated", "Jewel")]
     [InlineData("Abyss Jewels", "Prefix", "explicit", "Jewel")]

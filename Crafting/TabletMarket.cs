@@ -103,7 +103,7 @@ internal static class TabletMarket
 
     // Trade sometimes displays a singular example or the positive form of a negative stat.
     // Resolve only the filter here. Perfect rolls are checked against the actual listing.
-    private static string Shape(string text) => TradeMarket.Normalize(TabletPlan.Canonical(text)) switch
+    internal static string Shape(string text) => TradeMarket.Normalize(TabletPlan.Canonical(text)) switch
     {
         "the first unearthed runic monster will be a rare monster in map" =>
             "the first # unearthed runic monster will be rare monster in map",

@@ -439,6 +439,7 @@ internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? Bas
         var unique = inputs.FirstOrDefault(f => f.Group == "identity" && f.Field == "name")?.Value as string;
         // Keep equivalent IDs constrained to the item being priced.
         bool scoped=inputs.Any(f=>f.Group=="identity" || f.Group=="type_filters" && f.Field=="category");
+        ILookup<string,TradeStat>? tabletStats = null;
         int longest=inputs.Any(f=>f.ModifierLines!=null)
             ? 1+(stats.Values.SelectMany(g=>g).Max(s=>(int?)s.Template.Count(c=>c=='\n'))??0) : 1;
         int count = 0;
@@ -468,6 +469,23 @@ internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? Bas
                     var id = VerifiedTradeStats.Resolve(stats, stat.Group[5..], stat.Field, stat.Scope,
                         stat.TradeCategory, stat.RolledText, stat.KnownTradeId);
                     var value = stat.NativeValue;
+                    // Trade uses singular examples (including literal "1") for variable tablet rolls.
+                    // Keep the user's bounds, even when the catalogue has no # placeholder.
+                    if (id == null && filter.TradeCategory == "map.tablet" && filter.Group == "stat:explicit" &&
+                        filter.RolledText is { } line && filter.PositiveText == null)
+                    {
+                        tabletStats ??= stats.Where(pair => pair.Key.StartsWith("explicit:", StringComparison.Ordinal))
+                            .SelectMany(pair => pair.Value).ToLookup(entry => TabletMarket.Shape(entry.Template));
+                        var candidates = tabletStats[TabletMarket.Shape(line)].DistinctBy(entry => entry.Id).ToArray();
+                        if (candidates is [var candidate])
+                            id = candidate.Id;
+                        else if (scoped && candidates.Length > 1)
+                        {
+                            var alternatives = candidates.Select(entry => entry.Id).ToArray();
+                            combined[string.Join('|', alternatives)] = (alternatives, value);
+                            continue;
+                        }
+                    }
                     if (id==null && scoped && VerifiedTradeStats.EquivalentIds(stats,stat) is { Length: >1 } ids)
                     {
                         combined[string.Join('|',ids)]=(ids,value);
