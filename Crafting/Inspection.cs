@@ -40,9 +40,9 @@ internal static class InspectionReader
 {
     private static readonly Regex Number = new(@"(?<roll>\d+(?:\.\d+)?)?(?:\((?<lo>\d+(?:\.\d+)?)\s*[-–—]\s*(?<hi>\d+(?:\.\d+)?)\))|(?<roll>\d+(?:\.\d+)?)",
         RegexOptions.CultureInvariant | RegexOptions.Compiled);
-    private sealed record Shape(string Key, List<(decimal Low, decimal High)> Values);
+    internal sealed record Shape(string Key, List<(decimal Low, decimal High)> Values);
 
-    private static Shape Normalize(string text)
+    internal static Shape Normalize(string text)
     {
         var values = new List<(decimal, decimal)>();
         text = Regex.Replace(text, @"\[(?:[^|\[\]]+\|)?([^\[\]]+)\]", "$1");

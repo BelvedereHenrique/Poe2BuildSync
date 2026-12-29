@@ -54,7 +54,7 @@ internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? Bas
         }
     }
     private static readonly Regex UnscalableAnnotation = new(@"\s+[-–—]\s+Unscalable Value$", RegexOptions.IgnoreCase);
-    private static readonly Regex RollRange = new(
+    internal static readonly Regex RollRange = new(
         @"(?<value>[+-]?\d+(?:\.\d+)?)\(\s*(?<low>[+-]?\d+(?:\.\d+)?)\s*[-–—]\s*(?<high>[+-]?\d+(?:\.\d+)?)\s*\)");
     private static readonly Regex Number = new(@"[+-]?\d+(?:\.\d+)?");
     private static readonly Regex Reduction = new(@"(?<=% )(?<word>less|reduced|slower)(?= |$)",
@@ -106,7 +106,10 @@ internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? Bas
         ["Temple Tablet"] = "Adds Vaal Beacons to a Map"
     };
 
-    internal static PriceItem? Parse(string raw)
+    internal static PriceItem? Parse(string raw) => Parse(raw,null);
+
+    // Let Inspect retain rolled values and advanced groups before trade combines filters.
+    internal static PriceItem? Parse(string raw, List<CopiedModifier>? evidence)
     {
         if (raw.Length > 32768 || ItemAnalysis.ParseItem(raw) is not { } item || item.Name.StartsWith("--")) return null;
         var rarity = raw.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)[1][8..].ToLowerInvariant();
@@ -158,6 +161,7 @@ internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? Bas
         var pastUniqueModifiers = false;
         string? modifierSource = null;
         string? affixSide = null;
+        string? copiedHeader = null;
         bool perfectBlock = false;
         int section=0;
         var advanced = item.Lines.ToArray();
@@ -174,6 +178,7 @@ internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? Bas
                 section++;
                 pastUniqueModifiers = sawUniqueModifiers;
                 modifierSource = null;
+                copiedHeader = null;
                 affixSide = null;
                 inRequirements = perfectBlock = false;
                 continue;
@@ -196,6 +201,7 @@ internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? Bas
             {
                 section++;
                 var header = original.TrimStart('{', ' ');
+                copiedHeader = original;
                 affixSide = Regex.Match(header, @"\b(Prefix|Suffix) Modifier\b").Groups[1].Value switch
                 {
                     "Prefix" => "Prefix", "Suffix" => "Suffix", _ => null
@@ -232,6 +238,7 @@ internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? Bas
             if (tablet && TryTabletFilter(advanced, ref index) is { } tabletFilter)
             {
                 filters.Add(tabletFilter);
+                evidence?.Add(new(section,index,null,null,"Implicit",tabletFilter.Label,tabletFilter.Label));
                 continue;
             }
             if (tablet && original == "Can be used in a personal Map Device to add modifiers to a Map.") continue;
@@ -265,6 +272,8 @@ internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? Bas
             source ??= "explicit";
             sawUniqueModifiers |= item.UniqueName != null && source == "explicit";
             var sourceLabel = CultureInfo.InvariantCulture.TextInfo.ToTitleCase(source);
+            evidence?.Add(new(section,index,copiedHeader,affixSide,
+                source=="unsupported" ? "Special" : sourceLabel,line,original));
             if (source is "forgemarked" or "desecrated" or "fractured") states.Add(sourceLabel);
             if (source is not ("explicit" or "implicit" or "fractured" or "desecrated" or "rune" or "enchant" or "crafted"))
             {
