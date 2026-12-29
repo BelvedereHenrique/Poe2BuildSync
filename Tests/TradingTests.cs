@@ -1,4 +1,6 @@
 using System.IO;
+using System.Windows;
+using System.Windows.Controls;
 using Poe2BuildSync.Crafting;
 using Poe2BuildSync.Trading;
 using Listing=Poe2BuildSync.Trading.Listing;
@@ -12,6 +14,78 @@ public class TradingTests : IDisposable
     private readonly TradeScope _scope=new(Guid.NewGuid(),"Test");
     private static readonly DateTimeOffset Start=new(2026,1,1,9,0,0,TimeSpan.Zero);
     public void Dispose()=>File.Delete(_file);
+
+    internal static void CheckControls(Grid shell,string folder,Action pump,Action<string> shot)
+    {
+        var db=new TradeLedger(Path.Combine(folder,"merchant.db"));
+        var desk=new TradingView(db){Margin=new Thickness(16)};
+        shell.Children.Insert(0,desk);
+        void Click(Button b) { b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); pump(); }
+        var id=Guid.NewGuid();
+        desk.Open(id,"Monk","Standard");
+        desk.LoadItem(InspectDataTests.Quill+"\nNote: ~price 2 divine");
+        pump();
+        shot("trade-start");
+        Assert.Equal("2",desk.InitialAmount.Text);
+        Click(desk.StartTracking);
+        Assert.Single(desk.Events);
+        desk.ManualRate.Text="100";
+        pump();
+        Assert.Equal("Ex",desk.Alternate.SelectedItem);
+        Click((Button)desk.Options.Children[0]);
+        Assert.Contains("180 Ex",desk.Preview.Text);
+        Assert.Single(desk.Events);
+        shot("trade-preview");
+        Click(desk.Confirm);
+        Assert.Single(desk.Events);
+        Assert.Equal("180",desk.Amount.Text);
+        desk.Amount.Text="179";
+        Click(desk.Record);
+        Click(desk.Record);
+        Assert.Equal(2,desk.Events.Length);
+        Assert.Equal(179m,desk.Events.Last().Price.Amount);
+        Click(desk.Track);
+        desk.LoadItem(InspectDataTests.Quill+"\nNote: ~price 20 exalted");
+        pump();
+        Assert.Equal("Track separately",desk.StartTracking.Content);
+        Click(desk.StartTracking);
+        Assert.Equal(2,desk.ListingList.Children.Count);
+        shot("trade-list");
+        Click(desk.BalanceTab);
+        foreach (var n in new[]{10,-4,2})
+        {
+            Click(desk.AddMovement);
+            desk.Quantity.Text=Math.Abs(n).ToString();
+            desk.Direction.SelectedIndex=n<0 ? 1 : 0;
+            Click(desk.SaveMovement);
+        }
+        Assert.Contains("+8 Ex",desk.Net.Text);
+        Assert.Equal(3,desk.Entries.Children.Count);
+        Assert.Equal(8,desk.Chart.Children.Count);
+        shot("trade-balance");
+        Click(desk.Earlier);
+        Assert.StartsWith("0 Ex",desk.Net.Text);
+        Assert.StartsWith("No entries",Assert.Single(desk.Entries.Children.OfType<TextBlock>()).Text);
+        Assert.Empty(desk.Entries.Children.OfType<DockPanel>());
+        Click(desk.Later);
+        Assert.Equal(3,desk.Entries.Children.Count);
+        desk.Period.SelectedIndex=1;
+        pump();
+        Assert.Equal(31,desk.Chart.Children.Count);
+        Click(desk.ListingsTab);
+        Click(desk.StopTracking);
+        Click(desk.Record);
+        Assert.True(desk.Relist.IsVisible);
+        Click(desk.Relist);
+        Click(desk.Record);
+        Assert.Equal(3,desk.ListingList.Children.Count);
+        desk.Open(id,"Monk","Other");
+        Assert.Empty(desk.Events);
+        Assert.Empty(desk.Entries.Children);
+        desk.Open(id,"Monk","Standard");
+        Assert.Equal(8,desk.Events.Length);
+        shell.Children.Remove(desk);
+    }
 
     [Fact]
     public void NotesAndWhitespaceNeverIdentifyAnItemByPrice()
@@ -113,6 +187,18 @@ public class TradingTests : IDisposable
         Assert.Equal(-4m,Chart()[0].Low);
         Write(pending with {Revision=3,Status=FlowStatus.Corrected});
         Assert.Equal(8m,Chart()[1].Close);
+    }
+
+    [Fact]
+    public void ConfirmingAnOlderPendingMovementPreservesOrderWithinTheMinute()
+    {
+        var first=new TradeEntry(Guid.NewGuid(),1,EntryKind.Received,Start,new(5,"Ex"),Status:FlowStatus.Pending){Sequence=1};
+        var second=new TradeEntry(Guid.NewGuid(),1,EntryKind.Spent,Start,new(3,"Ex")){Sequence=2};
+        var confirmed=first with {Revision=2,Status=FlowStatus.Confirmed,Sequence=3};
+        var candle=Candle.Build([first,second,confirmed],"Ex",TimeZoneInfo.Utc,new(2026,1,1),1,1).Single();
+        Assert.Equal(0m,candle.Low);
+        Assert.Equal(5m,candle.High);
+        Assert.Equal(2m,candle.Close);
     }
 
     [Fact]

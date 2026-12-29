@@ -79,6 +79,7 @@ public partial class ItemAnalysisOverlay : Window
             case ToolPage.Home: Start_Click(this,new()); break;
             case ToolPage.Price: Price_Click(this,new()); break;
             case ToolPage.Inspect: Inspect_Click(this,new()); break;
+            case ToolPage.Trading: Trading_Click(this,new()); break;
             case ToolPage.Gear: Home_Click(this,new()); break;
             case ToolPage.Crafting: Crafting_Click(this,new()); break;
             case ToolPage.Tablets: Tablet_Click(this,new()); break;
@@ -90,6 +91,8 @@ public partial class ItemAnalysisOverlay : Window
     internal event Action? BuildRequested;
     internal event Action? PriceRequested;
     internal event Action? InspectRequested;
+    internal event Action? TradingRequested;
+    private void Trading_Click(object sender,RoutedEventArgs e)=>TradingRequested?.Invoke();
     private void Inspect_Click(object sender,RoutedEventArgs e) => InspectRequested?.Invoke();
 
     private void Start_Click(object sender, RoutedEventArgs e)
@@ -125,6 +128,7 @@ public partial class ItemAnalysisOverlay : Window
         var buttons = new Dictionary<ToolPage,System.Windows.Controls.Button>
         {
             [ToolPage.Home]=StartButton, [ToolPage.Price]=PriceButton, [ToolPage.Inspect]=InspectButton,
+            [ToolPage.Trading]=TradingButton,
             [ToolPage.Analysis]=CompareButton,
             [ToolPage.Gear]=HomeButton, [ToolPage.Crafting]=CraftingButton, [ToolPage.Tablets]=TabletButton,
             [ToolPage.Builds]=BuildButton, [ToolPage.Settings]=SettingsButton
@@ -159,10 +163,11 @@ public partial class ItemAnalysisOverlay : Window
         var current = StartPanel.Visibility == Visibility.Visible ? StartButton :
             PriceCheck.Visibility == Visibility.Visible ? PriceButton :
             Inspector.Visibility == Visibility.Visible ? InspectButton :
+            Trading.Visibility == Visibility.Visible ? TradingButton :
             Dashboard.Visibility == Visibility.Visible ? HomeButton :
             Crafting.Visibility != Visibility.Visible ? CompareButton :
             Crafting.Tablets.Visibility == Visibility.Visible ? TabletButton : CraftingButton;
-        foreach (var button in new[] { StartButton, PriceButton, InspectButton, CompareButton, HomeButton, CraftingButton, TabletButton })
+        foreach (var button in new[] { StartButton, PriceButton, InspectButton, TradingButton, CompareButton, HomeButton, CraftingButton, TabletButton })
         {
             button.BorderBrush = button == current ? (Brush)FindResource("GoldBrush") : Brushes.Transparent;
             button.Background = button == current ? (Brush)FindResource("NavActiveBrush") : Brushes.Transparent;
@@ -211,6 +216,19 @@ public partial class ItemAnalysisOverlay : Window
         PriceCheck.Visibility = Visibility.Visible;
         Place(gameWindow, expanded: true);
         PriceCheck.ShowItem(raw, league);
+        PageShown?.Invoke();
+    }
+
+    internal void PresentTrading(Guid profile,string name,string league)
+    {
+        Opening?.Invoke();
+        _wheelOnly=false;
+        StartPanel.Visibility=BackToItem.Visibility=ItemPanel.Visibility=Dashboard.Visibility=
+            Inspector.Visibility=Crafting.Visibility=PriceCheck.Visibility=Visibility.Collapsed;
+        Trading.Visibility=Visibility.Visible;
+        Trading.Open(profile,name,league);
+        ConfigureToolbar();
+        Place(DashboardAnchor,true);
         PageShown?.Invoke();
     }
 
@@ -487,6 +505,9 @@ public partial class ItemAnalysisOverlay : Window
 
     private bool PlaceCore(IntPtr anchor,bool expanded,bool reposition)
     {
+        if (Trading.Visibility==Visibility.Visible && PageBody.Children.Contains(Trading) &&
+            new UIElement[]{StartPanel,Dashboard,PriceCheck,ItemPanel,Crafting,Inspector}.Any(v=>v.Visibility==Visibility.Visible))
+            Trading.Visibility=Visibility.Collapsed;
         if (Inspector.Visibility==Visibility.Visible &&
             new UIElement[]{StartPanel,Dashboard,PriceCheck,ItemPanel,Crafting}.Any(v=>v.Visibility==Visibility.Visible))
         {
@@ -503,7 +524,7 @@ public partial class ItemAnalysisOverlay : Window
         _pendingLayout=null;
         var screenArea = WorkBounds(layout.WorkArea, layout.Client, Preferences.OverlayInset);
         var crafting = Crafting.Visibility == Visibility.Visible;
-        _positionKey = screen.DeviceName + (inspect ? "/inspect" : StartPanel.Visibility == Visibility.Visible ? "/home" :
+        _positionKey = screen.DeviceName + (inspect ? "/inspect" : Trading.Visibility==Visibility.Visible ? "/trading" : StartPanel.Visibility == Visibility.Visible ? "/home" :
             crafting && Crafting.Tablets.Visibility == Visibility.Visible ? "/tablets" :
             crafting ? "/crafting" : PriceCheck.Visibility == Visibility.Visible
             ? "/price" : expanded ? "/gear" : "/analysis");
@@ -584,7 +605,7 @@ public partial class ItemAnalysisOverlay : Window
         PageBody.MinWidth = Crafting.Visibility == Visibility.Visible ? 685 : expanded ? 840 : 460;
         // Price Check owns its two scroll regions. An outer vertical ScrollViewer
         // measures the listings at infinite height and puts the footer below them.
-        PageBody.MinHeight = expanded && PriceCheck.Visibility != Visibility.Visible ? 565 : 0;
+        PageBody.MinHeight = expanded && PriceCheck.Visibility != Visibility.Visible && Trading.Visibility != Visibility.Visible ? 565 : 0;
         UpdateScrolling(Width, MaxHeight);
         if (resetScroll) PageScroll.ScrollToHome();
     }
@@ -594,7 +615,7 @@ public partial class ItemAnalysisOverlay : Window
         var expanded = PageBody.MinHeight > 0;
         PageScroll.HorizontalScrollBarVisibility = width / _scale < PageBody.MinWidth + 76
             ? System.Windows.Controls.ScrollBarVisibility.Auto : System.Windows.Controls.ScrollBarVisibility.Disabled;
-        PageScroll.VerticalScrollBarVisibility = PriceCheck.Visibility != Visibility.Visible &&
+        PageScroll.VerticalScrollBarVisibility = PriceCheck.Visibility != Visibility.Visible && Trading.Visibility != Visibility.Visible &&
             height / _scale < (expanded ? 735 : 420)
             ? System.Windows.Controls.ScrollBarVisibility.Auto : System.Windows.Controls.ScrollBarVisibility.Disabled;
     }

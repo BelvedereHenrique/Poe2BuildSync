@@ -1,0 +1,227 @@
+<UserControl x:Class="Poe2BuildSync.TradingView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" FontSize="14">
+  <UserControl.Resources>
+    <ControlTemplate x:Key="TradeButton" TargetType="Button">
+      <Border x:Name="Surface" BorderThickness="{TemplateBinding BorderThickness}" BorderBrush="{TemplateBinding BorderBrush}"
+              Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+        <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+      </Border>
+      <ControlTemplate.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="{StaticResource NavActiveBrush}"/></Trigger>
+        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="{StaticResource GoldBrush}"/></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate>
+    <Style x:Key="Hint" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+      <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style x:Key="Title" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+      <Setter Property="Foreground" Value="{StaticResource GoldBrush}"/>
+      <Setter Property="FontFamily" Value="{StaticResource SerifFont}"/>
+      <Setter Property="FontSize" Value="22"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style x:Key="Rule" TargetType="Border">
+      <Setter Property="BorderBrush" Value="{StaticResource LineBrush}"/>
+      <Setter Property="BorderThickness" Value="0,1,0,0"/>
+      <Setter Property="Margin" Value="0,15,0,12"/>
+    </Style>
+    <Style x:Key="Tab" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Template" Value="{StaticResource TradeButton}"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0,0,0,2"/>
+      <Setter Property="Padding" Value="12,9"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+    </Style>
+    <Style TargetType="ComboBox" BasedOn="{StaticResource VariantPicker}"/>
+    <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+      <Setter Property="Margin" Value="0"/>
+      <Setter Property="Padding" Value="5,2"/>
+      <Setter Property="Height" Value="33"/>
+    </Style>
+  </UserControl.Resources>
+  <DockPanel>
+    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Margin="0,0,0,12">
+      <DockPanel>
+        <TextBlock Text="Trading" Style="{StaticResource Title}" FontSize="26" Margin="3,0,20,5"/>
+        <Button x:Name="ListingsTab" Style="{StaticResource Tab}" Click="Page_Click" Content="My listings"/>
+        <Button x:Name="BalanceTab" Style="{StaticResource Tab}" Click="Page_Click" Content="Balance"/>
+        <TextBlock x:Name="ContextLabel" Style="{StaticResource Hint}" TextAlignment="Right" VerticalAlignment="Center" Margin="12,0,8,0"/>
+      </DockPanel>
+    </Border>
+    <TextBlock x:Name="Feedback" DockPanel.Dock="Top" Visibility="Collapsed" TextWrapping="Wrap" Foreground="{StaticResource PendingBrush}"
+               Margin="4,0,0,10" AutomationProperties.LiveSetting="Polite"/>
+    <WrapPanel x:Name="ChooseLeague" DockPanel.Dock="Top" Visibility="Collapsed">
+      <TextBlock Text="League" VerticalAlignment="Center"/>
+      <TextBox x:Name="LeagueName" Width="245" MaxLength="70" Margin="8,0" AutomationProperties.Name="Trading league"/>
+      <Button Content="Open history" Click="League_Click"/>
+    </WrapPanel>
+    <Grid x:Name="Workspace" Visibility="Collapsed">
+      <Grid x:Name="ListingsPage">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="265"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+        <DockPanel Background="{StaticResource PanelBrush}">
+          <StackPanel DockPanel.Dock="Top" Margin="12">
+            <Button x:Name="Track" Content="+   Track listing" Click="Track_Click" Style="{StaticResource PrimaryButton}"/>
+            <CheckBox x:Name="ShowClosed" Content="Include inactive" Click="Closed_Click" Margin="2,12,0,0"/>
+          </StackPanel>
+          <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="ListingList" Margin="0,0,0,8"/>
+          </ScrollViewer>
+        </DockPanel>
+        <ScrollViewer x:Name="DetailsScroll" Grid.Column="1" VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="20,5,14,20">
+            <StackPanel x:Name="Editor" MaxWidth="670" HorizontalAlignment="Left">
+              <TextBlock x:Name="NewHeading" Text="Track a listing" Style="{StaticResource Title}"/>
+              <TextBlock Style="{StaticResource Hint}" Margin="0,7,0,14" Text="Paste an item to read its price note, or enter the details yourself. History stays on this PC."/>
+              <WrapPanel>
+                <Button x:Name="Paste" Content="Paste item" Click="Paste_Click"/>
+                <Button x:Name="Inspected" Content="Use inspected item" Click="Inspected_Click" Margin="8,0,0,0"/>
+              </WrapPanel>
+              <StackPanel x:Name="Matches" Margin="0,12,0,0"/>
+              <TextBlock Text="Listing name" Style="{StaticResource Hint}" Margin="0,14,0,4"/>
+              <TextBox x:Name="NameBox" MaxLength="120" AutomationProperties.Name="Listing name"/>
+              <TextBlock x:Name="BaseLabel" Style="{StaticResource Hint}" Margin="0,3"/>
+              <WrapPanel>
+                <StackPanel Margin="0,8,8,0">
+                  <TextBlock Text="Asking price" Style="{StaticResource Hint}" Margin="0,0,0,4"/>
+                  <TextBox x:Name="InitialAmount" Width="100" MaxLength="18" AutomationProperties.Name="Asking price"/>
+                </StackPanel>
+                <StackPanel Margin="0,8,8,0">
+                  <TextBlock Text="Currency" Style="{StaticResource Hint}" Margin="0,0,0,4"/>
+                  <ComboBox x:Name="InitialUnit" Width="105" AutomationProperties.Name="Listing currency"/>
+                </StackPanel>
+                <StackPanel Margin="0,8,8,0">
+                  <TextBlock Text="Items per lot" Style="{StaticResource Hint}" Margin="0,0,0,4"/>
+                  <TextBox x:Name="InitialLot" Text="1" Width="92" MaxLength="7" AutomationProperties.Name="Items per lot"/>
+                </StackPanel>
+                <CheckBox x:Name="Flexible" Content="Negotiable" VerticalAlignment="Bottom" Margin="4,0,0,6"/>
+              </WrapPanel>
+              <CheckBox x:Name="KnowStart" Content="I know when I listed it" Click="Start_Click" Margin="0,17,0,6"/>
+              <StackPanel x:Name="ListingTime" Visibility="Collapsed">
+                <TextBlock Text="Local date and time (yyyy-MM-dd HH:mm)" Style="{StaticResource Hint}"/>
+                <TextBox x:Name="ListedAt" Width="190" HorizontalAlignment="Left" AutomationProperties.Name="Listed at"/>
+              </StackPanel>
+              <Border Style="{StaticResource Rule}"/>
+              <Button x:Name="StartTracking" Content="Start tracking" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" Click="SaveListing_Click"/>
+              <TextBlock Style="{StaticResource Hint}" Margin="0,10" Text="Tracking starts when you save. Waymark never posts or edits a listing in game."/>
+            </StackPanel>
+            <StackPanel x:Name="Detail" Visibility="Collapsed">
+              <DockPanel>
+                <TextBlock x:Name="CurrentAsk" DockPanel.Dock="Right" Style="{StaticResource Title}" Margin="10,0,0,0"/>
+                <TextBlock x:Name="ListingName" Style="{StaticResource Title}"/>
+              </DockPanel>
+              <TextBlock x:Name="Subtitle" Style="{StaticResource Hint}" Margin="0,4,0,10"/>
+              <TextBlock x:Name="Clocks" TextWrapping="Wrap"/>
+              <Border Style="{StaticResource Rule}"/>
+              <StackPanel x:Name="Pricing">
+                <DockPanel>
+                  <Button x:Name="RefreshRates" Content="Refresh rates" DockPanel.Dock="Right" Click="Refresh_Click" Padding="10,4"/>
+                  <TextBlock Text="Quick reprice" Style="{StaticResource Title}" FontSize="18"/>
+                </DockPanel>
+                <WrapPanel x:Name="Targets" Margin="0,10,0,4">
+                  <StackPanel Margin="0,0,10,4">
+                    <TextBlock Text="First cut" Style="{StaticResource Hint}" Margin="0,0,0,4"/>
+                    <ComboBox x:Name="Cut" Width="87" SelectionChanged="Rates_Changed" AutomationProperties.Name="First cut"/>
+                  </StackPanel>
+                  <StackPanel Margin="0,0,10,4">
+                    <TextBlock x:Name="FloorLabel" Style="{StaticResource Hint}" Margin="0,0,0,4"/>
+                    <TextBox x:Name="Floor" Text="0" Width="94" MaxLength="18" TextChanged="Rates_Changed" AutomationProperties.Name="Minimum price"/>
+                  </StackPanel>
+                  <StackPanel Margin="0,0,10,4">
+                    <TextBlock Text="Compare in" Style="{StaticResource Hint}" Margin="0,0,0,4"/>
+                    <ComboBox x:Name="Alternate" Width="108" SelectionChanged="Alternate_Changed" AutomationProperties.Name="Alternative currency"/>
+                  </StackPanel>
+                  <StackPanel>
+                    <TextBlock x:Name="RateLabel" Style="{StaticResource Hint}" Margin="0,0,0,4"/>
+                    <TextBox x:Name="ManualRate" Width="116" TextChanged="Rates_Changed" MaxLength="18" AutomationProperties.Name="Manual rate for this preview"/>
+                  </StackPanel>
+                </WrapPanel>
+                <TextBlock x:Name="RateInfo" Style="{StaticResource Hint}" Margin="0,0,0,9"/>
+                <WrapPanel x:Name="Options"/>
+                <TextBlock x:Name="Preview" TextWrapping="Wrap" Margin="0,4" Foreground="{StaticResource PendingBrush}"/>
+                <WrapPanel>
+                  <Button x:Name="CopyAmount" Content="Copy amount" Click="Copy_Click" Padding="10,5" Margin="0,4,8,4"/>
+                  <Button x:Name="Confirm" Content="Record change…" Click="Edit_Click" Padding="10,5" Margin="0,4,0,4"/>
+                </WrapPanel>
+              </StackPanel>
+              <Border x:Name="Confirmation" Background="{StaticResource PanelBrush}" Padding="12" Margin="0,6,0,0" Visibility="Collapsed">
+                <StackPanel>
+                  <TextBlock x:Name="ConfirmTitle" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                  <WrapPanel x:Name="FinalPrice">
+                    <TextBox x:Name="Amount" MaxLength="18" Width="94" AutomationProperties.Name="Confirmed amount"/>
+                    <ComboBox x:Name="Unit" Width="112" Margin="6,0" AutomationProperties.Name="Confirmed currency"/>
+                    <TextBlock x:Name="Lot" VerticalAlignment="Center"/>
+                    <CheckBox x:Name="Negotiable" Content="Negotiable" Margin="10,0,0,0"/>
+                  </WrapPanel>
+                  <WrapPanel Margin="0,10,0,0">
+                    <Button x:Name="Record" Click="Record_Click" Style="{StaticResource PrimaryButton}"/>
+                    <Button Content="Cancel" Click="Cancel_Click" Margin="8,0,0,0"/>
+                  </WrapPanel>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Rule}"/>
+              <DockPanel x:Name="TimelineHeading">
+                <Button x:Name="StopTracking" Content="Stop tracking…" DockPanel.Dock="Right" Padding="10,5" Click="Stop_Click"/>
+                <Button x:Name="Relist" Content="Relist…" DockPanel.Dock="Right" Padding="10,5" Click="Relist_Click"/>
+                <TextBlock Text="Price history" Style="{StaticResource Title}" FontSize="18"/>
+              </DockPanel>
+              <StackPanel x:Name="History" Margin="0,8,0,0"/>
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
+      <ScrollViewer x:Name="BalancePage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="6,4,12,16">
+          <DockPanel x:Name="PeriodRow">
+            <WrapPanel DockPanel.Dock="Right">
+              <Button x:Name="Earlier" Content="‹" Click="PageTime_Click" Padding="10,4" ToolTip="Previous period" AutomationProperties.Name="Previous period"/>
+              <Button x:Name="Later" Content="›" Click="PageTime_Click" Padding="10,4" ToolTip="Next period" AutomationProperties.Name="Next period"/>
+              <ComboBox x:Name="Currency" Width="100" SelectionChanged="Period_Changed" AutomationProperties.Name="Chart currency"/>
+              <ComboBox x:Name="Period" Margin="8,0" Width="144" SelectionChanged="Period_Changed" AutomationProperties.Name="Chart period"/>
+              <Button x:Name="AddMovement" Style="{StaticResource PrimaryButton}" Click="Add_Click" Content="+ Movement"/>
+            </WrapPanel>
+            <TextBlock x:Name="Net" Style="{StaticResource Title}"/>
+          </DockPanel>
+          <TextBlock x:Name="Summary" Style="{StaticResource Hint}" Margin="0,6,0,14"/>
+          <Border x:Name="Movement" Background="{StaticResource PanelBrush}" Padding="12" Margin="0,0,0,16" Visibility="Collapsed">
+            <StackPanel>
+              <WrapPanel>
+                <StackPanel Margin="0,0,8,6">
+                  <TextBlock Text="Direction" Style="{StaticResource Hint}" Margin="0,0,0,4"/>
+                  <ComboBox x:Name="Direction" Width="122" AutomationProperties.Name="Movement direction"/>
+                </StackPanel>
+                <StackPanel Margin="0,0,8,6">
+                  <TextBlock x:Name="QuantityLabel" Style="{StaticResource Hint}" Margin="0,0,0,4"/>
+                  <TextBox x:Name="Quantity" MaxLength="18" Width="100" AutomationProperties.Name="Movement quantity"/>
+                </StackPanel>
+                <StackPanel Margin="0,0,8,6">
+                  <TextBlock Text="Local time · yyyy-MM-dd HH:mm" Style="{StaticResource Hint}" Margin="0,0,0,4"/>
+                  <TextBox x:Name="WhenBox" Width="220" AutomationProperties.Name="Movement time"/>
+                </StackPanel>
+                <CheckBox x:Name="Pending" VerticalAlignment="Bottom" Margin="4,0,10,12" Content="Pending"/>
+                <Button x:Name="SaveMovement" Content="Save movement" VerticalAlignment="Bottom" Click="SaveMovement_Click" Margin="0,0,8,6"/>
+                <Button Content="Cancel" VerticalAlignment="Bottom" Click="HideMovement_Click" Margin="0,0,0,6"/>
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+          <Border Background="{StaticResource PanelBrush}" Padding="12,10">
+            <StackPanel>
+              <DockPanel>
+                <Canvas x:Name="ChartScale" Width="68" Height="196"/>
+                <Grid x:Name="Chart" Height="196" SizeChanged="Chart_SizeChanged"/>
+              </DockPanel>
+              <TextBlock x:Name="ChartLegend" Style="{StaticResource Hint}" TextAlignment="Center" Margin="0,7,0,2"/>
+            </StackPanel>
+          </Border>
+          <StackPanel x:Name="Contributors" Margin="0,18,0,4">
+            <TextBlock x:Name="PeriodTitle" Style="{StaticResource Title}" FontSize="18"/>
+            <TextBlock x:Name="Totals" Margin="0,6" Style="{StaticResource Hint}"/>
+            <StackPanel x:Name="Entries" Margin="0,6"/>
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+  </DockPanel>
+</UserControl>

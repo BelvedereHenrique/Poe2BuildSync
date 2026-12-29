@@ -113,6 +113,7 @@
           <Button x:Name="StartButton" Content="Home" Click="Start_Click"/>
           <Button x:Name="PriceButton" Content="Price Check" Click="Price_Click"/>
           <Button x:Name="InspectButton" Content="Inspect" Click="Inspect_Click"/>
+          <Button x:Name="TradingButton" Content="Trading" Click="Trading_Click"/>
           <Button x:Name="CompareButton" Content="Compare" Click="Compare_Click"/>
           <Button x:Name="HomeButton" Content="Gear" Click="Home_Click"/>
           <Button x:Name="CraftingButton" Content="Crafting" Click="Crafting_Click"/>
@@ -132,6 +133,7 @@
       <local:GearDashboardView x:Name="Dashboard" Visibility="Collapsed"/>
       <local:PriceCheckView x:Name="PriceCheck" Visibility="Collapsed"/>
       <local:InspectView x:Name="Inspector" Visibility="Collapsed"/>
+      <local:TradingView x:Name="Trading" Visibility="Collapsed"/>
       <local:CraftingView x:Name="Crafting" Visibility="Collapsed"/>
       <Grid x:Name="ItemPanel">
       <Grid.RowDefinitions>

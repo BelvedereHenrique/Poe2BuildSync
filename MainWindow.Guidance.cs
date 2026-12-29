@@ -160,6 +160,7 @@ public partial class MainWindow
         }
         if (DesktopHost.Visibility==Visibility.Visible && _analysisOverlay is {} shared)
         {
+            if (shared.Trading.IsVisible) { GuideTrading(Guide,shared.Trading); return; }
             ToolGuide(Guide,shared);
             return;
         }
@@ -202,6 +203,36 @@ public partial class MainWindow
                 "No matching listings. Go back and relax a minimum or clear a filter, then search again."));
     }
 
+    private void GuideTrading(Spotlight guide,TradingView view)
+    {
+        List<GuideStep> steps=[];
+        if (view.ChooseLeague.Visibility==Visibility.Visible)
+            steps.Add(new(()=>view.ChooseLeague,"Choose your league","History belongs to this character and league. Enter the league if offline.",true,
+                ()=>view.Workspace.IsVisible));
+        if (view.BalanceOpen)
+        {
+            steps.Add(new(()=>view.PeriodRow,"Choose a currency and period","Each period starts at zero. Add movements manually to chart received and spent currency.",true));
+            steps.Add(new(()=>view.Chart,"Read the candles","Choose a day or week. The wick shows the high and low. The body shows how the balance changed.",true));
+            steps.Add(new(()=>view.Contributors,"Check the entries","Only confirmed movements affect the chart. Reverse an incorrect entry and add the correction.",true));
+        }
+        else if (!view.HasListing)
+        {
+            steps.Add(new(()=>view.Paste,"Track a listing","Paste an English item or fill in the details yourself. Matching items can be tracked separately.",true));
+            steps.Add(new(()=>view.InitialAmount,"Keep the whole lot","Enter the price for the entire lot and check its currency and quantity.",true));
+            steps.Add(new(()=>view.StartTracking,"Start the clock","Save only after listing in game. You can also enter a known listing time.",true));
+        }
+        else
+        {
+            steps.Add(new(()=>view.Clocks,"Read both clocks","Tracking starts when you save. The price clock restarts only when you confirm a different ask."));
+            steps.Add(new(()=>view.Targets,"Plan a reduction","Choose a first reduction and a minimum in the current currency. Each price shows the actual cut after rounding.",true));
+            steps.Add(new(()=>view.ManualRate,"Compare currencies","Enter the alternative currency per one original unit or refresh hourly exchange volumes. The source appears below.",true));
+            steps.Add(new(()=>view.Options,"Preview a price","Choose a price. Copy amount only copies the number. Set the currency and price yourself in game.",true));
+            steps.Add(new(()=>view.Confirm,"Keep an accurate history","Record the price you actually set. Rechecking an unchanged price leaves its age intact.",true));
+            steps.Add(new(()=>view.History,"Review the listing","Stopping tracking keeps the history. Relisting starts a new clock.",true));
+        }
+        guide.Start(steps,_settings.ReduceMotion);
+    }
+
     private void ConnectGuide(ItemAnalysisOverlay overlay)
     {
         overlay.Preferences=_settings;
@@ -211,7 +242,9 @@ public partial class MainWindow
             overlay.Guide.Stop();
             overlay.Wheel.Hide();
             if (_settings.ToursDisabled || !overlay.IsVisible) return;
-            if (overlay.Inspector.IsVisible)
+            if (overlay.Trading.IsVisible && overlay.PageBody.Children.Contains(overlay.Trading))
+                GuideTrading(overlay.Guide,overlay.Trading);
+            else if (overlay.Inspector.IsVisible)
                 GuideInspector(overlay.Guide,overlay.Inspector);
             else if (overlay.PriceCheck.IsVisible && overlay.PriceCheck.HasItem)
             {
@@ -229,6 +262,12 @@ public partial class MainWindow
             else ToolGuide(overlay.Guide,overlay);
         }
         overlay.PageShown+=Open;
+        overlay.Trading.GuideRequested+=()=>
+        {
+            if (_settings.ToursDisabled || !overlay.Trading.IsVisible) return;
+            if (DesktopHost.Children.Contains(overlay.Trading)) VisitDesktop();
+            else Open();
+        };
         var pages=ToolGuides.Pages(overlay.Crafting);
         foreach (var page in pages)
             page.IsVisibleChanged+=(_,_) =>

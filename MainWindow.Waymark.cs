@@ -102,6 +102,7 @@ public partial class MainWindow
     {
         if (_changingSection) return;
         var gear = sender == NavGear;
+        var trading = sender == NavTrading;
         if (sender==NavInspect && PricePage.IsVisible && DesktopPrice.ItemCopy is {} copy &&
             copy!=_inspection.Current?.Raw) _inspection.Read(copy);
         var crafting = sender == NavCrafting || sender == NavTablets;
@@ -109,16 +110,16 @@ public partial class MainWindow
         PricePage.Visibility = sender == NavPrice ? Visibility.Visible : Visibility.Collapsed;
         DesktopInspect.Visibility = sender == NavInspect ? Visibility.Visible : Visibility.Collapsed;
         UpdateScrolling(_settings.InterfaceSize / 100d);
-        DesktopHost.Visibility = gear || crafting ? Visibility.Visible : Visibility.Collapsed;
+        DesktopHost.Visibility = gear || crafting || trading ? Visibility.Visible : Visibility.Collapsed;
         if (sender == NavHome) UpdateHome();
         if (sender == NavPrice && !(Guide.Navigating && DesktopPrice.HasItem && _desktopLeague == _settings.EffectiveLeague))
             ShowDesktopPrice();
         if (_analysisOverlay is { } existing && !(crafting && DesktopHost.Children.Contains(existing.Crafting)))
             ReturnTool(existing);
-        if (!gear && !crafting) return;
+        if (!gear && !crafting && !trading) return;
         var overlay = GetOverlay();
         if (overlay.IsVisible) overlay.Dismiss();
-        var tool = gear ? (UIElement)overlay.Dashboard : overlay.Crafting;
+        UIElement tool = gear ? overlay.Dashboard : trading ? overlay.Trading : overlay.Crafting;
         _changingSection = true;
         try
         {
@@ -128,6 +129,7 @@ public partial class MainWindow
                 DesktopHost.Children.Add(tool);
                 tool.Visibility = Visibility.Visible;
                 if (gear) RefreshDashboard();
+                else if (trading) overlay.Trading.Open(ActiveProfile.Id,ActiveProfile.Name,_settings.EffectiveLeague);
                 else
                 {
                     var league = _settings.EffectiveLeague;
@@ -143,6 +145,8 @@ public partial class MainWindow
     private void ConnectWaymark(ItemAnalysisOverlay overlay)
     {
         ConnectGuide(overlay);
+        overlay.Trading.LastInspection=()=>_inspection.Current?.Raw;
+        overlay.TradingRequested+=()=>overlay.PresentTrading(ActiveProfile.Id,ActiveProfile.Name,_settings.EffectiveLeague);
         AttachInspector(overlay.Inspector,overlay);
         overlay.InspectRequested+=()=>
         {

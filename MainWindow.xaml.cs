@@ -106,7 +106,8 @@ public partial class MainWindow : Window
 
     private void UpdateScrolling(double scale)
     {
-        var scrollsInternally = PricePage?.Visibility == Visibility.Visible || DesktopInspect?.Visibility == Visibility.Visible;
+        var scrollsInternally = PricePage?.Visibility == Visibility.Visible || DesktopInspect?.Visibility == Visibility.Visible ||
+            NavTrading?.IsChecked==true;
         FrameContent.MinHeight = scrollsInternally ? 0 : 635;
         Shell.HorizontalScrollBarVisibility = Shell.ActualWidth < 1110 * scale
             ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
@@ -759,6 +760,7 @@ public partial class MainWindow : Window
         _scan.Cancel();
         _recent.Clear();
         _inspection.Clear();
+        overlay.Trading.Forget();
         _inspection.Priorities.Use(ActiveProfile.Priorities ??= new());
         _desktopItem = _desktopLeague = null;
         if (!Guide.Navigating) Guide.Stop();

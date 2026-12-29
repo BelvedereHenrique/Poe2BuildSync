@@ -46,11 +46,11 @@ internal sealed record Candle(DateOnly Start,decimal Open,decimal High,decimal L
     internal static Candle[] Build(IEnumerable<TradeEntry> history,string currency,TimeZoneInfo zone,
         DateOnly start,int count,int days)
     {
-        var entries=history.Where(e=>e.Movement).GroupBy(e=>e.Id).Select(g=>g.MaxBy(e=>e.Revision)!)
-            .Where(e=>e.Price.Unit==currency).OrderBy(e=>e.At).ThenBy(e=>e.Sequence)
-            .GroupBy(e=>DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(e.At,zone).DateTime).DayNumber-start.DayNumber)
-            .Where(g=>g.Key>=0).SelectMany(g=>g.Select(e=>(Index:g.Key/days,Entry:e)))
-            .ToLookup(x=>x.Index,x=>x.Entry);
+        // A later confirmation keeps the original movement's order among equal timestamps.
+        var entries=history.Where(e=>e.Movement && e.Price.Unit==currency).GroupBy(e=>e.Id)
+            .Select(g=>g.MaxBy(e=>e.Revision)! with { Sequence=g.Min(e=>e.Sequence) })
+            .Select(e=>(Offset:DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(e.At,zone).DateTime).DayNumber-start.DayNumber,Entry:e))
+            .Where(x=>x.Offset>=0).ToLookup(x=>x.Offset/days,x=>x.Entry);
         var result=new List<Candle>();
         decimal balance=0;
         for (int i=0;i<count;i++)

@@ -28,6 +28,7 @@
           <RadioButton x:Name="NavHome" Style="{StaticResource WaymarkNav}" Content="Home" Tag="&#xE80F;" GroupName="Nav" Checked="Nav_Checked" IsChecked="True"/>
           <RadioButton x:Name="NavPrice" Style="{StaticResource WaymarkNav}" Content="Price Check" Tag="&#xE8EC;" GroupName="Nav" Checked="Nav_Checked"/>
           <RadioButton x:Name="NavInspect" Style="{StaticResource WaymarkNav}" Content="Inspect" Tag="&#xE721;" GroupName="Nav" Checked="Nav_Checked"/>
+          <RadioButton x:Name="NavTrading" Style="{StaticResource WaymarkNav}" Content="Trading" Tag="&#xE8FD;" GroupName="Nav" Checked="Nav_Checked"/>
           <RadioButton x:Name="NavAnalysis" Style="{StaticResource WaymarkNav}" Content="Compare" Tag="&#xE8AB;" GroupName="Nav" Checked="Nav_Checked"/>
           <RadioButton x:Name="NavGear" Style="{StaticResource WaymarkNav}" Content="Gear" Tag="&#xEA18;" GroupName="Nav" Checked="Nav_Checked"/>
           <TextBlock Text="Planning" Margin="20,22,0,8" FontSize="13" FontFamily="{StaticResource SerifFont}" Foreground="{StaticResource GoldBrush}"/>

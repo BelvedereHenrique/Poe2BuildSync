@@ -337,6 +337,7 @@ public class GuidanceTests
             var folder=Directory.CreateTempSubdirectory();
             try
             {
+                TradingTests.CheckControls(shell,folder.FullName,Pump,Shot);
                 var store=new Crafting.ProjectStore(Path.Combine(folder.FullName,"guide.db"));
                 var craft=new CraftingView(store);
                 var character=new CharacterProfile(Guid.NewGuid(),"Guide");

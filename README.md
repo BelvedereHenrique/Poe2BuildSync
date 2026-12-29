@@ -26,6 +26,10 @@ Open **Crafting → Tablet Analysis** to compare perfect-roll asking prices from
 
 For manual analysis, copy the item with **Ctrl+C** in PoE2, paste it into **Analyze**, and choose **Analyze active variant** or **Analyze all variants**. The parser supports English item descriptions.
 
+## Trading
+
+Open **Trading → My listings** to track your own asks, compare whole-price reductions and copy a suggested amount. Confirm the price you set in game to record it. **Balance** charts the currency movements you enter. [Trading walkthrough and examples](docs/trading.md)
+
 ## Inspect an item and track a craft
 
 Hover over an item in PoE2 and press **F8**. On desktop, copy the item with **Ctrl+Alt+C**, then open **Inspect → Paste item**. You can also open Inspect from Price Check to reuse the current item. Inspection reads English item text and does not search the market.
