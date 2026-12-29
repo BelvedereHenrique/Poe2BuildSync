@@ -1,0 +1,18 @@
+Item Class: Bows
+Rarity: Unique
+Quill Rain
+Shortbow
+--------
+Physical Damage: 7-14
+Attacks per Second: 2.50
+--------
+Item Level: 78
+--------
+{ Unique Modifier }
+100% increased Attack Speed
+{ Unique Modifier }
++20(10-20) to Dexterity
+{ Unique Modifier }
+75(50-100)% increased Arrow Speed
+{ Unique Modifier }
+40% less Attack Damage

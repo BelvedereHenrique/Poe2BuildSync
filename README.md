@@ -34,6 +34,8 @@ Hover over an item in PoE2 and press **F8**. On desktop, copy the item with **Ct
 
 Expand the [crafting potential](docs/inspect.md) line to see open slots, level limits and possible additions where local rules are available. **Review in Crafting** opens a preview for supported armour.
 
+On uniques, expand the drop label to see which variable modifiers contribute to the roll score. **Base comparison** ranks the unmodified base within its class. **Quality** previews defences or physical DPS and lets you select an Iron Rune when the socket and local modifiers can be verified. [How Inspect calculates these figures](docs/inspect.md#unique-drops-and-rolls)
+
 Choose **Pin item**, perform the craft in game, then press **F8** over the result or paste a fresh copy. Choose **Same item** to review changes, **Start fresh** to replace the baseline or **Keep pinned** to discard the new copy. The pin lasts for this session and clears when you switch profiles.
 
 While pinned, open **Priorities** to mark wanted and unwanted modifiers. [Save named presets](docs/inspect.md#personal-modifier-priorities) for the current character and set optional roll thresholds.

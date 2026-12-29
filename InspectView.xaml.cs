@@ -15,7 +15,7 @@ public partial class InspectView : UserControl
 {
     private static readonly ItemIconService Icons=new();
     private InspectSession _session=new();
-    private readonly HashSet<string> _inverted=[];
+    private readonly Dictionary<string,bool> _directions=[];
     private string _key="F8";
     private CancellationTokenSource? _artwork;
     private ItemSnapshot? _displayed;
@@ -124,13 +124,16 @@ public partial class InspectView : UserControl
             Icon.Source=null;
             if (!Pinned || item==null || _session.Changes.Length==0)
             {
-                _inverted.Clear();
+                _directions.Clear();
+                UniquePanel.IsExpanded=BasisPanel.IsExpanded=ProjectionPanel.IsExpanded=false;
                 Potential.IsExpanded=Pool.IsExpanded=false;
                 Scroll.ScrollToTop();
                 Scale.SelectedIndex=0;
             }
         }
         Rows.Children.Clear();
+        RenderEquipment(item);
+        UniquePanel.Visibility=Visibility.Collapsed;
         RenderPotential(item?.Potential);
         RenderPriorities(item);
         Stats.Visibility=ScaleRow.Visibility=Visibility.Collapsed;
@@ -203,6 +206,7 @@ public partial class InspectView : UserControl
 
     private void RenderRows(ItemSnapshot item)
     {
+        RenderUnique(item);
         Rows.Children.Clear();
         foreach (var section in item.Affixes.GroupBy(a=>a.Section)
             .OrderBy(g=>g.Key switch { "Implicits"=>0,"Augments"=>1,_=>2 }))
@@ -270,15 +274,17 @@ public partial class InspectView : UserControl
 
     private FrameworkElement RangeBar(InspectAffix affix,InspectRoll roll,bool multiple)
     {
-        bool inverse=_inverted.Contains(affix.Family);
+        var direction=Direction(affix);
+        bool inverse=direction==true;
         if (roll.Fraction(inverse) is not {} position)
             return new TextBlock { Text=roll.Conflict ? "Outside copied range" : $"Fixed at {roll.Value}",
                 FontSize=12,Foreground=Ink(roll.Conflict ? "PendingBrush" : "MutedBrush") };
         var grid=new DockPanel { Margin=new Thickness(0,2,0,0) };
-        var color=Ink(position==1 ? "SuccessBrush" : "GoldBrush");
-        string result=position==1 && Scale.SelectedIndex==0 && !inverse ? "Perfect roll" : $"{position:0.#%}";
+        var color=Ink(direction==null ? "MutedBrush" : position==1 ? "SuccessBrush" : "GoldBrush");
+        string result=direction==null ? $"Position {position:0.#%}" :
+            position==1 && Scale.SelectedIndex==0 && !inverse ? "Perfect roll" : $"{position:0.#%}";
         string number=multiple ? $"{roll.Value} in " : "";
-        var label=new TextBlock { Text=$"{number}{roll.Low}–{roll.High}  {(inverse?"↓":"↑")}   {result}",
+        var label=new TextBlock { Text=$"{number}{roll.Low}–{roll.High}  {(direction==null?"":inverse?"↓":"↑")}   {result}",
             FontSize=12, Foreground=position==1 ? color : Ink("MutedBrush"),Margin=new Thickness(10,0,0,0) };
         DockPanel.SetDock(label,Dock.Right);
         grid.Children.Add(label);
@@ -288,12 +294,16 @@ public partial class InspectView : UserControl
         bar.Children.Add(new Border { Background=color });
         grid.Children.Add(bar);
         var action=new Button { Content=grid, HorizontalContentAlignment=HorizontalAlignment.Stretch,Cursor=System.Windows.Input.Cursors.Hand,
-            Template=(ControlTemplate)FindResource("InspectRange"),ToolTip="Reverse this modifier’s roll direction. Click again to reset.",
+            Template=(ControlTemplate)FindResource("InspectRange"),ToolTip=DefaultDirection(affix)==null ?
+                "Choose the better roll. Click to cycle through lower, higher, then undecided." :
+                "Reverse this modifier’s roll direction. Click again to reset.",
             Margin=new Thickness(0),Padding=new Thickness(0) };
         System.Windows.Automation.AutomationProperties.SetName(action,label.Text+" · Reverse direction");
         action.Click+=(_,_) =>
         {
-            if (!_inverted.Add(affix.Family)) _inverted.Remove(affix.Family);
+            if (!_directions.ContainsKey(affix.Family)) _directions[affix.Family]=!inverse;
+            else if (DefaultDirection(affix)==null && inverse) _directions[affix.Family]=false;
+            else _directions.Remove(affix.Family);
             if (_session.Current is {} item) RenderRows(item);
         };
         return action;

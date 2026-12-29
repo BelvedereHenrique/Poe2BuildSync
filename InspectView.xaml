@@ -103,6 +103,15 @@
             <TextBlock x:Name="Changes" TextWrapping="Wrap" Margin="0,5,0,0"/>
           </StackPanel>
         </Border>
+        <Expander x:Name="UniquePanel" Margin="0,0,0,3" Visibility="Collapsed" Style="{StaticResource InspectDisclosure}">
+          <Expander.Header>
+            <TextBlock x:Name="UniqueLabel" TextWrapping="Wrap" FontSize="13" FontWeight="SemiBold"/>
+          </Expander.Header>
+          <StackPanel Margin="7,3,7,9">
+            <TextBlock x:Name="DropInfo" Foreground="{StaticResource TextBrush}" TextWrapping="Wrap" FontSize="13"/>
+            <TextBlock x:Name="RollInfo" Margin="0,5,0,0" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" FontSize="12"/>
+          </StackPanel>
+        </Expander>
         <Expander x:Name="Potential" Margin="0,0,0,3" Visibility="Collapsed" Style="{StaticResource InspectDisclosure}"
                   ToolTip="Crafting potential · Inspect open slots and level requirements">
           <Expander.Header>
@@ -151,6 +160,35 @@
             </WrapPanel>
             <TextBlock x:Name="PriorityInfo" Foreground="{StaticResource MutedBrush}" FontSize="12"
                        TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+          </StackPanel>
+        </Expander>
+        <Expander x:Name="BasisPanel" Margin="0,0,0,3" Visibility="Collapsed" Style="{StaticResource InspectDisclosure}">
+          <Expander.Header>
+            <TextBlock x:Name="BasisLabel" TextWrapping="Wrap" FontSize="13" FontWeight="SemiBold"/>
+          </Expander.Header>
+          <StackPanel Margin="7,3,7,9">
+            <TextBlock x:Name="BasisScope" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" FontSize="12"/>
+            <StackPanel x:Name="Metrics"/>
+          </StackPanel>
+        </Expander>
+        <Expander x:Name="ProjectionPanel" Margin="0,0,0,3" Visibility="Collapsed" Style="{StaticResource InspectDisclosure}">
+          <Expander.Header>
+            <TextBlock x:Name="ProjectionLabel" TextWrapping="Wrap" FontSize="13" FontWeight="SemiBold"/>
+          </Expander.Header>
+          <StackPanel Margin="7,3,7,10">
+            <Grid x:Name="ProjectionTable" Margin="0,2,0,4">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1.45*"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*"/>
+              </Grid.ColumnDefinitions>
+            </Grid>
+            <TextBlock x:Name="RuneAction" Foreground="{StaticResource TextBrush}" TextWrapping="Wrap" FontSize="13" Margin="0,3,0,4"/>
+            <ComboBox x:Name="RuneGrade" Style="{StaticResource VariantPicker}" HorizontalAlignment="Left"
+                      Width="240" SelectionChanged="Grade_Changed" AutomationProperties.Name="Preview Iron Rune grade"/>
+            <TextBlock x:Name="ProjectionNote" Foreground="{StaticResource MutedBrush}" Margin="0,5,0,0" TextWrapping="Wrap" FontSize="12"/>
           </StackPanel>
         </Expander>
         <DockPanel x:Name="ScaleRow" Margin="0,3,0,4" Visibility="Collapsed">

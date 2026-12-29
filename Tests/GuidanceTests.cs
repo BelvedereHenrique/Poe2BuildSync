@@ -285,6 +285,52 @@ public class GuidanceTests
             inspect.ReviewRequested+=item=>reviewRaw=item.Raw;
             inspect.ReviewArmour.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.Equal(CraftPotentialTests.Boots,reviewRaw);
+            session.Read(InspectDataTests.Quill);
+            Pump();
+            Assert.True(inspect.UniquePanel.IsVisible);
+            Assert.Contains("Drop tier T2",inspect.UniqueLabel.Text);
+            Assert.Contains("75",inspect.UniqueLabel.Text);
+            Assert.False(inspect.ProjectionPanel.IsVisible);
+            Assert.False(inspect.BasisPanel.IsExpanded);
+            Shot("inspect-unique");
+            inspect.UniquePanel.IsExpanded=true;
+            Pump();
+            Shot("inspect-drop");
+            IEnumerable<Button> Buttons(DependencyObject parent)
+            {
+                foreach (var child in LogicalTreeHelper.GetChildren(parent).OfType<DependencyObject>())
+                {
+                    if (child is Button button) yield return button;
+                    else foreach (var nested in Buttons(child)) yield return nested;
+                }
+            }
+            Buttons(inspect.Rows).First().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Contains("25",inspect.UniqueLabel.Text);
+            session.Read(InspectDataTests.Quill+"\n{ Unique Modifier }\n8(1-10)% chance to explode");
+            foreach (var count in new[]{"2/3","3/3","3/3","2/3"})
+            {
+                Assert.Contains(count,inspect.UniqueLabel.Text);
+                Buttons(inspect.Rows).Last().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            }
+            session.Read(InspectProjectionTests.Helmet);
+            Pump();
+            Assert.False(inspect.UniquePanel.IsVisible);
+            Assert.True(inspect.ProjectionPanel.IsVisible);
+            Assert.False(inspect.ProjectionPanel.IsExpanded);
+            Shot("inspect-helmet");
+            inspect.BasisPanel.IsExpanded=true;
+            inspect.ProjectionPanel.IsExpanded=true;
+            Pump();
+            Assert.True(inspect.RuneGrade.IsVisible);
+            Assert.Contains("984",inspect.ProjectionTable.Children.OfType<TextBlock>().Select(t=>t.Text));
+            Shot("inspect-rune");
+            inspect.RuneGrade.SelectedIndex=3;
+            Pump();
+            Assert.Contains("993",inspect.ProjectionTable.Children.OfType<TextBlock>().Select(t=>t.Text));
+            session.Read(ItemSnapshotTests.Amulet);
+            Pump();
+            Assert.False(inspect.ProjectionPanel.IsVisible);
+            Assert.False(inspect.BasisPanel.IsVisible);
             inspect.Disconnect();
             shell.Children.Remove(inspect);
 

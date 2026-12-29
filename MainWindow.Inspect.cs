@@ -74,8 +74,14 @@ public partial class MainWindow
                 $"Hover over an item in PoE2 and press {Shortcut(OverlayAction.Inspect)}, or copy it with Ctrl+Alt+C and choose Paste item. You can also use your last price check when available.",
                 true,()=>view.HasItem));
         steps.Add(Tip(view.Header,"Check the item","Confirm the base, item level and any special properties before comparing rolls."));
+        steps.Add(new(()=>view.UniquePanel,"Read a unique",
+            "Expand the drop label to see how many variable modifiers contributed. Click a Position bar to choose lower, higher or undecided.",true));
         steps.Add(new(()=>view.Potential,"Check crafting potential",
             "Expand this line for slot limits and item level requirements. On supported armour, Review in Crafting opens a preview without saving a project.",true));
+        steps.Add(new(()=>view.BasisPanel,"Compare the base",
+            "Expand Base comparison to see which unmodified bases lead each stat. The comparison includes every required level.",true));
+        steps.Add(new(()=>view.ProjectionPanel,"Preview upgrades",
+            "Open Quality to compare current stats with a quality estimate. Where the copy supports a rune preview, select a grade and check which socket would change.",true));
         steps.Add(new(()=>view.ScaleRow,"Choose a range",
             "This tier uses the copied range. Wider comparisons need a verified match in the local armour data.",true));
         steps.Add(new(()=>view.Rows,"Read the rolls",

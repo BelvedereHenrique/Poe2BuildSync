@@ -1,0 +1,15 @@
+Item Class: Helmets
+Rarity: Rare
+Beast Keep
+Warmonger Greathelm
+--------
+Armour: 752 (augmented)
+--------
+Sockets: S
+--------
+Item Level: 79
+--------
+{ Prefix Modifier "Test" (Tier: 1) }
+99(90-100)% increased Armour
+{ Prefix Modifier "Test" (Tier: 7) }
++53(51-60) to Armour
