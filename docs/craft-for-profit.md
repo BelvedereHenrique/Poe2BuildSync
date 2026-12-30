@@ -54,10 +54,22 @@ The current calculator preselects a modifier by a fixed priority before looking 
 
 Show the loss percentage beside the colour. Use green below 25%, yellow from 25% to under 50%, orange from 50% through 75% and red above 75%. Use a neutral marker with **Unknown** if the data cannot support a percentage. A neutral marker never means zero risk.
 
+### Agreed market research behaviour
+
+1. **Find valuable combinations.** Compare the item as it stands with reachable outcomes. Research individual modifiers and combinations. Use listings with similar surrounding rolls to estimate how much a change adds. Account for other valuable modifiers on the listed item.
+2. **Widen a sparse search gradually.** Start close to the item. Relax secondary requirements and compare neighbouring tiers while preserving the valuable combination. Show which requirements changed in the details. Profit comparisons can use these broader matches. The armour planner still requires exact targets for a verified purchase.
+3. **Estimate three asking prices.** Offer quick-sale, market and optimistic prices. Use a conservative market price to forecast profit. Listing age is one signal of how hard an item may be to sell. It cannot establish when a sale will happen. Count independent sellers and distinguish available offers from confirmed sales.
+4. **Value different outcomes separately.** A Life target can miss and produce valuable Energy Shield. Price that result on its own merits. After an accepted rescan, compare selling the resulting item with continuing toward the original or another destination. Preserve confirmed costs.
+5. **Separate market confidence and loss risk.** The strength of pricing evidence is distinct from the chance of losing money on a craft. Strong evidence can support a high-risk forecast. The illustrative confidence percentage used in the interview is not a calibrated probability.
+6. **Refine the recommendation.** Start with a clearly labelled preliminary estimate. Continue the research in the background, respect shared trade limits, support cancellation and flag a materially better opportunity without interrupting an action in progress.
+
+For example, the single 9 Divine listing found for Entropy Braid also had more than twice the Accuracy, more Mana and an additional Energy Shield prefix. It is evidence for a stronger item. Using its full price for the player's amulet would inflate the forecast.
+
 ### Open decisions
 
-- **Market research** — Which listings are comparable, what price is realistic, how should misses be valued and what evidence justifies a recommendation? How should the guide balance coverage and waiting time?
-- **Following the item** — What happens if a rescan is ambiguous, the item changes unexpectedly or a better target emerges? How should resuming work?
+- **Freshness** — How long may a search result inform a new decision? Decide separately whether to retain observations beyond the active craft. An offer's listing age and the age of the last search are different.
+- **Optimisation** — How should Waymark present alternatives with different investment requirements, and when is incomplete market evidence too weak for a forecast?
+- **Following the item** — What happens if a rescan is ambiguous or a prepared action changes? How should resuming work?
 
 ## Further implementation
 

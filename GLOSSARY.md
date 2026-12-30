@@ -75,6 +75,27 @@ The estimated price a player could receive for the **current item** in its prese
 **Sale target**\
 A set of properties used to estimate what a buyer might pay for a finished item. A minimum roll accepts any value at or above the threshold.
 
+**Comparable listing**\
+An offer in the same league and market with the properties that drive the value of the **current item** or a possible crafting outcome. A broader match may differ in secondary rolls or tiers and carries less weight than a close match.
+
+**Quick-sale price**\
+A lower asking price intended to attract a buyer sooner.
+
+**Market price**\
+A conservative estimate of a realistic asking price based on **comparable listings**.
+
+**Optimistic price**\
+A higher asking price a player could try if willing to wait for a buyer.
+
+**Market confidence**\
+The strength of the evidence for a price estimate, taking into account the recency, similarity, independence and consistency of **comparable listings**.
+
+**Listing age**\
+The time since an offer was indexed on the market. An old listing may still be available.
+
+**Observation age**\
+The time since Waymark last checked an offer or group of offers. A fresh observation can include a listing that has been available for days.
+
 **Recommended action**\
 The next step with the highest **expected gain** among evaluated choices within the player's optional **crafting budget**. Selling the **current item** as it is counts as a choice.
 
