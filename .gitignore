@@ -5,3 +5,7 @@ releases/
 .vs/
 .idea/
 *.user
+
+# Local Impeccable consent and detector state
+/.impeccable/config.local.json
+/.impeccable/hook.cache.json
