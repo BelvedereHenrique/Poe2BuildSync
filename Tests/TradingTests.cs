@@ -175,7 +175,7 @@ public class TradingTests : IDisposable
         var navigation=new List<ushort>();
         MerchantEditor Fake(Ask price)=>new(price,()=>Task.FromResult(true),()=>true,
             n=>{sent.Add(n);return true;},()=>{sent.Add("Enter");return true;},
-            navigate:key=>{navigation.Add(key);return true;});
+            navigate:key=>{navigation.Add(key);return true;},highlighted:unit=>unit=="Ex");
         desk.OpenSide(TradePanel.Sell);
         desk.Hover(offer,false,Fake);
         desk.QuickRate.Text="100";
@@ -204,7 +204,7 @@ public class TradingTests : IDisposable
             Assert.False(busy());
         }
         DoubleClick(desk.SwitchCurrency,()=>desk.SwitchCurrency.IsVisible);
-        Assert.Equal(new ushort[]{9,38,38,38},navigation);
+        Assert.Equal(new ushort[]{9,38,38,38,13},navigation);
         Assert.Equal(new[]{"180"},sent);
         Assert.Single(desk.Events);
         Assert.Contains("Exalted Orb",desk.CurrencyHelp.Text);
@@ -223,14 +223,14 @@ public class TradingTests : IDisposable
         Assert.False(desk.SwitchCurrency.IsVisible);
         Assert.Contains("stopped",desk.CurrencyHelp.Text);
         Assert.Single(desk.Events);
-        Assert.Equal(4,navigation.Count);
+        Assert.Equal(5,navigation.Count);
         Assert.Equal(new[]{"180","36"},sent);
         sent.Clear();
         desk.OpenSide(TradePanel.Sell);
         desk.Hover(offer,false,Fake);
         DoubleClick(Option("Div"),()=>desk.PointerCard);
         Assert.Equal(new[]{"1","Enter"},sent);
-        Assert.Equal(4,navigation.Count);
+        Assert.Equal(5,navigation.Count);
         Assert.False(desk.PointerCard);
         Assert.Equal(2,desk.Events.Length);
         Assert.Equal(new Ask(1,"Div"),desk.Events.Last().Price);
@@ -266,21 +266,72 @@ public class TradingTests : IDisposable
     }
 
     [Fact]
-    public async Task SwitchIsExplicitSingleUseAndNeverSendsEnter()
+    public async Task SwitchAcceptsTheHighlightedOrbOnceWithoutSubmittingTheListing()
     {
-        var original=new Ask(2,"Div");
-        var target=Suggestion.Ladder(original,10,0,new("Div","Chaos",20,"Test",1,null)).First(s=>s.Price.Unit=="Chaos");
+        var original=new Ask(338,"Ex",Negotiable:true);
+        var target=Suggestion.Ladder(original,10,0,new("Ex","Chaos",0.033m,"Test",1,null)).First(s=>s.Price.Unit=="Chaos");
+        Assert.Equal(10,target.Price.Amount);
         var keys=new List<ushort>();
+        var checks=new List<string>();
         using var editor=new MerchantEditor(original,()=>Task.FromResult(true),()=>true,_=>true,
-            ()=>throw new Exception("Currency change must not submit"),navigate:k=>{keys.Add(k);return true;});
+            ()=>throw new Exception("Currency change must not submit"),navigate:k=>{keys.Add(k);return true;},
+            highlighted:unit=>{checks.Add(unit);return keys.Count==5;});
         Assert.False(await editor.SwitchCurrencyAsync());
         Assert.Equal(PriceResult.Filled,await editor.ApplyAsync(target));
         Assert.Empty(keys);
         var switching=editor.SwitchCurrencyAsync();
         Assert.False(await editor.SwitchCurrencyAsync());
         Assert.True(await switching);
-        Assert.Equal(new ushort[]{9,40},keys);
+        Assert.Equal(new ushort[]{9,40,40,40,40,13},keys);
+        Assert.Equal("Chaos",Assert.Single(checks));
         Assert.False(await editor.SwitchCurrencyAsync());
+    }
+
+    [Theory]
+    [InlineData(false,true)]
+    [InlineData(true,false)]
+    public async Task UnverifiedMenuOrLostFocusBeforeAcceptanceSuppressesEnter(bool matched,bool focused)
+    {
+        var original=new Ask(2,"Div");
+        var target=Suggestion.Ladder(original,10,0,new("Div","Chaos",20,"Test",1,null)).First(s=>s.Price.Unit=="Chaos");
+        var keys=new List<ushort>();
+        bool ready=true;
+        using var editor=new MerchantEditor(original,()=>Task.FromResult(true),()=>ready,_=>true,
+            ()=>throw new Exception("Unexpected submit"),navigate:k=>{keys.Add(k);return true;},
+            highlighted:_=>{ready=focused;return matched;});
+        Assert.Equal(PriceResult.Filled,await editor.ApplyAsync(target));
+        Assert.False(await editor.SwitchCurrencyAsync());
+        Assert.Equal(new ushort[]{9,40},keys);
+    }
+
+    [Theory]
+    [InlineData(320,35)]
+    [InlineData(240,26)]
+    [InlineData(480,53)]
+    public void OpenCurrencyListRequiresAUniqueHighlightedRowAndNeighbour(int width,int height)
+    {
+        using var frame=new System.Drawing.Bitmap(2*width+33,4*height);
+        using var g=System.Drawing.Graphics.FromImage(frame);
+        using var selection=new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(55,49,42));
+        void Row(int left,int index,int labelEnd,bool selected=false)
+        {
+            int top=index*height;
+            g.FillRectangle(selected ? selection : System.Drawing.Brushes.Black,left,top,width,height);
+            g.FillRectangle(System.Drawing.Brushes.PaleGoldenrod,left+width/40,top+height/4,width/12,height/2);
+            g.FillRectangle(System.Drawing.Brushes.Wheat,left+width/8,top+height/4,(labelEnd-40)*width/320,height/2);
+        }
+        Assert.False(MerchantCurrencyMenu.Matches(frame,"Chaos"));
+        Row(7,2,155,true);
+        Assert.False(MerchantCurrencyMenu.Matches(frame,"Chaos"));
+        Row(7,1,158);
+        Row(7,3,246);
+        Assert.True(MerchantCurrencyMenu.Matches(frame,"Chaos"));
+        Assert.False(MerchantCurrencyMenu.Matches(frame,"Div"));
+        Assert.False(MerchantCurrencyMenu.Matches(frame,"Ex"));
+        Assert.False(MerchantCurrencyMenu.Matches(frame,"unknown"));
+        Row(width+25,1,158);
+        Row(width+25,2,155,true);
+        Assert.False(MerchantCurrencyMenu.Matches(frame,"Chaos"));
     }
 
     [Fact]

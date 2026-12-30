@@ -10,7 +10,8 @@ internal enum PriceResult { Canceled, Filled, Submitted }
 // One freshly copied listing, one price click and an optional separate currency click.
 // A saved listing or a manually entered price never gets an editor.
 internal sealed class MerchantEditor(Ask original,Func<Task<bool>> focus,Func<bool> ready,
-    Func<string,bool> replace,Func<bool> confirm,Action? detach=null,Func<ushort,bool>? navigate=null) : IDisposable
+    Func<string,bool> replace,Func<bool> confirm,Action? detach=null,Func<ushort,bool>? navigate=null,
+    Func<string,bool>? highlighted=null) : IDisposable
 {
     internal const string SubmissionEvidence="Submitted via the PoE2 price editor. Acceptance was not verified.";
     private bool _used;
@@ -60,8 +61,8 @@ internal sealed class MerchantEditor(Ask original,Func<Task<bool>> focus,Func<bo
         return Current() && confirm() ? PriceResult.Submitted : PriceResult.Filled;
     }
 
-    // Invoked only by the explicit Switch button. Never send Enter here. If Tab
-    // didn't reach the dropdown, Enter could submit the amount in the old currency.
+    // Invoked only by the explicit Switch button. Tab may fail to reach the list.
+    // Accept one highlighted row only. A second Enter would submit the listing.
     internal async Task<bool> SwitchCurrencyAsync()
     {
         if (_switchStarted || !Active || navigate==null || CurrencyChoice is not {} choice ||
@@ -77,7 +78,11 @@ internal sealed class MerchantEditor(Ask original,Func<Task<bool>> focus,Func<bo
             if (i!=0) await Task.Delay(100);
             if (!Current() || !navigate(arrow)) return false;
         }
-        return true;
+        await Task.Delay(150);
+        if (!Current() || highlighted?.Invoke(choice.Price.Unit)!=true) return false;
+        // Let pending user input invalidate the edit before sending the final key.
+        await Task.Yield();
+        return Current() && navigate(0x0D);
     }
 
     internal void Invalidate()
@@ -191,7 +196,20 @@ internal sealed partial class ItemAnalysisHotkey
             Input[] keys=[KeyInput(key),KeyInput(key,up:true)];
             return Ready() && SendInput(2,keys,Marshal.SizeOf<Input>())==2;
         }
-        var editor=new MerchantEditor(price,Focus,Ready,Replace,()=>Press(0x0D),EndPriceWatch,Press);
+        bool Highlighted(string unit)
+        {
+            var area=ItemAnalysisOverlay.ClientArea(game);
+            try
+            {
+                // One transient frame for this Switch click. No polling, storage or retry.
+                using var frame=TradePanels.Capture(area);
+                return MerchantCurrencyMenu.Matches(frame,unit) && area==ItemAnalysisOverlay.ClientArea(game);
+            }
+            catch (Exception ex) when (ex is ExternalException or System.ComponentModel.Win32Exception or
+                InvalidOperationException or ArgumentException or UnauthorizedAccessException)
+            { return false; }
+        }
+        var editor=new MerchantEditor(price,Focus,Ready,Replace,()=>Press(0x0D),EndPriceWatch,Press,Highlighted);
         _priceWatch=editor;
         _priceExpiry=new DispatcherTimer {Interval=TimeSpan.FromSeconds(30)};
         _priceExpiry.Tick+=(_,_)=>editor.Invalidate();

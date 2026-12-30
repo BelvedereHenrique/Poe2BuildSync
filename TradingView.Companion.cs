@@ -577,9 +577,9 @@ public partial class TradingView
         CardActions.Children.Clear();
         QuickPrices.Visibility=Visibility.Collapsed;
         CurrencyTarget.Text=$"{original.AmountText} {original.Unit}  →  {price.AmountText} {price.Unit}";
-        CurrencyHelp.Text=$"Check that the amount field shows {price.AmountText} and the currency is still {Ask.Units[original.Unit]}. Keep the dropdown closed.";
+        CurrencyHelp.Text=$"Check that PoE2 shows {price.AmountText} and {Ask.Units[original.Unit]}. Leave the dropdown closed. Switch checks the menu once before accepting the orb.";
         SwitchCurrency.Content=$"Switch to {Ask.Units[price.Unit]}";
-        SwitchCurrency.ToolTip="Move to the requested currency with Tab and arrow keys. You confirm the listing in PoE2.";
+        SwitchCurrency.ToolTip="Waymark checks one game screenshot before pressing Enter to accept the orb. You confirm the listing in PoE2.";
         SwitchCurrency.Visibility=CurrencyStep.Visibility=Visibility.Visible;
         SwitchCurrency.IsEnabled=true;
         SideScroll.ScrollToHome();
@@ -602,8 +602,8 @@ public partial class TradingView
         ReleaseEditor();
         SwitchCurrency.Visibility=Visibility.Collapsed;
         var price=choice.Price;
-        CurrencyHelp.Text=moved ? $"Check the amount and currency in PoE2. Accept the highlighted {Ask.Units[price.Unit]} if needed, then confirm {price.AmountText} {price.Unit}." :
-            $"Currency switch stopped. Check the amount and select {Ask.Units[price.Unit]} manually before confirming in PoE2.";
+        CurrencyHelp.Text=moved ? $"Check that the closed dropdown shows {Ask.Units[price.Unit]}. Choose List Item in PoE2 only if you want to list for {price.AmountText} {price.Unit}." :
+            $"Currency switch stopped. Select {Ask.Units[price.Unit]} manually and check the amount before listing in PoE2.";
         OfferHistoryUpdate(choice);
     }
     private void OfferHistoryUpdate(Suggestion s)

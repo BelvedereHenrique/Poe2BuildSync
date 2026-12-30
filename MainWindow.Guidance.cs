@@ -217,7 +217,7 @@ public partial class MainWindow
             }
             else if (view.Mode==Trading.TradePanel.Sell)
             {
-                steps.Add(new(()=>view.SideTips,"Reprice a listing",$"Hover a priced item in your merchant tab. Hold {view.ItemKey} to track it or tap to open its price editor. Set submits immediately. For another currency, click Fill, then Switch. Check the orb and confirm in PoE2.",true));
+                steps.Add(new(()=>view.SideTips,"Reprice a listing",$"Hover a priced item in your merchant tab. Hold {view.ItemKey} to track it or tap to open its price editor. Set submits immediately. For another currency, click Fill, then Switch. Waymark checks the dropdown once and accepts the orb. You confirm the listing in PoE2.",true));
                 steps.Add(new(()=>view.SideList,"Find a listing", (view.InGame
                     ? "With your merchant tab open, click a name to replace the search in PoE2."
                     : "Click a name to copy it. In the game sidebar, the same click fills merchant search.")+
