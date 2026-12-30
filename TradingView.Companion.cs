@@ -24,6 +24,7 @@ public partial class TradingView
     private MerchantItem? _hovered;
     private Listing? _matched;
     private RateQuote? _quickQuote;
+    private MerchantEditor? _liveEditor;
     private int _sort;
     private bool _ascending;
     private bool _updatingCard;
@@ -32,6 +33,7 @@ public partial class TradingView
 
     private void InitializeCompanion()
     {
+        IsVisibleChanged+=(_,_)=>{ if (!IsVisible) _liveEditor?.Invalidate(); };
         QuickCut.ItemsSource=Cut.ItemsSource;
         QuickCut.SelectedIndex=1;
         JournalFilter.ItemsSource=new[]{"All trades","Sales","Purchases","Exchange"};
@@ -111,7 +113,7 @@ public partial class TradingView
                 ? Ink("Gold") : System.Windows.Media.Brushes.Transparent;
         SideTips.Text=mode switch
         {
-            TradePanel.Sell=>$"Hover a listing. Tap {ItemKey} for prices or hold to track. "+
+            TradePanel.Sell=>$"Hover a listing. Tap {ItemKey} to open its price editor or hold to track. "+
                 (InGame ? "Click a name to fill merchant search." : "Click a name to copy it."),
             TradePanel.Buy=>$"Hover an offer and tap {ItemKey}. Confirm the amount only after you buy it.",
             _=>$"Select a number in PoE2. Tap {ItemKey} for I pay or hold for I receive."
@@ -150,6 +152,7 @@ public partial class TradingView
     private void Back_Click(object sender,RoutedEventArgs e)=>OpenSide(Mode);
     private void ResetCard()
     {
+        ReleaseEditor();
         TakeRequest();
         _hovered=null;
         _matched=null;
@@ -272,7 +275,7 @@ public partial class TradingView
         if (paste && InGame) SendToGame?.Invoke(TradeInput.PasteAmount);
     }
 
-    internal void Hover(string? raw,bool held)
+    internal void Hover(string? raw,bool held,Func<Ask,MerchantEditor?>? openEditor=null)
     {
         if (_scope==null) return;
         if (Mode==TradePanel.Exchange)
@@ -292,6 +295,31 @@ public partial class TradingView
         var same=matches.Where(l=>l.Last.Price==item.Price).ToArray();
         var selected=matches.Length==1 ? matches[0] : same.Length==1 ? same[0] : null;
         ShowCard(item,Mode==TradePanel.Buy ? [] : matches,selected);
+        if (openEditor==null || !MerchantEditor.Eligible(Mode,held,InGame,item.Price) ||
+            QuickPrices.Visibility!=Visibility.Visible) return;
+        _liveEditor=openEditor(item.Price!);
+        if (_liveEditor==null)
+        {
+            Notice($"Preview only. Keep the pointer over the listing and tap {ItemKey} again from Selling.");
+            return;
+        }
+        _liveEditor.Invalidated+=EditorInvalidated;
+        DrawCuts();
+    }
+
+    private void ReleaseEditor()
+    {
+        if (_liveEditor==null) return;
+        _liveEditor.Invalidated-=EditorInvalidated;
+        _liveEditor.Dispose();
+        _liveEditor=null;
+        Cuts.IsEnabled=true;
+    }
+    private void EditorInvalidated()
+    {
+        ReleaseEditor();
+        DrawCuts();
+        Notice("Preview only. Check the game editor before making changes.");
     }
     private static TradeEntry Create(MerchantItem item,EntryKind kind)=>new(Guid.NewGuid(),1,kind,
         DateTimeOffset.UtcNow,item.Price!,item.Name,item.Base,item.Fingerprint,Zone:TimeZoneInfo.Local.Id);
@@ -401,6 +429,7 @@ public partial class TradingView
     }
     private void StopCard(Listing listing)
     {
+        ReleaseEditor();
         CardActions.Children.Clear();
         QuickPrices.Visibility=Visibility.Collapsed;
         CardActions.Children.Add(ActionButton("Stop tracking without a sale",()=>UpdateListing(listing,listing.Last.Price,true)));
@@ -440,6 +469,11 @@ public partial class TradingView
         if (_hovered?.Price is not {} price || _scope==null || QuickPrices.Visibility!=Visibility.Visible ||
             QuickOther.SelectedItem is not string other) return;
         Cuts.Children.Clear();
+        bool live=_liveEditor is {Available:true};
+        PriceHint.Text=live ? $"Check that PoE2 shows {price.Label}. Set confirms immediately. Fill leaves the currency and confirmation to you." :
+            InGame ? "Preview only. Click to copy. Right-click to paste into a selected field." :
+            "Click a price to copy its amount. Confirm the price in PoE2.";
+        PriceHint.Foreground=Ink(live ? "Gold" : "Muted");
         _quickQuote=null;
         QuickRateLabel.Text=$"{other} / {price.Unit}";
         decimal floor=0;
@@ -456,9 +490,12 @@ public partial class TradingView
         if (options.Length==0) QuickSource.Text+=" No lower whole price available.";
         foreach (var s in options)
         {
-            var button=ActionButton("",()=>ChooseCut(s,false));
+            var editor=_liveEditor;
+            bool instant=live && s.Price.Unit==price.Unit;
+            var button=ActionButton("",()=>ChooseCut(s,false,editor));
             var content=new StackPanel();
-            content.Children.Add(Label($"{s.Price.AmountText} {s.Price.Unit}","Gold",15));
+            var verb=live ? instant ? "Set " : "Fill " : "";
+            content.Children.Add(Label($"{verb}{s.Price.AmountText} {s.Price.Unit}","Gold",15));
             content.Children.Add(Label($"−{s.Cut:0.##}%",s.Distorted ? "Pending" : "Muted",12));
             button.Content=content;
             if (Cuts.Children.Count==0)
@@ -468,15 +505,57 @@ public partial class TradingView
             }
             button.Margin=new Thickness(0,0,4,4);
             button.Tag=s;
-            button.ToolTip=$"Copy {s.Price.Label}   ·   Target −{s.Target}%\nRight-click to paste into a selected field.";
-            button.PreviewMouseRightButtonUp+=(_,e)=>{e.Handled=true;ChooseCut(s,true);};
+            button.ToolTip=instant ? $"Submit {s.Price.Label} in PoE2 now. Right-click to copy only." :
+                live ? $"Fill {s.Price.AmountText}. Switch to {s.Price.Unit} and confirm in PoE2. Right-click to copy only." :
+                $"Copy {s.Price.Label}   ·   Target −{s.Target}%\nRight-click to paste into a selected field.";
+            button.PreviewMouseRightButtonUp+=(_,e)=>{e.Handled=true;ChooseCut(s,true,editor);};
             Cuts.Children.Add(button);
         }
     }
-    private void ChooseCut(Suggestion s,bool paste)
+    private async void ChooseCut(Suggestion s,bool rightClick,MerchantEditor? editor)
     {
+        if (editor!=_liveEditor || !Cuts.IsEnabled || !Cuts.Children.OfType<Button>().Any(b=>ReferenceEquals(b.Tag,s))) return;
         if (s.Quote is {Current:false}) {DrawCuts();Notice("Rate expired. Refresh and review the price.");return;}
-        Transfer(s.Price.AmountText,s.Price.Label,paste);
+        if (editor!=null)
+        {
+            if (rightClick)
+            {
+                if (CopyValue(s.Price.AmountText)) Notice($"Copied {s.Price.Label}. No price submitted.");
+                return;
+            }
+            if (!editor.Available || !InGame || Mode!=TradePanel.Sell || !PointerCard) {EditorInvalidated();return;}
+            Cuts.IsEnabled=false;
+            PriceResult result;
+            try { result=await editor.ApplyAsync(s); }
+            catch (OperationCanceledException) { result=PriceResult.Canceled; }
+            if (_liveEditor!=editor) return;
+            ReleaseEditor();
+            if (result==PriceResult.Submitted)
+            {
+                var itemName=_hovered!.Name;
+                if (_matched is {} match)
+                {
+                    var change=match.Next(s.Price,DateTimeOffset.UtcNow) with {Evidence=MerchantEditor.SubmissionEvidence};
+                    if (!Save(change,Guid.NewGuid()))
+                    {
+                        DrawCuts();
+                        Notice($"Submitted {s.Price.Label}. Could not update local history. Check PoE2 before retrying.");
+                        return;
+                    }
+                    SyncListing();
+                }
+                OpenSide(TradePanel.Sell,$"Submitted {s.Price.Label} for {itemName}. Check the listing in PoE2.");
+                return;
+            }
+            DrawCuts();
+            if (result==PriceResult.Canceled)
+            {
+                Notice("No price submitted. Check the editor in PoE2 and try again.");
+                return;
+            }
+            Notice($"Amount entered. Check {s.Price.Unit} and confirm in PoE2 yourself.");
+        }
+        else Transfer(s.Price.AmountText,s.Price.Label,rightClick);
         if (_matched is {} l)
         {
             CardActions.Children.Clear();

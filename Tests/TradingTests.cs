@@ -170,7 +170,95 @@ public class TradingTests : IDisposable
         desk.Hover(offer,true);
         Assert.Single(desk.Events);
         Assert.True(desk.PointerCard);
+        desk.InGame=true;
+        var sent=new List<string>();
+        MerchantEditor Fake(Ask price)=>new(price,()=>Task.FromResult(true),()=>true,
+            n=>{sent.Add(n);return true;},()=>{sent.Add("Enter");return true;});
+        desk.OpenSide(TradePanel.Sell);
+        desk.Hover(offer,false,Fake);
+        desk.QuickRate.Text="100";
+        pump();
+        shot("merchant-live-editor");
+        Button Option(string unit)=>desk.Cuts.Children.OfType<Button>().First(b=>((Suggestion)b.Tag).Price.Unit==unit);
+        Click(Option("Ex"));
+        Assert.Equal(new[]{"180"},sent);
+        Assert.Single(desk.Events);
+        Assert.Contains("confirm in PoE2",desk.Feedback.Text);
+        desk.OpenSide(TradePanel.Sell);
+        desk.Hover(offer,false,Fake);
+        var set=Option("Div");
+        // Raise the clicks through WPF so the asynchronous submit resumes on the UI thread.
+        var clicks=set.Dispatcher.InvokeAsync(()=>
+        {
+            set.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            set.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        });
+        var wait=System.Diagnostics.Stopwatch.StartNew();
+        while (desk.PointerCard && wait.ElapsedMilliseconds<2000) { Thread.Sleep(10);pump(); }
+        Assert.True(clicks.Task.IsCompletedSuccessfully);
+        Assert.Equal(new[]{"180","1","Enter"},sent);
+        Assert.False(desk.PointerCard);
+        Assert.Equal(2,desk.Events.Length);
+        Assert.Equal(new Ask(1,"Div"),desk.Events.Last().Price);
+        Assert.Contains("Submitted",desk.Events.Last().Evidence);
+        Assert.Contains("Submitted",desk.Feedback.Text);
+        desk.Hover(offer,false);
+        Click(Option("Div"));
+        Assert.Equal("1",copies.Last());
+        Assert.Equal(3,sent.Count);
+        desk.OpenSide(TradePanel.Buy);
+        desk.Hover(offer,false,_=>throw new Exception("Purchases must not open the editor"));
+        desk.OpenSide(TradePanel.Sell);
+        desk.Hover(offer,true,_=>throw new Exception("Holding F7 must only track"));
+        desk.Hover(InspectDataTests.Quill,false,_=>throw new Exception("No price note"));
         shell.Children.Remove(desk);
+    }
+
+    [Fact]
+    public async Task RepriceUsesLiveCurrencyAndSendsEnterOnlyOnce()
+    {
+        var original=new Ask(5,"Chaos",Negotiable:true);
+        Assert.True(MerchantEditor.Eligible(TradePanel.Sell,false,true,original));
+        Assert.False(MerchantEditor.Eligible(TradePanel.Exchange,false,true,original));
+        Assert.False(MerchantEditor.Eligible(TradePanel.Sell,false,false,original));
+        Assert.False(MerchantEditor.Eligible(TradePanel.Sell,false,true,original with {Lot=3}));
+        var price=Suggestion.Ladder(original,10,0).First();
+        var calls=new List<string>();
+        MerchantEditor Editor()=>new(original,()=>Task.FromResult(true),()=>true,
+            amount=>{calls.Add(amount);return true;},()=>{calls.Add("Enter");return true;});
+        using var editor=Editor();
+        var first=editor.ApplyAsync(price);
+        Assert.Equal(PriceResult.Canceled,await editor.ApplyAsync(price));
+        Assert.Equal(PriceResult.Submitted,await first);
+        Assert.Equal(new[]{"4","Enter"},calls);
+        calls.Clear();
+        using var cross=Editor();
+        var ex=Suggestion.Ladder(original,10,0,new("Chaos","Ex",10,"Test",1,null)).First();
+        Assert.Equal(PriceResult.Filled,await cross.ApplyAsync(ex));
+        Assert.Equal(new[]{"45"},calls);
+        calls.Clear();
+        using var expired=Editor();
+        Assert.Equal(PriceResult.Canceled,await expired.ApplyAsync(ex with {Quote=ex.Quote! with {Hour=0}}));
+        Assert.Empty(calls);
+    }
+
+    [Fact]
+    public async Task NeverConfirmWhenThePriceDialogIsStaleOrInputFailed()
+    {
+        var original=new Ask(20,"Ex");
+        var choice=Suggestion.Ladder(original,10,0).First();
+        bool Unexpected()=>throw new Exception("Unexpected Enter");
+        using var blocked=new MerchantEditor(original,()=>Task.FromResult(false),()=>true,_=>Unexpected(),Unexpected);
+        Assert.Equal(PriceResult.Canceled,await blocked.ApplyAsync(choice));
+        using var noPaste=new MerchantEditor(original,()=>Task.FromResult(true),()=>true,_=>false,Unexpected);
+        Assert.Equal(PriceResult.Canceled,await noPaste.ApplyAsync(choice));
+        bool valid=true;
+        using var changed=new MerchantEditor(original,()=>Task.FromResult(true),()=>valid,_=>{valid=false;return true;},Unexpected);
+        Assert.Equal(PriceResult.Filled,await changed.ApplyAsync(choice));
+        using var closed=new MerchantEditor(original,()=>Task.FromResult(true),()=>true,_=>true,Unexpected);
+        var pending=closed.ApplyAsync(choice);
+        closed.Invalidate();
+        Assert.Equal(PriceResult.Filled,await pending);
     }
 
     [Fact]

@@ -217,7 +217,7 @@ public partial class MainWindow
             }
             else if (view.Mode==Trading.TradePanel.Sell)
             {
-                steps.Add(new(()=>view.SideTips,"Check a listing",$"Hover a priced item in your merchant tab. Hold {view.ItemKey} for half a second to track it or tap for quick prices. Waymark reads the copied item once.",true));
+                steps.Add(new(()=>view.SideTips,"Reprice a listing",$"Hover a priced item in your merchant tab. Hold {view.ItemKey} to track it. Tap to open its price editor. Set submits a same-currency price immediately. Fill leaves confirmation to you.",true));
                 steps.Add(new(()=>view.SideList,"Find a listing", (view.InGame
                     ? "With your merchant tab open, click a name to replace the search in PoE2."
                     : "Click a name to copy it. In the game sidebar, the same click fills merchant search.")+

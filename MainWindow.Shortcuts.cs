@@ -24,7 +24,7 @@ public partial class MainWindow
                 OverlayAction.PriceCheck => "Price check",
                 OverlayAction.Inspect => "Inspect item or refresh pinned copy",
                 OverlayAction.TradePanel => "Trading sidebar or calibrated screen check",
-                OverlayAction.TradeItem => "Copy merchant item or selected exchange amount",
+                OverlayAction.TradeItem => "Open merchant price editor, hold to track, or copy exchange amount",
                 OverlayAction.CraftOfExile => "Import item into Craft of Exile 2",
                 OverlayAction.Crafting => "Toggle Crafting",
                 OverlayAction.Launcher => "Open tool launcher",

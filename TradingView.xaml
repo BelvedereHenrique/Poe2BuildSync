@@ -117,8 +117,8 @@
                   <TextBox x:Name="QuickRate" Width="85" Margin="5,0" TextChanged="Quick_Changed" AutomationProperties.Name="Manual conversion rate"/>
                 </WrapPanel>
                 <TextBlock x:Name="QuickSource" Style="{StaticResource Hint}" Margin="0,5,0,7" FontSize="12"/>
+                <TextBlock x:Name="PriceHint" Style="{StaticResource Hint}" Margin="0,0,0,7"/>
                 <UniformGrid Columns="3" x:Name="Cuts"/>
-                <TextBlock Style="{StaticResource Hint}" Text="Click a price to copy its amount. Right-click to paste into a selected game field. Set the currency and confirm in PoE2." Margin="0,6"/>
               </StackPanel>
               <StackPanel x:Name="Trail"/>
             </StackPanel>

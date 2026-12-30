@@ -8,6 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Threading;
 using Microsoft.Data.Sqlite;
 using Poe2BuildSync.Crafting;
+using Poe2BuildSync.Services;
 using Poe2BuildSync.Trading;
 using Listing=Poe2BuildSync.Trading.Listing;
 using Button=System.Windows.Controls.Button;
@@ -368,6 +369,7 @@ public partial class TradingView : UserControl
         {
             string action=e.Kind switch { EntryKind.Start=>"Tracked",EntryKind.Stop=>"Stopped",EntryKind.Change=>"Changed",
                 EntryKind.Relist=>"Relisted",EntryKind.Sale=>e.Status==FlowStatus.Corrected ? "Sale reversed" : "Sold",_=>"Rechecked" };
+            if (e.Evidence==MerchantEditor.SubmissionEvidence) action="Submitted";
             var line=new DockPanel {Margin=new Thickness(0,4,0,4)};
             var price=Label(e.Price.Label,"Text",14);
             if (e.Evidence.Length>0) price.ToolTip=e.Evidence;

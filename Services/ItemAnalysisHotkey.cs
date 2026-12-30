@@ -8,7 +8,7 @@ namespace Poe2BuildSync.Services;
 
 internal enum TradeInput { FindItem, PasteAmount }
 
-internal sealed class ItemAnalysisHotkey(Dispatcher dispatcher,
+internal sealed partial class ItemAnalysisHotkey(Dispatcher dispatcher,
     Func<OverlayAction, IntPtr, bool> acceptsShortcut, Action<OverlayAction, IntPtr> invoke) : IDisposable
 {
     private const int LowLevelKeyboardHook = 13;
@@ -46,6 +46,7 @@ internal sealed class ItemAnalysisHotkey(Dispatcher dispatcher,
 
     public void Dispose()
     {
+        EndPriceWatch();
         if (_hook == IntPtr.Zero) return;
         if (!UnhookWindowsHookEx(_hook)) return;
         _hook = IntPtr.Zero;
@@ -62,6 +63,8 @@ internal sealed class ItemAnalysisHotkey(Dispatcher dispatcher,
             if ((input.Flags & injected) != 0) return CallNextHookEx(IntPtr.Zero, code, message, data);
             int key=(int)input.Key;
             bool up=(input.Flags & keyUp)!=0;
+            if (!up && _priceWatch!=null && GetForegroundWindow()!=_priceOverlay)
+                InvalidatePriceWatch();
             if (key is 0xA4 or 0xA5 && _altHeld==up)
             {
                 _altHeld=!up;
@@ -227,21 +230,25 @@ internal sealed class ItemAnalysisHotkey(Dispatcher dispatcher,
 
     internal static uint ClipboardVersion=>GetClipboardSequenceNumber();
 
+    private static bool TradeReady(IntPtr game)=>
+        !IsDown(Control) && !IsDown(Shift) && !IsDown(Alt) && !IsDown(0x5B) && !IsDown(0x5C) &&
+        IsGameWindow(game) && IsForeground(game);
+
+    private static bool SendControlKeys(string letters)
+    {
+        var keys=new List<Input>{KeyInput(Control)};
+        foreach (char key in letters)
+        {
+            keys.Add(KeyInput(key));
+            keys.Add(KeyInput(key,up:true));
+        }
+        keys.Add(KeyInput(Control,up:true));
+        return SendInput((uint)keys.Count,keys.ToArray(),Marshal.SizeOf<Input>())==keys.Count;
+    }
+
     internal static Task<bool> SendTradeInputAsync(IntPtr game,TradeInput action,Func<bool> current,CancellationToken token)
     {
-        bool Ready()=>current() && !IsDown(Control) && !IsDown(Shift) && !IsDown(Alt) &&
-            !IsDown(0x5B) && !IsDown(0x5C) && IsGameWindow(game) && IsForeground(game);
-        bool SendControlKeys(string letters)
-        {
-            var keys=new List<Input>{KeyInput(Control)};
-            foreach (char key in letters)
-            {
-                keys.Add(KeyInput(key));
-                keys.Add(KeyInput(key,up:true));
-            }
-            keys.Add(KeyInput(Control,up:true));
-            return SendInput((uint)keys.Count,keys.ToArray(),Marshal.SizeOf<Input>())==keys.Count;
-        }
+        bool Ready()=>current() && TradeReady(game);
         return FillTradeFieldAsync(action,Ready,SendControlKeys,token);
     }
 

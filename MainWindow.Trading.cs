@@ -75,6 +75,10 @@ public partial class MainWindow
         var request=trading.TakeRequest();
         var mode=trading.Mode;
         bool current=trading.IsVisible && trading.Compact;
+        var pointer=Forms.Cursor.Position;
+        bool pricing=item && current && trading.InGame && overlay.DashboardAnchor==game && !trading.PointerCard &&
+            mode==TradePanel.Sell && !held && !overlay.Guide.Active && !overlay.Wheel.IsVisible &&
+            ItemAnalysisHotkey.OverGame(game,pointer);
         _capturingItem=true;
         _scan.Cancel();
         try
@@ -95,7 +99,21 @@ public partial class MainWindow
             if (item)
             {
                 var raw=await ItemAnalysisHotkey.CopyItemTextAsync(game,token);
-                show=()=>trading.Hover(raw,held);
+                var copiedAt=Environment.TickCount64;
+                var version=ItemAnalysisHotkey.ClipboardVersion;
+                MerchantEditor? OpenEditor(Ask original)
+                {
+                    if (!Ready() || Environment.TickCount64-copiedAt>1000 || version==0 ||
+                        version!=ItemAnalysisHotkey.ClipboardVersion || !ItemAnalysisOverlay.ClientArea(game).Contains(pointer))
+                        return null;
+                    bool Live()=>!_exiting && !_changingProfile && _analysisOverlay==overlay &&
+                        overlay.IsVisible && overlay.DashboardAnchor==game && profile.Id==_settings.ActiveProfileId &&
+                        league==_settings.EffectiveLeague && trading.IsVisible && trading.InGame && trading.PointerCard &&
+                        trading.Mode==TradePanel.Sell && !overlay.Guide.Active && !overlay.Wheel.IsVisible;
+                    return _analysisHotkey?.OpenMerchantEditor(game,new WindowInteropHelper(overlay).Handle,
+                        pointer,original,Live,token);
+                }
+                show=()=>trading.Hover(raw,held,pricing ? OpenEditor : null);
             }
             else
             {
