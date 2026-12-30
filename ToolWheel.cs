@@ -13,7 +13,7 @@ using MediaBrush = System.Windows.Media.Brush;
 
 namespace Poe2BuildSync;
 
-internal enum ToolPage { Price, Analysis, Gear, Crafting, Tablets, Builds, Settings, Home, Inspect, Trading }
+internal enum ToolPage { Price, Analysis, Gear, Crafting, Tablets, Builds, Settings, Home, Inspect, Trading, Loot, Rewards, Trials, Campaign }
 
 public sealed class ToolWheel : Canvas
 {
@@ -50,7 +50,9 @@ public sealed class ToolWheel : Canvas
         (ToolPage.Gear,"Gear","\uEA18"),(ToolPage.Crafting,"Crafting","\uE90F"),
         (ToolPage.Tablets,"Tablets","\uE8A1"),(ToolPage.Builds,"Build Sync","\uE895"),
         (ToolPage.Settings,"Settings","\uE713"),(ToolPage.Home,"Home","\uE80F"),
-        (ToolPage.Inspect,"Inspect","\uE721"),(ToolPage.Trading,"Trading","\uE8FD")
+        (ToolPage.Inspect,"Inspect","\uE721"),(ToolPage.Trading,"Trading","\uE8FD"),
+        (ToolPage.Loot,"Stash prices","\uE7B8"),(ToolPage.Rewards,"Remnants","\uE7C1"),
+        (ToolPage.Trials,"Sekhemas","\uE8F0"),(ToolPage.Campaign,"Campaign","\uE707")
     ];
     private readonly Button[] _buttons;
     private readonly Button _cancel;

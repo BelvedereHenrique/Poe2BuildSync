@@ -17,10 +17,15 @@ internal sealed class TrialsWindow : Window
     private readonly DispatcherTimer _watch=new(){Interval=TimeSpan.FromMilliseconds(150)};
     internal bool Owns(IntPtr window)=>window!=IntPtr.Zero && window==new WindowInteropHelper(this).Handle;
 
-    internal TrialsWindow(IntPtr game,Rectangle area)
+    private readonly Rectangle _bounds;
+    internal TrialsWindow(IntPtr game,Rectangle area, Models.AppSettings? preferences = null)
     {
         Game=game;
         _area=area;
+        preferences ??= new();
+        Opacity = Math.Clamp(preferences.OverlayOpacity,70,100) / 100d;
+        _bounds = ItemAnalysisOverlay.WorkBounds(area,area,preferences.OverlayInset);
+        _ = new GameTourShade(this, Guide, () => Game, () => preferences.ReduceMotion);
         WindowStyle=WindowStyle.None;
         ResizeMode=ResizeMode.NoResize;
         ShowActivated=ShowInTaskbar=false;
@@ -49,7 +54,7 @@ internal sealed class TrialsWindow : Window
     internal void Present()
     {
         var handle=new WindowInteropHelper(this).EnsureHandle();
-        double scale=Math.Min(_area.Width*.91/Width,_area.Height*.90/Height);
+        double scale=Math.Min(_bounds.Width*.91/Width,_bounds.Height*.90/Height);
         int w=(int)(Width*scale), h=(int)(Height*scale);
         Show();
         if(!SetWindowPos(handle,new IntPtr(-1),_area.Left+(_area.Width-w)/2,_area.Top+(_area.Height-h)/2,w,h,0x10))

@@ -390,6 +390,27 @@ public class CraftingTests
                     Assert.Contains("Runic Ward: 85", saved.Details.Current!.Item.Properties);
                 }
                 var overlay = new ItemAnalysisOverlay();
+                overlay.SetShortcuts(a => a == OverlayAction.TrialMap ? "Ctrl+J" : OverlayShortcut.Defaults[a]);
+                Assert.Contains("Ctrl+J", overlay.TrialsLink.Content.ToString());
+                Assert.Contains("F9", overlay.ToolsButton.Content.ToString());
+                overlay.Preferences.LauncherOrder = ["Loot","Rewards","Campaign","Trials"];
+                overlay.Preferences.CompactToolbar = true;
+                overlay.SetInterfaceSize(100);
+                var gameTools = new List<OverlayAction>();
+                overlay.GameToolRequested += gameTools.Add;
+                foreach (var b in new[] { overlay.StashButton, overlay.RewardsButton, overlay.CampaignButton, overlay.TrialsButton })
+                {
+                    Assert.Contains(b, overlay.NavigationBar.Children.OfType<Button>());
+                    b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                }
+                Assert.Equal(new[]{ OverlayAction.Stash, OverlayAction.Rewards, OverlayAction.Campaign, OverlayAction.TrialMap }, gameTools);
+                overlay.Preferences.CompactToolbar = false;
+                overlay.SetInterfaceSize(100);
+                Assert.DoesNotContain(overlay.StashButton,overlay.NavigationBar.Children.OfType<Button>());
+                int replay = 0;
+                overlay.ReplayRequested += () => replay++;
+                overlay.ReplayGuide.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert.Equal(1,replay);
                 var priceRequests = 0;
                 var buildRequests = 0;
                 overlay.PriceRequested += () => priceRequests++;
@@ -410,6 +431,14 @@ public class CraftingTests
                     filter => filter.IsChecked == true && filter.Tag is PriceFilter { Field: "type" });
                 var previousCards = new[] {new PriceListingCard(Assert.Single(TradeMarket.ParseListings(PriceCheckTests.DetailedListing)))};
                 overlay.PriceCheck.Results.ItemsSource = previousCards;
+                Assert.True(overlay.PriceCheck.CanResume(InspectionTests.Boots,"Standard"));
+                Assert.False(overlay.PriceCheck.CanResume(InspectionTests.Boots,"Another league"));
+                Assert.False(overlay.PriceCheck.CanResume("Different item","Standard"));
+                Assert.False(overlay.PriceCheck.CanResume(null,"Standard"));
+                var existingFilter = overlay.PriceCheck.Filters.Children[0];
+                overlay.PriceCheck.ShowItem(InspectionTests.Boots,"Standard",resume:true);
+                Assert.Same(previousCards,overlay.PriceCheck.Results.ItemsSource);
+                Assert.Same(existingFilter,overlay.PriceCheck.Filters.Children[0]);
                 var pending = new TaskCompletionSource<MarketCheck>();
                 var waiting = overlay.PriceCheck.SearchAsync((_,_,_,_,_)=>pending.Task);
                 Assert.Equal(Visibility.Visible,overlay.PriceCheck.MarketLoader.Visibility);
@@ -517,11 +546,21 @@ public class CraftingTests
                 overlay.SizeForViewport(1360, 960, true);
                 Assert.Equal(ScrollBarVisibility.Disabled, overlay.PageScroll.VerticalScrollBarVisibility);
                 Assert.Equal(0, overlay.PageBody.MinHeight);
+                overlay.ShortcutWarning.Visibility = Visibility.Collapsed;
                 var frame = overlay.OverlayFrame;
                 frame.Measure(new Size(overlay.Width, overlay.Height));
                 frame.Arrange(new Rect(0, 0, overlay.Width, overlay.Height));
                 frame.UpdateLayout();
                 var price = overlay.PriceCheck;
+                if (Environment.GetEnvironmentVariable("WAYMARK_GUIDE_RENDER") is {Length:>0} folder)
+                {
+                    var target = new RenderTargetBitmap((int)overlay.Width,(int)overlay.Height,96,96,PixelFormats.Pbgra32);
+                    target.Render(frame);
+                    var png = new PngBitmapEncoder();
+                    png.Frames.Add(BitmapFrame.Create(target));
+                    using var file = File.Create(Path.Combine(folder,"overlay-price.png"));
+                    png.Save(file);
+                }
                 var close = overlay.CloseOverlayButton;
                 var corner = close.TranslatePoint(new Point(close.ActualWidth, 0), frame);
                 Assert.InRange(frame.ActualWidth - corner.X, 0, 12);

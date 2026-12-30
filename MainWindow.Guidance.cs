@@ -24,7 +24,12 @@ public partial class MainWindow
         Tour.SkipAll += DisableGuidance;
         Wheel.Selected += page =>
         {
-            if (FindName("Nav"+page) is RadioButton nav) nav.IsChecked=true;
+            if (page is ToolPage.Loot or ToolPage.Rewards)
+            {
+                NavLoot.IsChecked = true;
+                DesktopLoot.Switch(page == ToolPage.Rewards);
+            }
+            else if (FindName("Nav"+page) is RadioButton nav) nav.IsChecked=true;
         };
         PreviewKeyDown += (_,e) =>
         {
@@ -39,7 +44,7 @@ public partial class MainWindow
                 if(!e.IsRepeat) Wheel_Click(this,new());
             }
         };
-        Deactivated += (_,_)=>Wheel.Hide();
+        Deactivated += (_,_)=> { Wheel.Hide(); ShortcutEditors.CancelCapture(); };
     }
 
     private void Wheel_Click(object sender,RoutedEventArgs e)
@@ -204,7 +209,8 @@ public partial class MainWindow
             Tip(SizePicker,"Choose a comfortable size","The same size applies to the desktop and in-game tools."),
             Tip(LauncherEditor,"Arrange your tools","Swap positions in Arrange tools. Preview opens a practice launcher, so you can test it without leaving Settings."),
             Tip(DisplaySample,"Preview the display","Try an accent, spacing or contrast setting. Apply display and launcher saves your changes. Undo edits restores the saved choices."),
-            Tip(ShortcutEditors,"Set your shortcuts","Press a combination in a shortcut box. Save after checking for conflicts."),
+            Tip(ShortcutEditors.Keycap(OverlayAction.PriceCheck),"Record a shortcut","Click a shortcut, then press the new keys together. Esc cancels. If two actions use the same shortcut, change one or swap their keys."),
+            Tip(ShortcutEditors.Save,"Apply the new keys","Save shortcuts updates the game controls and hints immediately. Undo edits keeps your saved keys."),
             Tip(PriceLeaguePicker,"Set the trade league","Keep a shared league or choose a separate one for the active character."),
             ..UpdateSteps()
         ] : NavBuilds.IsChecked==true ?
@@ -215,7 +221,7 @@ public partial class MainWindow
         ] :
         [
             Tip(AnalysisVariantBox,"Select a build variant","Choose the equipment you want to compare against."),
-            Tip(AnalysisItemText,"Compare a drop","Hover over an item in game and press "+Shortcut(OverlayAction.Analyze)+" to compare it with your build."),
+            Tip(AnalysisItemText,"Compare a drop","Choose Use last price check when available, paste an item, or press "+Shortcut(OverlayAction.Analyze)+" over a drop in game."),
             Tip(AnalysisResult,"Read the comparison","Look for the modifiers that match your build and check what you would give up."),
             Tip(DashboardButton,"View equipped gear","Open Gear to manage saved equipment for each character.")
         ];
@@ -301,11 +307,11 @@ public partial class MainWindow
     {
         overlay.Preferences=_settings;
         overlay.Guide.SkipAll+=DisableGuidance;
-        void Open()
+        void Open(bool replay)
         {
             overlay.Guide.Stop();
             overlay.Wheel.Hide();
-            if (_settings.ToursDisabled || !overlay.IsVisible) return;
+            if ((!replay && _settings.ToursDisabled) || !overlay.IsVisible) return;
             if (overlay.Trading.IsVisible && overlay.PageBody.Children.Contains(overlay.Trading))
                 overlay.Trading.StartTradingTour(overlay.Guide,_settings.ReduceMotion);
             else if (overlay.Inspector.IsVisible)
@@ -318,6 +324,7 @@ public partial class MainWindow
             }
             else if (overlay.StartPanel.IsVisible)
                 overlay.Guide.Start([Tip(overlay.PriceButton,"Price Check","Open a recent check or hover an item and press "+Shortcut(OverlayAction.PriceCheck)+"."),
+                    Tip(overlay.StashLink,"Use the visible game panel","Open your stash, Runic Remnants or the Sekhemas map in game first, then choose its tool. Campaign opens your guide directly."),
                     Tip(overlay.CraftingButton,"Plan a craft","Set your targets or resume a saved project.")],_settings.ReduceMotion);
             else if (overlay.ItemPanel.IsVisible)
                 overlay.Guide.Start([Tip(overlay.ItemText,"Compare an item","Check that Waymark detected the correct item."),
@@ -325,7 +332,8 @@ public partial class MainWindow
                     Tip(overlay.SaveSlot,"Choose the equipment slot","Only save items you actually equipped.")],_settings.ReduceMotion);
             else ToolGuide(overlay.Guide,overlay);
         }
-        overlay.PageShown+=Open;
+        overlay.PageShown+=()=>Open(false);
+        overlay.ReplayRequested+=()=>Open(true);
         // Explicit replay remains available after Skip all. Tab changes use the
         // shorter contextual guides instead of restarting the whole walkthrough.
         overlay.Trading.ReplayRequested+=()=>
@@ -364,7 +372,7 @@ public partial class MainWindow
                 },System.Windows.Threading.DispatcherPriority.Loaded);
             };
         overlay.Crafting.SectionChanged+=_=> {
-            if (overlay.CraftingOpen) Open();
+            if (overlay.CraftingOpen) Open(false);
             else if (!_changingSection && DesktopHost.Children.Contains(overlay.Crafting) && !_settings.ToursDisabled)
                 ToolGuide(Guide,overlay);
         };

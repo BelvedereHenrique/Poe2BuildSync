@@ -50,7 +50,7 @@
   </UserControl.Resources>
   <DockPanel>
     <StackPanel DockPanel.Dock="Top">
-      <TextBlock Text="Gear dashboard" FontFamily="{StaticResource SerifFont}" FontSize="28" Foreground="{StaticResource GoldBrush}"/>
+      <TextBlock Text="Gear" FontFamily="{StaticResource SerifFont}" FontSize="28" Foreground="{StaticResource GoldBrush}"/>
       <WrapPanel Margin="0,8,0,0">
         <TextBlock Text="Character" VerticalAlignment="Center" Margin="0,0,8,0"/>
         <ComboBox x:Name="Profiles" Style="{StaticResource VariantPicker}" ItemTemplate="{StaticResource Choice}"
@@ -78,10 +78,10 @@
         <RadioButton x:Name="All" Style="{StaticResource NavButton}" Content="All attributes" Checked="View_Changed"/>
       </WrapPanel>
       <WrapPanel Margin="0,0,0,8">
-        <TextBlock Text="✓ Met" Foreground="#68DBAC" Margin="0,0,12,0"/>
-        <TextBlock Text="↓ Below target" Foreground="#FFD363" Margin="0,0,12,0"/>
-        <TextBlock Text="× Missing" Foreground="#FF818A" Margin="0,0,12,0"/>
-        <TextBlock Text="○ Uninspected" Foreground="#AAAEBF"/>
+        <TextBlock Text="✓ Met" Foreground="{StaticResource SuccessBrush}" Margin="0,0,12,0"/>
+        <TextBlock Text="↓ Below target" Foreground="{StaticResource PendingBrush}" Margin="0,0,12,0"/>
+        <TextBlock Text="× Missing" Foreground="{StaticResource DangerBrush}" Margin="0,0,12,0"/>
+        <TextBlock Text="○ Uninspected" Foreground="{StaticResource MutedBrush}"/>
       </WrapPanel>
       <TextBlock x:Name="Status" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"/>
     </StackPanel>

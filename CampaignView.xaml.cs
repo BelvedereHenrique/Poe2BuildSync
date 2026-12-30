@@ -82,7 +82,7 @@ public partial class CampaignView : UserControl
         Show(Tabs, !compact);
         Show(Hide, compact);
         Show(Itinerary, !compact);
-        PageTitle.FontSize = compact ? 19 : 24;
+        PageTitle.FontSize = compact ? 22 : 24;
         Location.FontSize = compact ? 20 : 25;
         Instruction.FontSize = compact ? 16 : 19;
         _tab = RouteTab;

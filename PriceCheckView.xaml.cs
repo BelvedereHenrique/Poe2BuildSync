@@ -27,6 +27,7 @@ public partial class PriceCheckView : System.Windows.Controls.UserControl
     internal FrameworkElement GuideFilter => _filterInputs.FirstOrDefault(x =>
         x.Min?.IsVisible == true && x.Filter.Group.StartsWith("stat:")).Min ?? (FrameworkElement)FilterScroll;
     private string? _league;
+    private string? _requestedLeague;
     private readonly List<(PriceFilter Filter, CheckBox Selection, TextBox? Min, TextBox? Max, ComboBox? Option)> _filterInputs = [];
     private sealed record TradeOption(string Id, string Label);
     private readonly ComboBox _seller = new();
@@ -49,6 +50,9 @@ public partial class PriceCheckView : System.Windows.Controls.UserControl
         {
             ageTimer.IsEnabled = IsVisible;
             if (IsVisible) return;
+            if (MarketLoader.Visibility == Visibility.Visible)
+                Status.Text = _result == null ? "Search interrupted. Press Enter to retry." :
+                    "Search interrupted. Showing previous results.";
             _request?.Cancel();
             CancelArtwork(ref _itemArtwork);
             CancelArtwork(ref _listingArtwork);
@@ -57,8 +61,21 @@ public partial class PriceCheckView : System.Windows.Controls.UserControl
 
     internal event Action<string, PriceItem, System.Windows.Media.ImageSource?>? ItemOpened;
 
-    internal async void ShowItem(string? raw, string leagueOverride)
+    internal bool CanResume(string? raw, string leagueOverride) =>
+        raw != null && raw == ItemCopy && _league != null && leagueOverride == _requestedLeague;
+
+    internal async void ShowItem(string? raw, string leagueOverride, bool resume = false)
     {
+        // Navigation can return to an edited search. A fresh game copy still starts over.
+        if (resume && CanResume(raw, leagueOverride))
+        {
+            if (!IsVisible) return;
+            Focus();
+            if (ScannedIcon.Source == null && _itemArtwork == null) _ = ShowItemArtworkAsync(_item!);
+            if (Results.ItemsSource is PriceListingCard[] cards && _listingArtwork == null)
+                _ = ShowListingArtworkAsync(cards);
+            return;
+        }
         if (!BindItem(raw, leagueOverride)) return;
         // Move focus off the button that opened the item so Enter runs the default search.
         if (IsVisible) Focus();
@@ -91,6 +108,7 @@ public partial class PriceCheckView : System.Windows.Controls.UserControl
         _filterInputs.Clear();
         var item = _item = raw == null ? null : PriceItem.Parse(raw);
         ItemCopy=item==null ? null : raw;
+        _requestedLeague = leagueOverride;
         ResetButton.IsEnabled=item!=null;
         ItemName.Text = item?.Name ?? "Hover over an item and try again";
         ItemBase.Text = item?.BaseType == item?.Name ? "" : item?.BaseType ?? "";

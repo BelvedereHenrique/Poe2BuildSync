@@ -47,7 +47,7 @@ public partial class MainWindow
                 throw new InvalidOperationException("Keep the full game panel visible.");
             using var frame=TradePanels.Capture(area);
             if(!ItemAnalysisHotkey.IsForeground(game) || ItemAnalysisOverlay.ClientArea(game)!=area) return;
-            var window=new LootWindow(game,area,_settings.ReduceMotion);
+            var window=new LootWindow(game,area,_settings);
             _loot=window;
             window.Closed+=(_,_)=>{if(_loot==window)_loot=null;};
             window.Guide.SkipAll+=DisableGuidance;

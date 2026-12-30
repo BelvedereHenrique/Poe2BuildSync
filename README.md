@@ -1,6 +1,23 @@
-# PoE2 Build Sync
+# Waymark · PoE2 companion
 
-PoE2 Build Sync is a Windows companion app for Path of Exile 2. It syncs Mobalytics guides to the in-game Build Planner and compares copied equipment with the recommendations for a selected build variant.
+Waymark is the Windows companion formerly called PoE2 Build Sync. It brings item prices, equipment inspection, trading, crafting, character progression and guide sync into one desktop app and in-game overlay.
+
+## Set up the overlay
+
+1. Use Windowed or Windowed Fullscreen in PoE2. Open **Settings → Edit shortcuts** in Waymark.
+2. Click the key beside an action and press its replacement. Use F1–F24 or hold Ctrl or Alt with a letter or number. Shift is optional. Esc cancels recording. If two rows turn red, reassign one or swap the two shortcuts.
+3. Choose **Save shortcuts**. Changes apply immediately. **Undo edits** goes back to your saved keys. The arrow beside an action restores just its default. Check for conflicts with the game and other apps separately.
+4. Open **Settings → Arrange tools** to choose eight favorites. Preview the wheel, then choose **Apply display and launcher**. Open it with **F9** by default. Choose **Replay tour** to review the current page even after turning off automatic guides.
+
+All keys below are defaults. For a comparison with Exile UI and the remaining in-game checks, see the [workflow review](docs/waymark-ui-review.md).
+
+| What to do in game | Shortcut | Guide |
+|---|---|---|
+| Show the current campaign step | F1 | [Campaign](docs/campaign.md) |
+| Read a relic or scan the open floor map | F2 or F3 | [Sekhemas](docs/trials.md) |
+| Check stash prices or read visible Runic Remnants | F4 or F5 | [Stash & rewards](docs/stash-rewards.md) |
+| Open Merchant or work with a hovered listing | F6 or F7 | [Trading](docs/trading.md) |
+| Inspect a drop or refresh a pinned item | F8 | [Inspect](docs/inspect.md) |
 
 ## Install
 
@@ -9,22 +26,22 @@ Download the Windows installer from [GitHub Releases](https://github.com/Belvede
 ## Sync a guide
 
 1. In **Settings**, confirm the BuildPlanner folder.
-2. In **Builds**, enter a name and a Mobalytics guide URL, then select **Add Build**.
+2. In **Build Sync**, enter a name and a Mobalytics guide URL, then select **Add build**.
 3. Open or reopen the in-game Build Planner to see the synced variants.
 
 You can resync individual guides or all guides at once. The app can check for guide updates and resync them automatically if enabled. Closing the main window keeps the app running in the system tray. To quit, choose **Exit** from the tray menu.
 
 ## Tablet Analysis
 
-Open **Crafting → Tablet Analysis** to compare perfect-roll asking prices from user-initiated trade searches. Choose a Tablet on the square dashboard to inspect observed singles and pairs or estimated triples and quadruples. See [Tablet Analysis](docs/tablet-analysis.md) for collection, offline comparison and recovery.
+Open **Tablet Analysis** to compare perfect-roll asking prices from user-initiated trade searches. Choose a tablet to review singles, pairs, triples and quadruples. Check the evidence to distinguish observed combinations from estimates. See [Tablet Analysis](docs/tablet-analysis.md) for collection, offline comparison and recovery.
 
 ## Compare equipment
 
-1. In **Analyze**, select a synced build variant.
+1. In **Compare**, select a synced build variant.
 2. Use **Windowed** or **Windowed Fullscreen** in PoE2.
 3. Hover over an item and press **Ctrl+Shift+D**. Press the shortcut on another item to refresh the overlay. Press **Space** while the overlay has focus or click **×** to close it.
 
-For manual analysis, copy the item with **Ctrl+C** in PoE2, paste it into **Analyze**, and choose **Analyze active variant** or **Analyze all variants**. The parser supports English item descriptions.
+Choose **Use last price check** on the Compare page or click **Compare** on an in-game price check. You can also paste English item text copied with **Ctrl+C** into **Compare** and choose **Analyze active variant** or **Analyze all variants**.
 
 ## Trading
 
@@ -46,15 +63,15 @@ Choose **Pin item**, perform the craft in game, then press **F8** over the resul
 
 While pinned, open **Priorities** to mark wanted and unwanted modifiers. [Save named presets](docs/inspect.md#personal-modifier-priorities) for the current character and set optional roll thresholds.
 
-Check **Settings → Shortcuts** if F8 was already assigned. To add Inspect to the eight-slot launcher, choose a position under **Arrange tools** and apply the layout. Press **F9** to use the launcher with the default binding.
+Check **Settings → Edit shortcuts** if F8 was already assigned. To add Inspect to the eight-slot launcher, choose a position under **Arrange tools** and apply the layout. Press **F9** to use the launcher with the default binding.
 
 ## Check prices and open Craft of Exile
 
-Hover over an item and press **Ctrl+D**. Choose the item details to match, then select **Search listings** to see asking prices on official PoE2 trade. **Open on official trade** opens the same search. Price checks follow the current trade league by default. Change the league under **Settings → Price check**.
+Hover over an item and press **Ctrl+D**. Choose the item details to match, then select **Search listings** to see asking prices on official PoE2 trade. **Open on official trade** opens the same search. Price checks follow the current trade league by default. Change the league under **Settings → Trade and crafting**.
 
 Select equipment properties, requirements, item states, individual modifiers or pseudo stats such as total life. Enter minimum and maximum values beside a numeric filter. Affixes that reach every variable maximum shown in the copied tier range are highlighted and selected automatically. **Trade filters** controls seller status and price currency.
 
-Press **Ctrl+Shift+E** over an item to send its copied text to Craft of Exile 2 in your browser. You can change both shortcuts, item analysis, Crafting and Gear under **Settings → Shortcuts**.
+Press **Ctrl+Shift+E** over an item to send its copied text to Craft of Exile 2 in your browser. You can change both shortcuts, item analysis, Crafting and Gear under **Settings → Edit shortcuts**.
 
 The comparison prefers the equipment shown in the selected Mobalytics variant. It lists the example item's published properties, implicit and explicit modifiers, and requirements, including rows with no equivalent on your item. Numeric differences are shown where the values can be compared directly. Slots without an example item use the exported Build Planner notes. Resync an older registration to load the full Mobalytics item data.
 
@@ -76,7 +93,7 @@ See [crafting coverage](docs/crafting-solver.md#armour-model) for supported meth
 
 Drag the top bar to move the overlay, drag any corner to resize it, or right-click the top bar to restore the default size and position. Gear, Crafting and item analysis remember their positions separately.
 
-Press **F11** while PoE2 or the overlay has focus to open the gear dashboard. You can also select **Home** on the right of the item overlay or **Analyze → Open gear dashboard** in the desktop app. Use the back arrow to return to the item comparison, **Settings** to open the desktop settings, or **Space** to close the overlay.
+Press **F11** while PoE2 or the overlay has focus to open the gear dashboard. You can also select **Gear** in the overlay or desktop sidebar. Use the back arrow to return to the item comparison, **Settings** to open the desktop settings, or **Space** to close the overlay.
 
 Use **New profile** to add a character, then select that character in the dashboard when you switch in PoE2. Each profile remembers its gear and active variant. Use **Use in item overlay** to make the dashboard's selected variant active for that profile. You can also set it in **Analyze**.
 
@@ -96,4 +113,4 @@ dotnet run --project Poe2BuildSync.csproj
 
 Settings and build registrations are stored in `%APPDATA%\Poe2BuildSync`. The item icon catalog is cached in `%LOCALAPPDATA%\Poe2BuildSync\IconCache`.
 
-PoE2 Build Sync is an independent project. It is not affiliated with or endorsed by Grinding Gear Games or Mobalytics. See [Third-party notices](THIRD-PARTY-NOTICES.md) for attribution.
+Waymark is an independent project. It is not affiliated with or endorsed by Grinding Gear Games or Mobalytics. See [Third-party notices](THIRD-PARTY-NOTICES.md) for attribution.

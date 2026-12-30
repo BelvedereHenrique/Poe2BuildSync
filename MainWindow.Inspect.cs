@@ -37,33 +37,35 @@ public partial class MainWindow
         view.PriceRequested+=item=>
         {
             if (overlay!=null)
-                overlay.PresentPriceCheck(overlay.DashboardAnchor,item.Raw,_settings.EffectiveLeague);
+                overlay.PresentPriceCheck(overlay.DashboardAnchor,item.Raw,_settings.EffectiveLeague,resume:true);
             else
             {
                 _desktopItem=item.Raw;
                 NavPrice.IsChecked=true;
             }
         };
-        view.CompareRequested+=item=>
+        view.CompareRequested += item => CompareCopy(item.Raw, overlay);
+    }
+
+    private void CompareCopy(string raw, ItemAnalysisOverlay? overlay)
+    {
+        if (overlay!=null)
         {
-            if (overlay!=null)
+            if (AnalysisVariantBox.SelectedItem is AnalysisVariant target &&
+                ItemAnalysis.ParseItem(raw) is {} parsed)
             {
-                if (AnalysisVariantBox.SelectedItem is AnalysisVariant target &&
-                    ItemAnalysis.ParseItem(item.Raw) is {} parsed)
-                {
-                    var comparisons=ItemAnalysis.Compare(parsed,target.Variant);
-                    var message=comparisons.Count==0 ? ItemAnalysis.NoRecommendations(parsed,target.Variant) : null;
-                    PresentAnalysisOverlay(overlay.DashboardAnchor,parsed.Name,target.Label,message,
-                        $"Item analyzed against {target.Label}.",comparisons,parsed);
-                    return;
-                }
-                overlay.Dismiss();
-                ShowFromTray();
+                var comparisons=ItemAnalysis.Compare(parsed,target.Variant);
+                var message=comparisons.Count==0 ? ItemAnalysis.NoRecommendations(parsed,target.Variant) : null;
+                PresentAnalysisOverlay(overlay.DashboardAnchor,parsed.Name,target.Label,message,
+                    $"Item analyzed against {target.Label}.",comparisons,parsed);
+                return;
             }
-            AnalysisItemText.Text=item.Raw;
-            NavAnalysis.IsChecked=true;
-            AnalyzeActive_Click(this,new());
-        };
+            overlay.Dismiss();
+            ShowFromTray();
+        }
+        AnalysisItemText.Text=raw;
+        NavAnalysis.IsChecked=true;
+        AnalyzeActive_Click(this,new());
     }
 
     private void GuideInspector(Spotlight guide,InspectView view)

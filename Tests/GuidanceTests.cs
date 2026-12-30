@@ -185,6 +185,67 @@ public class GuidanceTests
         shell.Children.Remove(panel);
     }
 
+    private static void CheckShortcutEditor(Grid shell, Action pump, Action<string> shot)
+    {
+        var editor = new ShortcutEditor { Width = 900, VerticalAlignment = VerticalAlignment.Center };
+        var host = new Border { Background = (Brush)shell.FindResource("ContentBrush"), Child = editor };
+        shell.Children.Add(host);
+        editor.LoadBindings(a => OverlayShortcut.Defaults[a]);
+        pump();
+        using var saved = new MemoryStream();
+        editor.SaveBindings = bindings =>
+        {
+            var settings = new AppSettings { OverlayShortcuts = bindings.ToDictionary(p => p.Value.ToString(), p => p.Key.ToString()) };
+            JsonSerializer.Serialize(saved,settings);
+            return Task.FromResult<string?>(null);
+        };
+        void Click(Button b) => b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        foreach (var (action,key) in OverlayShortcut.Defaults) Assert.Equal(key,editor.Keycap(action).Content);
+        Assert.False(editor.Save.IsEnabled);
+        shot("shortcuts");
+        var price = editor.Keycap(OverlayAction.PriceCheck);
+        Click(price);
+        Assert.True(editor.Capture(System.Windows.Input.Key.A,0));
+        Assert.True(editor.Capture(System.Windows.Input.Key.F4,System.Windows.Input.ModifierKeys.Alt));
+        Assert.True(editor.Capture(System.Windows.Input.Key.Escape,0));
+        Assert.Equal("Ctrl+D",price.Content);
+        Click(price);
+        var pressed = new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,
+            PresentationSource.FromVisual(price)!, Environment.TickCount, System.Windows.Input.Key.F8)
+            { RoutedEvent = System.Windows.Input.Keyboard.PreviewKeyDownEvent };
+        price.RaiseEvent(pressed);
+        Assert.True(pressed.Handled);
+        Assert.False(editor.Save.IsEnabled);
+        Assert.Contains("Inspect",editor.Feedback.Text);
+        Assert.Contains("Price Check",editor.Feedback.Text);
+        pump(); shot("shortcut-conflict");
+        Click(editor.Keycap(OverlayAction.Inspect));
+        Assert.True(editor.Capture(System.Windows.Input.Key.D,System.Windows.Input.ModifierKeys.Control));
+        Assert.True(editor.Save.IsEnabled);
+        Click(editor.Keycap(OverlayAction.Launcher));
+        Assert.True(editor.Capture(System.Windows.Input.Key.LeftCtrl,System.Windows.Input.ModifierKeys.Control));
+        Assert.True(editor.Capture(System.Windows.Input.Key.K,System.Windows.Input.ModifierKeys.Control | System.Windows.Input.ModifierKeys.Alt));
+        Click(editor.Save);
+        Assert.False(editor.Save.IsEnabled);
+        saved.Position=0;
+        var restored=JsonSerializer.Deserialize<AppSettings>(saved)!.OverlayShortcuts;
+        Assert.True(OverlayShortcut.TryBuild(OverlayShortcut.Defaults.Keys.ToDictionary(a=>a,a=>restored[a.ToString()]),out var bindings,out _));
+        var state=new ItemAnalysisHotkey.ShortcutState {Bindings = bindings};
+        Assert.False(state.Handle(0x78,false,_=>true)); // old launcher F9
+        Assert.True(state.Handle(0x77,false,a=>a==OverlayAction.PriceCheck));
+        state.Handle(0xA2,false,_=>false);
+        state.Handle(0xA4,false,_=>false);
+        Assert.True(state.Handle('K',false,a=>a==OverlayAction.Launcher));
+        Click(editor.Defaults);
+        Assert.True(editor.Save.IsEnabled);
+        Click(editor.Undo);
+        Assert.Equal("Ctrl+Alt+K",editor.Keycap(OverlayAction.Launcher).Content);
+        editor.Width=370;
+        pump();
+        Assert.Equal(1,editor.Columns.Columns);
+        shell.Children.Remove(host);
+    }
+
     internal static void CheckWorkflow(App app)
     {
         var mode=app.ShutdownMode;
@@ -241,6 +302,7 @@ public class GuidanceTests
             layer.Stop();
             Assert.False(layer.IsVisible);
             CheckUpdateGuides(shell,layer,Pump);
+            CheckShortcutEditor(shell,Pump,Shot);
             wheel.Open(false); Pump(); Shot("wheel");
             CheckWheelSpacing(wheel);
             wheel.Hide();
@@ -388,6 +450,7 @@ public class GuidanceTests
                 craft.ScanRequested+=()=>scans++;
                 shell.Children.Insert(0,craft);
                 Pump();
+                Shot("craft-start");
                 var tips=ToolGuides.Crafting(craft).Where(s=>s.Find()?.IsVisible==true).ToArray();
                 Assert.Contains(tips,s=>s.Find()==craft.SlotPicker);
                 Assert.DoesNotContain(tips,s=>s.Find()==craft.Resume);

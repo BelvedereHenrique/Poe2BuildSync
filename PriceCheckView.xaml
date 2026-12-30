@@ -236,14 +236,14 @@
     </DataTemplate>
   </UserControl.Resources>
   <DockPanel Margin="4" Background="{StaticResource SidebarBrush}">
-    <Border DockPanel.Dock="Top" Background="#1C1D20" Padding="12,5" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
+    <Border DockPanel.Dock="Top" Background="{StaticResource HeaderBrush}" Padding="12,5" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
       <DockPanel>
         <TextBlock DockPanel.Dock="Left" Text="Price Check" FontFamily="{StaticResource SerifFont}" FontSize="22" Foreground="{StaticResource GoldBrush}"/>
         <TextBlock x:Name="LeagueName" TextAlignment="Right" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
                    VerticalAlignment="Center" Margin="12,0,0,0"/>
       </DockPanel>
     </Border>
-    <Border DockPanel.Dock="Bottom" Background="#1C1D20" Padding="10,5" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0">
+    <Border DockPanel.Dock="Bottom" Background="{StaticResource HeaderBrush}" Padding="10,5" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0">
       <DockPanel>
         <Button x:Name="SearchButton" DockPanel.Dock="Right" Content="Search listings" Style="{StaticResource PrimaryButton}" Click="Search_Click"
                 IsDefault="True" ToolTip="Search listings (Enter)" AutomationProperties.AcceleratorKey="Enter"/>
@@ -273,7 +273,7 @@
           <StackPanel x:Name="Filters"/>
         </ScrollViewer>
       </DockPanel>
-      <Border Grid.Column="1" Background="#1C1D20" BorderThickness="1,0,0,0" BorderBrush="{StaticResource LineBrush}" Padding="12,9">
+      <Border Grid.Column="1" Background="{StaticResource HeaderBrush}" BorderThickness="1,0,0,0" BorderBrush="{StaticResource LineBrush}" Padding="12,9">
         <Grid>
         <DockPanel>
           <StackPanel DockPanel.Dock="Top" Margin="0,0,0,7">

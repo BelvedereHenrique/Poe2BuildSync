@@ -24,8 +24,8 @@
   <DockPanel>
     <Border DockPanel.Dock="Top" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="0,0,0,10">
       <DockPanel>
-        <Button x:Name="ClosePanel" DockPanel.Dock="Right" Content="✕" Padding="9,4" Visibility="Collapsed" ToolTip="Close · Esc"/>
-        <Button x:Name="Replay" Style="{StaticResource Tool}" DockPanel.Dock="Right" Content="Replay tour"/>
+        <Button x:Name="ClosePanel" DockPanel.Dock="Right" Style="{StaticResource OverlayClose}" Visibility="Collapsed"/>
+        <Button x:Name="Replay" Style="{StaticResource TourReplay}" DockPanel.Dock="Right"/>
         <TextBlock x:Name="PageTitle" Text="Stash &amp; rewards" Style="{StaticResource Heading}" FontSize="25" VerticalAlignment="Center"/>
       </DockPanel>
     </Border>

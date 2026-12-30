@@ -26,8 +26,20 @@ public partial class ItemAnalysisOverlay : Window
     internal IntPtr DashboardAnchor { get; private set; }
 
     internal GearDashboardView DashboardView => Dashboard;
-    internal void SetShortcuts(string scan, string crafting, string gear)
+    internal void SetShortcuts(Func<OverlayAction,string> key)
     {
+        var scan = key(OverlayAction.Analyze);
+        var gear = key(OverlayAction.Gear);
+        var crafting = key(OverlayAction.Crafting);
+        ToolsButton.Content = $"Tools   ·   {key(OverlayAction.Launcher)}";
+        ToolsButton.ToolTip = "Open the tool launcher";
+        PriceButton.ToolTip = $"Price Check ({key(OverlayAction.PriceCheck)})";
+        InspectButton.ToolTip = $"Inspect ({key(OverlayAction.Inspect)})";
+        TradingButton.ToolTip = $"Trading · Merchant sidebar ({key(OverlayAction.TradePanel)})";
+        StashLink.Content = StashButton.ToolTip = $"Stash prices   {key(OverlayAction.Stash)}";
+        RewardsLink.Content = RewardsButton.ToolTip = $"Runic Remnants   {key(OverlayAction.Rewards)}";
+        TrialsLink.Content = TrialsButton.ToolTip = $"Sekhemas floor   {key(OverlayAction.TrialMap)}";
+        CampaignLink.Content = CampaignButton.ToolTip = $"Campaign   {key(OverlayAction.Campaign)}";
         CompareButton.ToolTip = $"Hover over an item in PoE2 and press {scan} to compare it.";
         HomeButton.ToolTip = $"Gear dashboard ({gear})";
         CraftingButton.ToolTip = $"Crafting ({crafting})";
@@ -86,10 +98,21 @@ public partial class ItemAnalysisOverlay : Window
             case ToolPage.Analysis: Compare_Click(this,new()); break;
             case ToolPage.Builds: BuildRequested?.Invoke(); break;
             case ToolPage.Settings: SettingsRequested?.Invoke(); break;
+            case ToolPage.Loot: GameToolRequested?.Invoke(OverlayAction.Stash); break;
+            case ToolPage.Rewards: GameToolRequested?.Invoke(OverlayAction.Rewards); break;
+            case ToolPage.Trials: GameToolRequested?.Invoke(OverlayAction.TrialMap); break;
+            case ToolPage.Campaign: GameToolRequested?.Invoke(OverlayAction.Campaign); break;
         }
+    }
+    internal event Action<OverlayAction>? GameToolRequested;
+    internal event Action? ReplayRequested;
+    private void GameTool_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string name } && Enum.TryParse<ToolPage>(name, out var page)) Launch(page);
     }
     internal event Action? BuildRequested;
     internal event Action? PriceRequested;
+    internal event Action<string>? CompareRequested;
     internal event Action? InspectRequested;
     internal event Action? TradingRequested;
     private void Trading_Click(object sender,RoutedEventArgs e)=>TradingRequested?.Invoke();
@@ -113,7 +136,8 @@ public partial class ItemAnalysisOverlay : Window
 
     private void Compare_Click(object sender, RoutedEventArgs e)
     {
-        if (_hasItemView) Back_Click(sender, e);
+        if (PriceCheck.IsVisible && PriceCheck.ItemCopy is {} raw) CompareRequested?.Invoke(raw);
+        else if (_hasItemView) Back_Click(sender, e);
         else ShowShortcutWarning(CompareButton.ToolTip?.ToString() ?? "Hover over an item in PoE2 and use your Compare shortcut.");
     }
 
@@ -123,6 +147,7 @@ public partial class ItemAnalysisOverlay : Window
         if (CraftingOpen) Crafting.SelectSection(true);
     }
 
+    private bool _narrow;
     private void ConfigureToolbar()
     {
         var buttons = new Dictionary<ToolPage,System.Windows.Controls.Button>
@@ -133,8 +158,14 @@ public partial class ItemAnalysisOverlay : Window
             [ToolPage.Gear]=HomeButton, [ToolPage.Crafting]=CraftingButton, [ToolPage.Tablets]=TabletButton,
             [ToolPage.Builds]=BuildButton, [ToolPage.Settings]=SettingsButton
         };
-        bool compact=Preferences.CompactToolbar || Inspector.Visibility==Visibility.Visible;
-        var order=compact ? ToolWheel.ResolveOrder(Preferences.LauncherOrder).Union(buttons.Keys).ToArray() : buttons.Keys.ToArray();
+        bool compact=_narrow || Preferences.CompactToolbar || Inspector.Visibility==Visibility.Visible;
+        Wordmark.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        var pinned = ToolWheel.ResolveOrder(Preferences.LauncherOrder);
+        var order=compact ? pinned.Union(buttons.Keys).ToArray() : buttons.Keys.ToArray();
+        buttons.Add(ToolPage.Loot, StashButton);
+        buttons.Add(ToolPage.Rewards, RewardsButton);
+        buttons.Add(ToolPage.Trials, TrialsButton);
+        buttons.Add(ToolPage.Campaign, CampaignButton);
         foreach (var b in buttons.Values) NavigationBar.Children.Remove(b);
         foreach (var page in order)
         {
@@ -151,7 +182,7 @@ public partial class ItemAnalysisOverlay : Window
                 Text=tool.Icon, FontFamily=(System.Windows.Media.FontFamily)FindResource("IconFont"),
                 FontSize=17, Foreground=(Brush)FindResource("TextBrush")
             } : title;
-            button.Padding=compact ? new Thickness(9,5,9,5) : new Thickness(10,8,10,8);
+            button.Padding=compact ? new Thickness(7,6,7,6) : new Thickness(9,8,9,8);
             button.ToolTip ??= title;
             System.Windows.Automation.AutomationProperties.SetName(button,title);
             NavigationBar.Children.Insert(NavigationBar.Children.IndexOf(BackToItem),button);
@@ -206,7 +237,7 @@ public partial class ItemAnalysisOverlay : Window
 
     internal void PresentScanResult(IntPtr anchor) => PresentExpanded(anchor, true);
 
-    internal void PresentPriceCheck(IntPtr gameWindow, string? raw, string league)
+    internal void PresentPriceCheck(IntPtr gameWindow, string? raw, string league, bool resume=false)
     {
         Opening?.Invoke();
         StartPanel.Visibility = Visibility.Collapsed;
@@ -215,7 +246,7 @@ public partial class ItemAnalysisOverlay : Window
         BackToItem.Visibility = ItemPanel.Visibility = Dashboard.Visibility = Crafting.Visibility = Visibility.Collapsed;
         PriceCheck.Visibility = Visibility.Visible;
         Place(gameWindow, expanded: true);
-        PriceCheck.ShowItem(raw, league);
+        PriceCheck.ShowItem(raw, league, resume);
         PageShown?.Invoke();
     }
 
@@ -342,7 +373,15 @@ public partial class ItemAnalysisOverlay : Window
     public ItemAnalysisOverlay()
     {
         InitializeComponent();
-        InitializeShade();
+        ReplayGuide.Click += (_,_) => ReplayRequested?.Invoke();
+        PageNavigation.SizeChanged += (_,e) =>
+        {
+            bool narrow = e.NewSize.Width < 990;
+            if (narrow == _narrow || e.NewSize.Width <= 0) return;
+            _narrow = narrow;
+            ConfigureToolbar();
+        };
+        _ = new GameTourShade(this, Guide, () => _gameWindow, () => Preferences.ReduceMotion);
         InitializeLayoutWatch();
         Inspector.Pin.Click+=(_,_) =>
         {
@@ -545,6 +584,7 @@ public partial class ItemAnalysisOverlay : Window
         bool inspect=Inspector.Visibility==Visibility.Visible;
         bool side=Trading.Visibility==Visibility.Visible && PageBody.Children.Contains(Trading) && Trading.Compact;
         PageNavigation.Visibility=side ? Visibility.Collapsed : Visibility.Visible;
+        ReplayGuide.Visibility=side || Trading.Visibility==Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
         HighlightPage();
         if (!reposition) ShortcutWarning.Visibility = Visibility.Collapsed;
         var handle = new WindowInteropHelper(this).EnsureHandle();

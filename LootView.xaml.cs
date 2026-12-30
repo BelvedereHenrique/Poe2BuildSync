@@ -113,7 +113,7 @@ public partial class LootView : UserControl
         Layouts.SelectedItem=_grid.Tab;
         Modes.Visibility=Show(!compact);
         ClosePanel.Visibility=Show(compact);
-        PageTitle.FontSize=compact?21:25;
+        PageTitle.FontSize=compact?22:24;
         Filter.Clear();
         _setting=false;
         _rewards=rewards;
@@ -148,7 +148,7 @@ public partial class LootView : UserControl
         CloseEditor();
         Message("");
     }
-    private void Switch(bool rewards)
+    internal void Switch(bool rewards)
     {
         if(_rewards==rewards) return;
         ClearInput();

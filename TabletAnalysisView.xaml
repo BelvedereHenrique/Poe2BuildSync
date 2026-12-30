@@ -15,7 +15,7 @@
   </ControlTemplate>
  </UserControl.Resources>
  <DockPanel Margin="14,0">
-  <Border DockPanel.Dock="Top" Background="#1E1D1B" Margin="-14,0,-14,12" Padding="16,12" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+  <Border DockPanel.Dock="Top" Background="{StaticResource HeaderBrush}" Margin="-14,0,-14,12" Padding="16,12" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
    <DockPanel>
     <TextBlock x:Name="PageTitle" Text="Tablet Analysis" FontFamily="{StaticResource SerifFont}" Foreground="{DynamicResource GoldBrush}" FontSize="22" VerticalAlignment="Center" Margin="0,0,14,0"/>
     <TextBlock x:Name="ContextLabel" TextAlignment="Right" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}"/>
@@ -87,7 +87,7 @@
       <Button x:Name="ExportButton" Content="Export analysis" Click="Export_Click"/>
      </WrapPanel>
      </DockPanel>
-     <Border Background="#26231F" BorderBrush="#594B36" BorderThickness="1" Padding="12,8">
+     <Border Background="{StaticResource FeatureBrush}" BorderBrush="{StaticResource GoldDimBrush}" BorderThickness="1" Padding="12,8">
      <DockPanel>
       <Image x:Name="Art" Width="76" Height="76" Stretch="Uniform" Margin="0,0,12,0"/>
       <StackPanel>
@@ -122,7 +122,7 @@
      <TextBlock x:Name="Counts" Margin="0,4" Foreground="{DynamicResource MutedBrush}"/>
     </StackPanel>
    </ScrollViewer>
-   <ListBox Grid.Row="1" x:Name="Rows" Background="#151619" BorderThickness="0" HorizontalContentAlignment="Stretch"
+   <ListBox Grid.Row="1" x:Name="Rows" Background="{StaticResource ContentBrush}" BorderThickness="0" HorizontalContentAlignment="Stretch"
      ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
      VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Ranked asking prices">
@@ -131,11 +131,11 @@
       <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
       <Setter Property="Template">
        <Setter.Value><ControlTemplate TargetType="ListBoxItem">
-        <Border x:Name="Surface" BorderBrush="#393A3D" BorderThickness="0,0,0,1" Padding="10,8">
+        <Border x:Name="Surface" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="10,8">
          <ContentPresenter/>
         </Border>
         <ControlTemplate.Triggers>
-         <Trigger Property="IsSelected" Value="True"><Setter TargetName="Surface" Property="Background" Value="#393126"/></Trigger>
+         <Trigger Property="IsSelected" Value="True"><Setter TargetName="Surface" Property="Background" Value="{StaticResource NavActiveBrush}"/></Trigger>
          <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="#F4CA84"/></Trigger>
         </ControlTemplate.Triggers>
        </ControlTemplate></Setter.Value>

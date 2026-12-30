@@ -28,10 +28,15 @@ internal sealed class LootWindow : Window
         Focusable=false, Topmost=true,Background=Brushes.Transparent
     };
     internal bool Owns(IntPtr window)=>window!=IntPtr.Zero && window==new WindowInteropHelper(this).Handle;
-    internal LootWindow(IntPtr game,Rectangle area,bool reduce)
+    private readonly Rectangle _bounds;
+    private readonly double _size;
+    internal LootWindow(IntPtr game,Rectangle area,Models.AppSettings preferences)
     {
         Game=game;
         _area=area;
+        Opacity = Math.Clamp(preferences.OverlayOpacity,70,100) / 100d;
+        _bounds = ItemAnalysisOverlay.WorkBounds(area,area,preferences.OverlayInset);
+        _size = preferences.InterfaceSize / 100d;
         WindowStyle=WindowStyle.None;
         ResizeMode=ResizeMode.NoResize;
         ShowActivated=ShowInTaskbar=false;
@@ -42,12 +47,12 @@ internal sealed class LootWindow : Window
         Background=(Brush)FindResource("ContentBrush");
         View.Margin=new Thickness(14);
         Content=new Border {BorderBrush=(Brush)FindResource("GoldDimBrush"),BorderThickness=new Thickness(1),
-            Child=new Grid {Children={View,Guide}}};
+            Child=new Viewbox {Child=new Grid {Width=Width,Height=Height,Children={View,Guide}}}};
         _canvas.Width=area.Width;
         _canvas.Height=area.Height;
         _labels.Content=new Viewbox {Child=_canvas,Stretch=Stretch.Fill};
         View.CloseRequested+=Close;
-        View.ReplayRequested+=()=>View.StartTour(Guide,reduce);
+        View.ReplayRequested+=()=>View.StartTour(Guide,preferences.ReduceMotion);
         View.Changed+=()=>Badges.Draw(_canvas,View);
         PreviewKeyDown+=(_,e)=>{if(Guide.Active)e.Handled=Guide.HandleKey(e);};
         Guide.IsVisibleChanged+=(_,_)=>_canvas.Background=Guide.IsVisible
@@ -73,10 +78,11 @@ internal sealed class LootWindow : Window
         if((GetWindowLongW(labels,ext)&flags)!=flags)
             throw new InvalidOperationException("Couldn’t create click-through labels.");
         var card=new WindowInteropHelper(this).EnsureHandle();
-        int dpi=(int)GetDpiForWindow(Game);
-        int width=Math.Min(_area.Width,440*dpi/96);
-        int height=Math.Min(_area.Height,710*dpi/96);
-        int x=_area.X+Math.Min(_area.Width-width,(int)(_area.Height*.635));
+        // Scale the card alone. Slot labels always follow the original game pixels.
+        int left = Math.Max(_bounds.Left, _area.Left + (int)(_area.Height*.617));
+        double scale = Math.Min(_size * GetDpiForWindow(Game) / 96d, Math.Min((_bounds.Right-left)/Width,_bounds.Height/Height));
+        int width=(int)(Width*scale),height=(int)(Height*scale);
+        int x=Math.Min(_bounds.Right-width,Math.Max(left,_area.X+(int)(_area.Height*.635)));
         int y=_area.Y+(_area.Height-height)/2;
         _labels.Show();
         Show();

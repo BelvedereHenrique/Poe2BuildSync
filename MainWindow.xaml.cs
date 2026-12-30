@@ -172,7 +172,7 @@ public partial class MainWindow : Window
         DwmSetWindowAttribute(hwnd, 20, ref enabled, sizeof(int));
 
         // Windows 11: tint the title bar to match the app (COLORREF is 0x00BBGGRR). Ignored on Windows 10.
-        var caption = 0x00191615;   // content colour #151619
+        var caption = 0x00141515;   // content colour #151514
         var border = 0x00406280;    // dim gold #806240
         var text = 0x00E5ECF0;      // text colour #F0ECE5
         DwmSetWindowAttribute(hwnd, 35, ref caption, sizeof(int));  // DWMWA_CAPTION_COLOR
@@ -205,7 +205,8 @@ public partial class MainWindow : Window
         RegisterAnalysisHotkey();
         LoadDisplay();
         ApplyDisplay();
-        BindShortcutEditors();
+        ShortcutEditors.SaveBindings = SaveBindingsAsync;
+        ShortcutEditors.LoadBindings(Shortcut);
 
         VersionTextBlock.Text = $"Waymark {AppUpdater.CurrentVersion}";
         _appUpdateTimer.Start();
@@ -597,11 +598,12 @@ public partial class MainWindow : Window
             : Visibility.Collapsed;
         AnalysisVariantHint.Text = choices.Count == 0
             ? _builds.Count == 0
-                ? "Add a Mobalytics guide on the Builds page to load its variants."
+                ? "Open Build Sync to add a Mobalytics guide and load its variants."
                 : "Resync your registered builds to load their variants."
             : selectionRemoved
                 ? "The previously selected variant is unavailable. Choose a variant to continue."
-                : $"Choose the active variant for {profile.Name}. Switch characters in the Gear Dashboard.";
+                : $"Choose the active variant for {profile.Name}. Switch characters in Gear.";
+        CompareBuilds.Visibility = _builds.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         if (_analysisRequested) ShowAnalysis();
         if (selectionRemoved) await SaveActiveVariantAsync(null);
         else RefreshDashboard();
@@ -688,7 +690,7 @@ public partial class MainWindow : Window
         ConnectWaymark(overlay);
         overlay.Positions = _settings.OverlayPositions;
         overlay.PositionEdited += async () => await SaveAppearanceAsync();
-        overlay.SetShortcuts(Shortcut(OverlayAction.Analyze), Shortcut(OverlayAction.Crafting), Shortcut(OverlayAction.Gear));
+        overlay.SetShortcuts(Shortcut);
         overlay.SetInterfaceSize(_settings.InterfaceSize);
         overlay.SetSaveProfile(ActiveProfile.Name);
         overlay.Crafting.Tablets.DelayChanged=async delay=>
@@ -769,6 +771,7 @@ public partial class MainWindow : Window
         }
         _scan.Cancel();
         _recent.Clear();
+        UseRecentCheck.Visibility = Visibility.Collapsed;
         _inspection.Clear();
         CloseLoot();
         DesktopLoot.End();
@@ -839,7 +842,6 @@ public partial class MainWindow : Window
 
     private void RegisterAnalysisHotkey()
     {
-        UpdateHome();
         if (_analysisHotkey==null)
         {
             _analysisHotkey=new ItemAnalysisHotkey(Dispatcher,IsOverlayShortcutTarget,HandleOverlayShortcut);
@@ -863,7 +865,14 @@ public partial class MainWindow : Window
             _settings.OverlayShortcuts = new();
             OverlayShortcut.TryBuild(OverlayShortcut.Defaults, out bindings, out _);
         }
+        UpdateHome();
         _analysisHotkey.UpdateBindings(bindings);
+        Tour.SetKeys(Shortcut(OverlayAction.Gear),Shortcut(OverlayAction.Analyze),Shortcut(OverlayAction.Crafting));
+        NavTrading.ToolTip = $"Open Merchant with {Shortcut(OverlayAction.TradePanel)}. Tap {Shortcut(OverlayAction.TradeItem)} over a listing to reprice or hold to track.";
+        NavLoot.ToolTip = $"Stash prices ({Shortcut(OverlayAction.Stash)}) or Runic Remnants ({Shortcut(OverlayAction.Rewards)})";
+        NavAnalysis.ToolTip = $"Compare a drop in game with {Shortcut(OverlayAction.Analyze)}";
+        NavGear.ToolTip = $"Gear ({Shortcut(OverlayAction.Gear)})";
+        NavCrafting.ToolTip = $"Crafting ({Shortcut(OverlayAction.Crafting)})";
         if (_analysisOverlay!=null) SetTradingKeys(_analysisOverlay.Trading);
         LauncherButton.Content = $"Tools   ·   {Shortcut(OverlayAction.Launcher)}";
         DesktopInspect.SetKey(Shortcut(OverlayAction.Inspect));
@@ -874,8 +883,8 @@ public partial class MainWindow : Window
         var shortcut = Shortcut(OverlayAction.Analyze);
         var crafting = Shortcut(OverlayAction.Crafting);
         var dashboardShortcut = Shortcut(OverlayAction.Gear);
-        _analysisOverlay?.SetShortcuts(shortcut, crafting, dashboardShortcut);
-        if (_analysisOverlay != null) _analysisOverlay.PriceButton.ToolTip=NavPrice.ToolTip;
+        _analysisOverlay?.SetShortcuts(Shortcut);
+        if (_analysisOverlay != null) _analysisOverlay.EmptyRecent.Text = HistoryHint.Text;
         AnalysisShortcutHint.Text = _analysisHotkey.Register()
             ? $"In PoE2, use {shortcut} to analyze, {Shortcut(OverlayAction.PriceCheck)} to check prices, {crafting} for Crafting or {dashboardShortcut} for gear. Use Windowed or Windowed Fullscreen."
             : $"Windows could not start the overlay shortcuts (error {_analysisHotkey.RegistrationError}).";

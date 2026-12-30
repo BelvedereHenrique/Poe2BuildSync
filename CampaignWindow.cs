@@ -16,9 +16,13 @@ internal sealed class CampaignWindow : Window
     private readonly DispatcherTimer _watch = new() { Interval = TimeSpan.FromMilliseconds(180) };
     internal bool Owns(IntPtr window) => window != IntPtr.Zero && window == new WindowInteropHelper(this).Handle;
 
-    internal CampaignWindow(IntPtr game, Rectangle area)
+    internal CampaignWindow(IntPtr game, Rectangle area, Models.AppSettings preferences)
     {
         _area = area;
+        Opacity = Math.Clamp(preferences.OverlayOpacity, 70, 100) / 100d;
+        _ = new GameTourShade(this, Guide, () => game, () => preferences.ReduceMotion);
+        _bounds = ItemAnalysisOverlay.WorkBounds(area, area, preferences.OverlayInset);
+        _size = preferences.InterfaceSize / 100d;
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
         ShowActivated = ShowInTaskbar = false;
@@ -40,13 +44,15 @@ internal sealed class CampaignWindow : Window
         Closed += (_, _) => { _watch.Stop(); Guide.Stop(); View.End(); };
     }
 
+    private readonly Rectangle _bounds;
+    private readonly double _size;
     internal void Present()
     {
         var handle = new WindowInteropHelper(this).EnsureHandle();
-        double scale = Math.Min(1.45, Math.Min(_area.Height * .85 / Height, Math.Max(.85, _area.Height / 1120d)));
+        double scale = Math.Min(_size, Math.Min(_bounds.Height * .85 / Height, Math.Max(1,_bounds.Width-28) / Width));
         int w = (int)(Width * scale), h = (int)(Height * scale);
         Show();
-        if (!SetWindowPos(handle, new IntPtr(-1), _area.Left + 14, _area.Top + (_area.Height - h) / 2, w, h, 0x10))
+        if (!SetWindowPos(handle, new IntPtr(-1), _bounds.Left + 14, _bounds.Top + (_bounds.Height - h) / 2, w, h, 0x10))
             throw new InvalidOperationException("Couldn’t place the guide over PoE2.");
         _watch.Start();
     }

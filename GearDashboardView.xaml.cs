@@ -7,7 +7,6 @@ using Poe2BuildSync.Models;
 using Poe2BuildSync.Services;
 using Brush = System.Windows.Media.Brush;
 using Button = System.Windows.Controls.Button;
-using Color = System.Windows.Media.Color;
 using Image = System.Windows.Controls.Image;
 using UserControl = System.Windows.Controls.UserControl;
 
@@ -16,10 +15,6 @@ namespace Poe2BuildSync;
 public partial class GearDashboardView : UserControl
 {
     private static readonly ItemIconService Icons = new();
-    private static readonly Brush Green = FrozenBrush(0x68, 0xDB, 0xAC);
-    private static readonly Brush Yellow = FrozenBrush(0xFF, 0xD3, 0x63);
-    private static readonly Brush Red = FrozenBrush(0xFF, 0x81, 0x8A);
-    private static readonly Brush Grey = FrozenBrush(0xAA, 0xAE, 0xBF);
     private IReadOnlyDictionary<string, SavedItem> _saved = new Dictionary<string, SavedItem>();
     private CancellationTokenSource? _artwork;
     private string? _selectedSlot;
@@ -59,8 +54,9 @@ public partial class GearDashboardView : UserControl
         public ImageSource? Image { get; set; }
         public Row[] Rows { get; } = ItemAnalysis.CompareSlot(saved?.Item, guide).Select(priority =>
         {
-            var (mark, color) = priority.Informational ? ("", Grey) : saved is null ? ("○ ", Grey)
-                : !priority.IsMatch ? ("× ", Red) : priority.Below ? ("↓ ", Yellow) : ("✓ ", Green);
+            var (mark, ink) = priority.Informational ? ("", "MutedBrush") : saved is null ? ("○ ", "MutedBrush")
+                : !priority.IsMatch ? ("× ", "DangerBrush") : priority.Below ? ("↓ ", "PendingBrush") : ("✓ ", "SuccessBrush");
+            var color = (Brush)System.Windows.Application.Current.FindResource(ink);
             return new Row(mark + (priority.Attribute ?? priority.Label),
                 saved is null || !priority.IsMatch ? "—" : priority.Actual ?? priority.Evidence,
                 priority.Target ?? (priority.IsMatch || !priority.Informational ? "Yes" : "—"),
@@ -272,10 +268,4 @@ public partial class GearDashboardView : UserControl
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
     }
 
-    private static Brush FrozenBrush(byte red, byte green, byte blue)
-    {
-        var brush = new SolidColorBrush(Color.FromRgb(red, green, blue));
-        brush.Freeze();
-        return brush;
-    }
 }

@@ -22,7 +22,11 @@
             </StackPanel>
           </StackPanel>
         </Border>
-        <StackPanel DockPanel.Dock="Bottom" Margin="0,0,0,8"><RadioButton x:Name="NavSettings" Style="{StaticResource WaymarkNav}" Content="Settings" Tag="&#xE713;" GroupName="Nav" Checked="Nav_Checked"/></StackPanel>
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,6,0,8">
+          <Button x:Name="LauncherButton" Content="Tools" Click="Wheel_Click" Margin="12,0,12,4"/>
+          <Button Content="Replay tour" Click="Guide_Click" Margin="12,2,12,8" Background="Transparent" ToolTip="Replay the guide for this page"/>
+          <RadioButton x:Name="NavSettings" Style="{StaticResource WaymarkNav}" Content="Settings" Tag="&#xE713;" GroupName="Nav" Checked="Nav_Checked"/>
+        </StackPanel>
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="0,12,0,0">
           <RadioButton x:Name="NavHome" Style="{StaticResource WaymarkNav}" Content="Home" Tag="&#xE80F;" GroupName="Nav" Checked="Nav_Checked" IsChecked="True"/>
@@ -38,8 +42,6 @@
           <RadioButton x:Name="NavCrafting" Style="{StaticResource WaymarkNav}" Content="Crafting" Tag="&#xE90F;" GroupName="Nav" Checked="Nav_Checked"/>
           <RadioButton x:Name="NavTablets" Style="{StaticResource WaymarkNav}" Content="Tablet Analysis" Tag="&#xE8A1;" GroupName="Nav" Checked="Nav_Checked"/>
           <RadioButton x:Name="NavBuilds" Style="{StaticResource WaymarkNav}" Content="Build Sync" Tag="&#xE895;" GroupName="Nav" Checked="Nav_Checked"/>
-          <Button x:Name="LauncherButton" Content="Tool wheel" Click="Wheel_Click" Margin="12,20,12,4"/>
-          <Button Content="Guide this page" Click="Guide_Click" Margin="12,2" Background="Transparent"/>
         </StackPanel>
         </ScrollViewer>
       </DockPanel>
@@ -53,7 +55,7 @@
       <DockPanel Grid.Row="1" x:Name="HomePage">
         <Button x:Name="ProfileRecovery" DockPanel.Dock="Top" Visibility="Collapsed" Tag="Gear" Click="Navigate_Click"
                 Content="The selected profile was missing. Open Gear to rename the recovered character or select another profile."/>
-        <Border DockPanel.Dock="Top" Background="#1E1D1B" Padding="20,13" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" MouseLeftButtonDown="MoveFromHeader">
+        <Border DockPanel.Dock="Top" Background="{StaticResource HeaderBrush}" Padding="20,13" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" MouseLeftButtonDown="MoveFromHeader">
           <DockPanel>
             <TextBlock Text="Home" FontFamily="{StaticResource SerifFont}" FontSize="22" Foreground="{StaticResource GoldBrush}"/>
             <TextBlock x:Name="HomeContext" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="13" Foreground="{StaticResource MutedBrush}"/>
@@ -61,16 +63,17 @@
         </Border>
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <StackPanel Margin="24,22">
-            <Border Height="184" Background="#26231F" BorderBrush="#594B36" BorderThickness="1" ClipToBounds="True">
+            <Border Height="184" Background="{StaticResource FeatureBrush}" BorderBrush="{StaticResource GoldDimBrush}" BorderThickness="1" ClipToBounds="True">
               <Grid>
                 <Control Template="{StaticResource CompassArtwork}" IsHitTestVisible="False" Focusable="False"/>
                 <StackPanel Margin="26,0" VerticalAlignment="Center">
                   <TextBlock Text="Welcome back" FontFamily="{StaticResource SerifFont}" FontSize="32"/>
-                  <TextBlock Text="Check a drop, compare an upgrade or resume your crafting plan." Foreground="{StaticResource MutedBrush}" Margin="0,10,0,14"/>
-                  <StackPanel Orientation="Horizontal">
+                  <TextBlock Text="Check a price, inspect a roll or compare a drop with your build." Foreground="{StaticResource MutedBrush}" Margin="0,10,0,14"/>
+                  <WrapPanel>
                     <Button x:Name="PriceAction" Style="{StaticResource PrimaryButton}" Content="Price Check" Tag="Price" Click="Navigate_Click"/>
-                    <Button Content="Compare item" Tag="Analysis" Click="Navigate_Click"/>
-                  </StackPanel>
+                    <Button x:Name="InspectAction" Content="Inspect" Tag="Inspect" Click="Navigate_Click"/>
+                    <Button x:Name="CompareAction" Content="Compare" Tag="Analysis" Click="Navigate_Click"/>
+                  </WrapPanel>
                 </StackPanel>
               </Grid>
             </Border>
@@ -150,7 +153,7 @@
 
       <!-- Section: header sits above the frame, nothing overlaps the text -->
       <StackPanel Grid.Row="2" Margin="0,0,0,18">
-        <ContentControl Style="{StaticResource SectionHeader}" Content="Add a Build" Margin="0,0,0,10"/>
+        <ContentControl Style="{StaticResource SectionHeader}" Content="Add a build" Margin="0,0,0,10"/>
         <local:ChamferBorder Fill="{StaticResource PanelBrush}" Stroke="{StaticResource LineBrush}" Chamfer="2"
                              BracketBrush="{StaticResource GoldBrush}" BracketLength="0" Padding="14">
           <Grid>
@@ -164,7 +167,7 @@
             </Grid.RowDefinitions>
             <TextBox x:Name="BuildNameTextBox" Grid.Column="0" Tag="Name (used as in-game prefix)"/>
             <TextBox x:Name="BuildUrlTextBox" Grid.Column="1" Tag="https://mobalytics.gg/poe-2/builds/…"/>
-            <Button Grid.Row="1" Grid.ColumnSpan="2" Content="Add Build" Click="AddBuild_Click"
+            <Button Grid.Row="1" Grid.ColumnSpan="2" Content="Add build" Click="AddBuild_Click"
                     Style="{StaticResource PrimaryButton}" Padding="22,9" HorizontalAlignment="Right" Margin="3,6,3,0"
                     HorizontalContentAlignment="Center"/>
           </Grid>
@@ -218,7 +221,7 @@
                           </Ellipse.Style>
                         </Ellipse>
                         <TextBlock Text="{Binding Name}" FontSize="18"/>
-                        <local:ChamferBorder Fill="#393126" Stroke="{StaticResource LinkBrush}" Chamfer="4" Padding="8,1"
+                        <local:ChamferBorder Fill="{StaticResource NavActiveBrush}" Stroke="{StaticResource LinkBrush}" Chamfer="4" Padding="8,1"
                                              Margin="12,2,0,0" VerticalAlignment="Center"
                                              Visibility="{Binding UpdateAvailable, Converter={StaticResource BoolToVis}}">
                           <TextBlock Text="UPDATE AVAILABLE" FontSize="10" Foreground="{StaticResource LinkBrush}"/>
@@ -265,16 +268,20 @@
         </ComboBox>
         <TextBlock x:Name="AnalysisVariantHint" Foreground="{StaticResource MutedBrush}"
                    TextWrapping="Wrap" Margin="3,0,3,8"/>
+        <Button x:Name="CompareBuilds" Content="Open Build Sync" Tag="Builds" Click="Navigate_Click" Visibility="Collapsed"
+                HorizontalAlignment="Left" Margin="3,0,3,8"/>
         <Button x:Name="AnalysisResyncButton" Content="Resync builds" Click="ResyncAll_Click"
                 HorizontalAlignment="Left" Visibility="Collapsed" Margin="3,0,3,8"/>
         <TextBlock x:Name="AnalysisShortcutHint" Foreground="{StaticResource MutedBrush}"
                    TextWrapping="Wrap" Margin="3,0,3,14"/>
         <WrapPanel Margin="0,0,0,8">
           <Button x:Name="DashboardButton" Content="Open gear dashboard" Click="Dashboard_Click" Style="{StaticResource PrimaryButton}"/>
-          <Button Content="Clear saved gear" Click="ClearGear_Click"/>
+          <Button Content="Clear saved gear" Style="{StaticResource DangerButton}" Click="ClearGear_Click"/>
         </WrapPanel>
-        <TextBlock Text="Copy an item in PoE2 with Ctrl+C, then paste it here."
-                   TextWrapping="Wrap" Margin="3,0,3,4"/>
+        <DockPanel Margin="3,0,3,6">
+          <Button x:Name="UseRecentCheck" Content="Use last price check" Visibility="Collapsed" DockPanel.Dock="Right" Click="CompareRecent_Click"/>
+          <TextBlock Text="Copy an item in PoE2 with Ctrl+C, then paste it here." TextWrapping="Wrap" VerticalAlignment="Center"/>
+        </DockPanel>
         <TextBox x:Name="AnalysisItemText" Height="128" AcceptsReturn="True" TextWrapping="Wrap"
                  VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"
                  AutomationProperties.Name="Copied item text"/>
@@ -289,7 +296,10 @@
     <!-- Settings page -->
     <ScrollViewer x:Name="SettingsPage" Grid.Row="1" Margin="28,22,20,12" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
     <StackPanel Margin="0,0,8,0">
-      <TextBlock Text="Settings" FontFamily="{StaticResource SerifFont}" FontSize="28" Foreground="{StaticResource GoldBrush}" Margin="0,0,0,14"/>
+      <DockPanel Margin="0,0,0,12">
+        <Button x:Name="EditShortcuts" Content="Edit shortcuts" DockPanel.Dock="Right" Click="EditShortcuts_Click"/>
+        <TextBlock Text="Settings" FontFamily="{StaticResource SerifFont}" FontSize="28" Foreground="{StaticResource GoldBrush}" VerticalAlignment="Center"/>
+      </DockPanel>
       <Rectangle Height="1" Fill="{StaticResource LineBrush}" Margin="0,0,0,16"/>
       <ContentControl Style="{StaticResource SectionHeader}" Content="Appearance" Margin="0,0,0,10"/>
       <WrapPanel Margin="0,0,0,16">
@@ -342,7 +352,7 @@
         <TextBlock Text="{Binding Value,ElementName=InsetPicker,StringFormat={}{0} px}" VerticalAlignment="Center"/>
       </WrapPanel>
       <TextBlock Margin="0,0,0,10" Foreground="{StaticResource MutedBrush}" FontSize="13" TextWrapping="Wrap"
-                 Text="Each tool remembers its size and position per monitor. Right-click its drag handle to reset just that tool."/>
+                 Text="Drag the top handle to move a window. Right-click it to reset the saved position on this monitor. Stash, Sekhemas and Campaign align to the game automatically."/>
       <Border x:Name="DisplaySample" BorderThickness="1" CornerRadius="3" Padding="12,9" Margin="0,2,0,12" IsHitTestVisible="False">
         <DockPanel>
           <Button x:Name="SampleAction" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="Search listings" VerticalAlignment="Center" Focusable="False"/>
@@ -358,16 +368,7 @@
         <Button Content="Reset overlay positions" Click="RestoreWindows_Click"/>
         <Button Content="Undo edits" Click="UndoDisplay_Click"/>
       </WrapPanel>
-      <ContentControl Style="{StaticResource SectionHeader}" Content="Shortcuts" Margin="0,0,0,10"/>
-      <StackPanel Margin="0,0,0,18">
-        <TextBlock Text="Shortcuts work in PoE2 and in the overlay. Use Ctrl+Shift+D or F10 format." Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"/>
-        <StackPanel x:Name="ShortcutEditors"/>
-        <WrapPanel Margin="0,6,0,0">
-          <Button Content="Save shortcuts" Style="{StaticResource PrimaryButton}" Click="SaveShortcuts_Click"/>
-          <Button Content="Restore defaults" Click="ResetShortcuts_Click"/>
-        </WrapPanel>
-        <TextBlock x:Name="ShortcutStatus" TextWrapping="Wrap" Foreground="{StaticResource PendingBrush}" Margin="3,5,0,0"/>
-      </StackPanel>
+      <local:ShortcutEditor x:Name="ShortcutEditors" Margin="0,0,0,22"/>
       <ContentControl Style="{StaticResource SectionHeader}" Content="Trade and crafting" Margin="0,0,0,10"/>
       <StackPanel Margin="0,0,0,18">
         <TextBlock x:Name="LeagueProfile" Foreground="{StaticResource MutedBrush}" Margin="3,0,0,6"/>
@@ -383,7 +384,7 @@
         </WrapPanel>
         <TextBlock x:Name="PriceLeagueStatus" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="3,5,0,0"/>
       </StackPanel>
-      <ContentControl Style="{StaticResource SectionHeader}" Content="BuildPlanner Folder" Margin="0,0,0,10"/>
+      <ContentControl Style="{StaticResource SectionHeader}" Content="BuildPlanner folder" Margin="0,0,0,10"/>
       <local:ChamferBorder Fill="{StaticResource PanelBrush}" Stroke="{StaticResource LineBrush}" Chamfer="2"
                            BracketBrush="{StaticResource GoldBrush}" BracketLength="0" Padding="14">
         <StackPanel>
@@ -396,7 +397,7 @@
         </StackPanel>
       </local:ChamferBorder>
 
-      <ContentControl Style="{StaticResource SectionHeader}" Content="Build Updates" Margin="0,22,0,10"/>
+      <ContentControl Style="{StaticResource SectionHeader}" Content="Build updates" Margin="0,22,0,10"/>
       <local:ChamferBorder Fill="{StaticResource PanelBrush}" Stroke="{StaticResource LineBrush}" Chamfer="2"
                            BracketBrush="{StaticResource GoldBrush}" BracketLength="0" Padding="16,14">
         <StackPanel>
@@ -430,7 +431,7 @@
     </ScrollViewer>
     <!-- Update banner + status strip -->
     <StackPanel Grid.Row="2">
-      <local:ChamferBorder x:Name="AppUpdateBanner" Visibility="Collapsed" Fill="#242427" Stroke="{StaticResource GoldBrush}"
+      <local:ChamferBorder x:Name="AppUpdateBanner" Visibility="Collapsed" Fill="{StaticResource PanelBrush}" Stroke="{StaticResource GoldBrush}"
                            Chamfer="8" Margin="14,0,14,8" Padding="16,10">
         <Grid>
           <Grid.ColumnDefinitions>
@@ -445,7 +446,7 @@
           </StackPanel>
         </Grid>
       </local:ChamferBorder>
-      <local:ChamferBorder x:Name="UpdateBanner" Visibility="Collapsed" Fill="#242427" Stroke="{StaticResource GoldBrush}"
+      <local:ChamferBorder x:Name="UpdateBanner" Visibility="Collapsed" Fill="{StaticResource PanelBrush}" Stroke="{StaticResource GoldBrush}"
                            Chamfer="8" Margin="14,0,14,8" Padding="16,10">
         <Grid>
           <Grid.ColumnDefinitions>
@@ -463,7 +464,7 @@
           </StackPanel>
         </Grid>
       </local:ChamferBorder>
-    <Border Background="#151619" Padding="14,5"
+    <Border Background="{StaticResource ContentBrush}" Padding="14,5"
               BorderBrush="{StaticResource GoldDimBrush}" BorderThickness="0,1,0,0">
         <StackPanel Orientation="Horizontal">
           <Ellipse Width="8" Height="8" Fill="{StaticResource MutedBrush}" Margin="0,1,8,0"/>

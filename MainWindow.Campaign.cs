@@ -70,7 +70,7 @@ public partial class MainWindow
             {
                 DesktopCampaign.Open(session, ActiveProfile.Name, Shortcut(OverlayAction.Campaign));
             }
-            var window = new CampaignWindow(game, ItemAnalysisOverlay.ClientArea(game));
+            var window = new CampaignWindow(game, ItemAnalysisOverlay.ClientArea(game), _settings);
             _campaignWindow = window;
             window.Closed += (_, _) => _campaignWindow = null;
             window.Guide.SkipAll += DisableGuidance;

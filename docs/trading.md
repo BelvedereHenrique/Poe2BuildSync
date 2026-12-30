@@ -4,7 +4,7 @@ Open **Trading** in the sidebar or the overlay. To use the wheel, assign Trading
 
 ## Practice a complete trade
 
-Press **F6** in PoE2 and select **Replay tour** beside **Trade log**. On desktop, open **Trading** and choose **Replay tour** or **Guide this page**. Replay also works after **Skip all tours** and leaves that preference in place.
+Press **F6** in PoE2 and select **Replay tour** beside **Trade log**. On desktop, open **Trading** and choose **Replay tour** in the sidebar. Replay also works after **Skip all tours** and leaves that preference in place.
 
 Follow the gold outline. Use **Next** to advance the example and **Back** to revisit a step. The example uses a sample wand and a rate of 20 Ex per Chaos. A sale for 180 Ex, a purchase for 40 Ex and an exchange of 60 Ex for 3 Chaos leave **+80 Ex** and **+3 Chaos** in the sample balance.
 
@@ -14,7 +14,7 @@ The tour uses practice controls. It never sends input to PoE2, copies a price, f
 
 Open your merchant tab and press **F6**. Choose **Selling**, **Buying** or **Exchange**. The first time, check the character and league in the sidebar. If the league lookup fails, enter the league name once. The desktop **Trading → In game** view also lets you try the controls.
 
-**F6** and **F7** are the default keys. If another action already uses either one, check **Settings → Shortcuts**. Use **Esc** to close the guide or overlay. Drag the top handle to move the sidebar. Hold **Alt** while PoE2 has focus to temporarily hide it.
+**F6** and **F7** are the default keys. If another action already uses either one, check **Settings → Edit shortcuts**. Use **Esc** to close the guide or overlay. Drag the top handle to move the sidebar. Hold **Alt** while PoE2 has focus to temporarily hide it.
 
 ### Optional screen setup
 

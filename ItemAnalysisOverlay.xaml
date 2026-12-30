@@ -55,33 +55,16 @@
   <local:ChamferBorder x:Name="OverlayFrame" Fill="{StaticResource ContentBrush}" Stroke="{StaticResource GoldDimBrush}"
                        BracketBrush="{StaticResource GoldBrush}" BracketLength="0" Chamfer="0" Padding="18,0,18,18">
     <DockPanel>
-      <Grid DockPanel.Dock="Top" Height="30">
+      <Grid DockPanel.Dock="Top" Height="37">
       <Border x:Name="TitleBar" Background="Transparent" Cursor="SizeAll"
               MouseLeftButtonDown="MoveOverlay" MouseRightButtonUp="ResetPosition"
               ToolTip="Drag to move · Right-click to reset size and position" AutomationProperties.Name="Overlay title bar">
         <Border Background="{StaticResource GoldDimBrush}" Width="56" Height="4" CornerRadius="2" VerticalAlignment="Center"/>
       </Border>
-      <Button Content="◇  Tools" Padding="6,1" HorizontalAlignment="Left" Click="Tools_Click" Margin="0,1,0,0"/>
-      <Button x:Name="CloseOverlayButton" HorizontalAlignment="Right" Width="36" Margin="0,1,-14,0"
-              Click="Close_Click" Cursor="Hand" ToolTip="Close overlay (Space)" AutomationProperties.Name="Close overlay">
-        <Button.Template>
-          <ControlTemplate TargetType="Button">
-            <Border x:Name="Surface" Background="Transparent" CornerRadius="3">
-              <Path x:Name="Cross" Data="M0,0 L10,10 M10,0 L0,10" Stroke="{StaticResource MutedBrush}"
-                    StrokeThickness="1.5" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Border>
-            <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Surface" Property="Background" Value="#58332C"/>
-                <Setter TargetName="Cross" Property="Stroke" Value="{StaticResource TextBrush}"/>
-              </Trigger>
-              <Trigger Property="IsPressed" Value="True">
-                <Setter TargetName="Surface" Property="Background" Value="#803B31"/>
-              </Trigger>
-            </ControlTemplate.Triggers>
-          </ControlTemplate>
-        </Button.Template>
-      </Button>
+      <Button x:Name="ToolsButton" Content="◇  Tools" Padding="9,4" MinHeight="28" VerticalAlignment="Center" HorizontalAlignment="Left" Click="Tools_Click" Margin="0,3,0,0"/>
+      <Button x:Name="ReplayGuide" Style="{StaticResource TourReplay}" HorizontalAlignment="Right" Margin="0,3,26,0"/>
+      <Button x:Name="CloseOverlayButton" HorizontalAlignment="Right" Style="{StaticResource OverlayClose}"
+              Margin="0,3,-12,0" Click="Close_Click" ToolTip="Close overlay (Esc or Space)"/>
       </Grid>
       <TextBlock x:Name="ShortcutWarning" DockPanel.Dock="Top" Visibility="Collapsed" TextWrapping="Wrap" Margin="0,0,0,8"
                  Foreground="{StaticResource PendingBrush}" AutomationProperties.LiveSetting="Polite"/>
@@ -109,11 +92,15 @@
             </Style>
           </WrapPanel.Resources>
           <Path Data="{StaticResource WaymarkGlyph}" Width="24" Height="24" Stretch="Uniform" Stroke="{StaticResource GoldBrush}" StrokeThickness="1.8" VerticalAlignment="Center"/>
-          <TextBlock Text="Waymark" Margin="6,0,16,0" VerticalAlignment="Center" FontFamily="{StaticResource SerifFont}" Foreground="{StaticResource GoldBrush}" FontSize="19"/>
+          <TextBlock x:Name="Wordmark" Text="Waymark" Margin="6,0,16,0" VerticalAlignment="Center" FontFamily="{StaticResource SerifFont}" Foreground="{StaticResource GoldBrush}" FontSize="19"/>
           <Button x:Name="StartButton" Content="Home" Click="Start_Click"/>
           <Button x:Name="PriceButton" Content="Price Check" Click="Price_Click"/>
           <Button x:Name="InspectButton" Content="Inspect" Click="Inspect_Click"/>
           <Button x:Name="TradingButton" Content="Trading" Click="Trading_Click"/>
+          <Button x:Name="StashButton" Tag="Loot" Click="GameTool_Click"/>
+          <Button x:Name="RewardsButton" Tag="Rewards" Click="GameTool_Click"/>
+          <Button x:Name="TrialsButton" Tag="Trials" Click="GameTool_Click"/>
+          <Button x:Name="CampaignButton" Tag="Campaign" Click="GameTool_Click"/>
           <Button x:Name="CompareButton" Content="Compare" Click="Compare_Click"/>
           <Button x:Name="HomeButton" Content="Gear" Click="Home_Click"/>
           <Button x:Name="CraftingButton" Content="Crafting" Click="Crafting_Click"/>
@@ -126,6 +113,13 @@
       <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled">
       <Grid x:Name="PageBody">
       <StackPanel x:Name="StartPanel" Visibility="Collapsed">
+        <TextBlock Text="In-game tools" FontFamily="{StaticResource SerifFont}" FontSize="22" Foreground="{StaticResource GoldBrush}"/>
+        <WrapPanel Margin="-3,8,0,16">
+          <Button x:Name="StashLink" Tag="Loot" Click="GameTool_Click" ToolTip="Open the stash tab in PoE2 before showing prices"/>
+          <Button x:Name="RewardsLink" Tag="Rewards" Click="GameTool_Click" ToolTip="Open Runic Remnants in PoE2 before reading rewards"/>
+          <Button x:Name="TrialsLink" Tag="Trials" Click="GameTool_Click" ToolTip="Open the floor map in PoE2 before scanning"/>
+          <Button x:Name="CampaignLink" Tag="Campaign" Click="GameTool_Click" ToolTip="Open the campaign guide"/>
+        </WrapPanel>
         <TextBlock Text="Recent checks" FontFamily="{StaticResource SerifFont}" FontSize="22" Foreground="{StaticResource GoldBrush}"/>
         <TextBlock x:Name="EmptyRecent" Margin="0,12" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
         <ItemsControl x:Name="RecentChecks" ItemTemplate="{StaticResource RecentCheckRow}"/>

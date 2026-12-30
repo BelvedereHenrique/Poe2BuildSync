@@ -1,0 +1,24 @@
+<UserControl x:Class="Poe2BuildSync.ShortcutEditor"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    FontSize="14" Foreground="{DynamicResource TextBrush}">
+  <StackPanel>
+    <ContentControl Style="{StaticResource SectionHeader}" Content="In-game shortcuts"/>
+    <TextBlock Margin="0,6,0,12" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"
+               Text="Click a shortcut, then press the new keys together. Esc cancels recording and closes overlays in game."/>
+    <UniformGrid x:Name="Columns" Columns="2" SizeChanged="Columns_Changed">
+      <StackPanel x:Name="Items" Margin="0,0,12,8">
+        <TextBlock Text="Items and tools" Foreground="{DynamicResource GoldBrush}" FontWeight="SemiBold" Margin="0,0,0,5"/>
+      </StackPanel>
+      <StackPanel x:Name="Game" Margin="0,0,12,8">
+        <TextBlock Text="Trading and progression" Foreground="{DynamicResource GoldBrush}" FontWeight="SemiBold" Margin="0,0,0,5"/>
+      </StackPanel>
+    </UniformGrid>
+    <TextBlock x:Name="Feedback" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" Margin="0,4,0,8"/>
+    <WrapPanel>
+      <Button x:Name="Save" Content="Save shortcuts" Style="{StaticResource PrimaryButton}" Click="Save_Click"/>
+      <Button x:Name="Undo" Content="Undo edits" Click="Undo_Click"/>
+      <Button x:Name="Defaults" Content="Restore defaults" Click="Defaults_Click"/>
+    </WrapPanel>
+  </StackPanel>
+</UserControl>

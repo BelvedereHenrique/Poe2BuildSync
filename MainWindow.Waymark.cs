@@ -23,6 +23,8 @@ public partial class MainWindow
         HomeContext.ToolTip = ActiveProfile.TradeLeague != null ? "Character league preference" : "Shared league preference";
         HomeContext.Text = $"{(ActiveProfile.CharacterAlias is {Length:>0} character ? character : ActiveProfile.Name)}   ·   {(_settings.EffectiveLeague is { Length: > 0 } league ? league : "Current league")}";
         PriceAction.Content = $"Price Check    {shortcut}";
+        InspectAction.Content = $"Inspect    {Shortcut(OverlayAction.Inspect)}";
+        CompareAction.Content = $"Compare    {Shortcut(OverlayAction.Analyze)}";
         NavPrice.ToolTip = $"Check a drop in game with {shortcut}";
         HistoryHint.Text = $"Hover over an item in PoE2 and press {shortcut}, or paste an item in Price Check. Your last eight items will appear here.";
         PasteHint.Text = $"Copy an item in PoE2 with Ctrl+C, then paste it here. For the overlay, use {shortcut}.";
@@ -36,6 +38,8 @@ public partial class MainWindow
         _recent.Insert(0, new(raw, item.Name, item.BaseType == item.Name ? "" : item.BaseType ?? "",
             DateTime.Now.ToString("HH:mm") + "   ↗", icon));
         if (_recent.Count > 8) _recent.RemoveAt(8);
+        UseRecentCheck.Visibility = Visibility.Visible;
+        UseRecentCheck.ToolTip = item.Name;
         HistoryHint.Visibility = Visibility.Collapsed;
     }
 
@@ -54,7 +58,7 @@ public partial class MainWindow
             NavPrice.IsChecked = true;
         }
         else if (_analysisOverlay is { } overlay)
-            overlay.PresentPriceCheck(overlay.DashboardAnchor, entry.Raw, _settings.EffectiveLeague);
+            overlay.PresentPriceCheck(overlay.DashboardAnchor, entry.Raw, _settings.EffectiveLeague, resume:true);
     }
 
     private void Paste_Click(object sender, RoutedEventArgs e)
@@ -68,7 +72,7 @@ public partial class MainWindow
                 return;
             }
             _desktopItem = raw;
-            ShowDesktopPrice();
+            ShowDesktopPrice(resume:false);
         }
         catch (System.Runtime.InteropServices.ExternalException)
         {
@@ -76,15 +80,20 @@ public partial class MainWindow
         }
     }
 
-    private void ShowDesktopPrice()
+    private void CompareRecent_Click(object sender, RoutedEventArgs e)
+    {
+        if (_recent.FirstOrDefault() is {} check) CompareCopy(check.Raw, null);
+    }
+
+    private void ShowDesktopPrice(bool resume = true)
     {
         UpdateHome();
-        var raw = _desktopItem ?? _recent.FirstOrDefault()?.Raw;
+        var raw = _desktopItem ?? _recent.FirstOrDefault()?.Raw ?? DesktopPrice.ItemCopy;
         _desktopItem = null;
         var league = _settings.EffectiveLeague;
         if (raw == null && league == _desktopLeague) return;
         _desktopLeague = league;
-        DesktopPrice.ShowItem(raw, league);
+        DesktopPrice.ShowItem(raw, league, resume);
         if (raw == null) DesktopPrice.ItemName.Text = "Paste an item to start";
     }
 
@@ -159,6 +168,19 @@ public partial class MainWindow
     private void ConnectWaymark(ItemAnalysisOverlay overlay)
     {
         ConnectGuide(overlay);
+        overlay.CompareRequested += raw => CompareCopy(raw, overlay);
+        overlay.GameToolRequested += action =>
+        {
+            var handle = new System.Windows.Interop.WindowInteropHelper(overlay).Handle;
+            var foreground = ItemAnalysisHotkey.IsForeground(handle) ? handle : overlay.DashboardAnchor;
+            if (foreground == IntPtr.Zero || !ItemAnalysisHotkey.IsForeground(foreground) ||
+                !ItemAnalysisHotkey.IsGameWindow(foreground == handle ? overlay.ResolveGameWindow() : foreground))
+            {
+                overlay.ShowShortcutWarning($"Focus PoE2 and press {Shortcut(action)} to open this tool.");
+                return;
+            }
+            HandleOverlayShortcut(action, foreground);
+        };
         overlay.Trading.LastInspection=()=>_inspection.Current?.Raw;
         ConnectTrading(overlay);
         overlay.TradingRequested+=()=>overlay.PresentTrading(ActiveProfile.Id,ActiveProfile.Name,_settings.EffectiveLeague);
@@ -199,7 +221,7 @@ public partial class MainWindow
         overlay.PriceRequested += () =>
         {
             if (_recent.FirstOrDefault() is { } entry)
-                overlay.PresentPriceCheck(overlay.DashboardAnchor, entry.Raw, _settings.EffectiveLeague);
+                overlay.PresentPriceCheck(overlay.DashboardAnchor, entry.Raw, _settings.EffectiveLeague, resume:true);
             else overlay.ShowShortcutWarning($"Hover over a drop in PoE2 and press {Shortcut(OverlayAction.PriceCheck)}.");
         };
     }

@@ -53,8 +53,8 @@
   </UserControl.Resources>
   <DockPanel>
     <DockPanel x:Name="Header" DockPanel.Dock="Top">
-      <Button x:Name="Hide" DockPanel.Dock="Right" Content="Hide" Margin="6,0,0,0"/>
-      <Button x:Name="Replay" DockPanel.Dock="Right" Content="Replay tour" Margin="0"/>
+      <Button x:Name="Hide" DockPanel.Dock="Right" Style="{StaticResource OverlayClose}" ToolTip="Hide campaign guide (Esc)"/>
+      <Button x:Name="Replay" DockPanel.Dock="Right" Style="{StaticResource TourReplay}"/>
       <TextBlock x:Name="PageTitle" Text="Campaign" Style="{StaticResource Heading}" FontSize="24" Margin="0,0,20,0" VerticalAlignment="Center"/>
       <WrapPanel x:Name="Tabs">
         <RadioButton x:Name="RouteTab" Content="Route"/>

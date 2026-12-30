@@ -32,6 +32,7 @@ internal sealed partial class ItemAnalysisHotkey(Dispatcher dispatcher,
     public bool Register()
     {
         if (_hook != IntPtr.Zero) return true;
+        RegistrationError = 0;
         foreach (var key in _keys.RelevantKeys)
             if (IsDown(key)) _keys.Handle(key, released: false, _ => false);
 

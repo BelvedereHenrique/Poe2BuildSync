@@ -22,8 +22,8 @@
   </UserControl.Resources>
   <DockPanel>
     <DockPanel x:Name="Header" DockPanel.Dock="Top">
-      <Button x:Name="CloseButton" DockPanel.Dock="Right" Content="Close" Margin="6,0,0,0" VerticalAlignment="Center"/>
-      <Button x:Name="Replay" DockPanel.Dock="Right" Content="Replay tour" VerticalAlignment="Center" Margin="0"/>
+      <Button x:Name="CloseButton" DockPanel.Dock="Right" Style="{StaticResource OverlayClose}"/>
+      <Button x:Name="Replay" DockPanel.Dock="Right" Style="{StaticResource TourReplay}"/>
       <TextBlock Text="Trial of the Sekhemas" FontSize="24" Style="{StaticResource Heading}" Margin="0,0,20,0" VerticalAlignment="Center"/>
       <WrapPanel x:Name="Tabs">
         <RadioButton x:Name="RelicsTab" Content="Relics"/>

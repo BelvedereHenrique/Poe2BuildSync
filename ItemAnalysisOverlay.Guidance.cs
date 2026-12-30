@@ -11,22 +11,44 @@ namespace Poe2BuildSync;
 
 public partial class ItemAnalysisOverlay
 {
+    internal static Rectangle ClientArea(IntPtr hwnd)
+    {
+        if (!GetClientRect(hwnd,out var rect)) return default;
+        System.Drawing.Point origin=default;
+        if(!ClientToScreen(hwnd,ref origin)) return default;
+        return new Rectangle(origin.X,origin.Y,rect.Right,rect.Bottom);
+    }
+
+    [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr window,out WindowRect rect);
+    [DllImport("user32.dll")] private static extern bool ClientToScreen(IntPtr window,ref System.Drawing.Point point);
+    [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr window);
+}
+
+// Keep the dim layer underneath the interactive window, even for the separate
+// floor planner and campaign guide. Only observe the client while a tour runs.
+internal sealed class GameTourShade
+{
+    private readonly Window _host;
+    private readonly Spotlight _guide;
+    private readonly Func<IntPtr> _game;
+    private readonly Func<bool> _reduceMotion;
     private Window? _shade;
     private readonly DispatcherTimer _guideWatch = new() { Interval=TimeSpan.FromMilliseconds(100) };
     private Rectangle _lastClient;
-    private void InitializeShade()
+    internal GameTourShade(Window host, Spotlight guide, Func<IntPtr> game, Func<bool> reduceMotion)
     {
-        Guide.IsVisibleChanged += (_,_) =>
+        (_host, _guide, _game, _reduceMotion) = (host, guide, game, reduceMotion);
+        _guide.IsVisibleChanged += (_,_) =>
         {
-            if (Guide.IsVisible && _gameWindow!=IntPtr.Zero)
+            if (_guide.IsVisible && _game()!=IntPtr.Zero)
             {
                 _guideWatch.Start();
                 UpdateShade();
             }
             else RemoveShade();
         };
-        Guide.Ended += RemoveShade;
-        Closed += (_,_)=>RemoveShade();
+        _guide.Ended += RemoveShade;
+        _host.Closed += (_,_)=>RemoveShade();
         _guideWatch.Tick += (_,_)=>UpdateShade();
     }
 
@@ -38,32 +60,24 @@ public partial class ItemAnalysisOverlay
         _shade=null;
     }
 
-    internal static Rectangle ClientArea(IntPtr hwnd)
-    {
-        if (!GetClientRect(hwnd,out var rect)) return default;
-        System.Drawing.Point origin=default;
-        if(!ClientToScreen(hwnd,ref origin)) return default;
-        return new Rectangle(origin.X,origin.Y,rect.Right,rect.Bottom);
-    }
-
     private void UpdateShade()
     {
         // Only window metadata is needed. Never photograph or poll the game surface.
-        if (!IsVisible || !Guide.Active || !Guide.IsVisible || _gameWindow==IntPtr.Zero)
+        if (!_host.IsVisible || !_guide.Active || !_guide.IsVisible || _game()==IntPtr.Zero)
         {
             RemoveShade();
             return;
         }
-        var game=ClientArea(_gameWindow);
-        if ((!IsActive && !ItemAnalysisHotkey.IsForeground(_gameWindow)) ||
-            IsIconic(_gameWindow) || game.Width<1 || game.Height<1)
+        var game=ItemAnalysisOverlay.ClientArea(_game());
+        if ((!_host.IsActive && !ItemAnalysisHotkey.IsForeground(_game())) ||
+            IsIconic(_game()) || game.Width<1 || game.Height<1)
         {
-            Guide.Stop();
+            _guide.Stop();
             return;
         }
         if (_lastClient==game) return;
         _lastClient=game;
-        var monitor=System.Windows.Forms.Screen.FromHandle(_gameWindow).Bounds;
+        var monitor=System.Windows.Forms.Screen.FromHandle(_game()).Bounds;
         var area=Rectangle.Intersect(monitor,game);
         if(area.IsEmpty) { RemoveShade(); return; }
         try
@@ -84,11 +98,11 @@ public partial class ItemAnalysisOverlay
                 _shade.Show();
             }
             // Directly below Waymark. Never cover our controls, including Skip all.
-            if (!SetWindowPos(new WindowInteropHelper(_shade).Handle,new WindowInteropHelper(this).Handle,
+            if (!SetWindowPos(new WindowInteropHelper(_shade).Handle,new WindowInteropHelper(_host).Handle,
                 area.Left,area.Top,area.Width,area.Height,0x0010))
             { RemoveShade();return; }
-            if (Preferences.ReduceMotion || !SystemParameters.ClientAreaAnimation) _shade.Opacity=.70;
-            else _shade.BeginAnimation(OpacityProperty,new DoubleAnimation(0,.70,TimeSpan.FromMilliseconds(160)));
+            if (_reduceMotion() || !SystemParameters.ClientAreaAnimation) _shade.Opacity=.70;
+            else _shade.BeginAnimation(Window.OpacityProperty,new DoubleAnimation(0,.70,TimeSpan.FromMilliseconds(160)));
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
         {
@@ -96,8 +110,7 @@ public partial class ItemAnalysisOverlay
         }
     }
 
-    [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr window,out WindowRect rect);
-    [DllImport("user32.dll")] private static extern bool ClientToScreen(IntPtr window,ref System.Drawing.Point point);
+    [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
     [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr window);
     [DllImport("user32.dll")] private static extern int GetWindowLongW(IntPtr hwnd,int index);
     [DllImport("user32.dll")] private static extern int SetWindowLongW(IntPtr hwnd,int index,int value);

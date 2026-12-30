@@ -17,6 +17,9 @@
     <Thickness x:Key="WaymarkPadding">16,7,16,7</Thickness>
     <SolidColorBrush x:Key="ContentBrush" Color="{DynamicResource WaymarkContent}"/>
     <SolidColorBrush x:Key="PanelBrush" Color="#23221F"/>
+    <SolidColorBrush x:Key="HeaderBrush" Color="#1E1D1B"/>
+    <Color x:Key="FeatureColor">#26231F</Color>
+    <SolidColorBrush x:Key="FeatureBrush" Color="{StaticResource FeatureColor}"/>
     <SolidColorBrush x:Key="InputBrush" Color="#10100F"/>
     <SolidColorBrush x:Key="LineBrush" Color="{DynamicResource WaymarkLine}"/>
     <SolidColorBrush x:Key="GoldBrush" Color="{DynamicResource WaymarkAccent}"/>
@@ -81,6 +84,7 @@
           <Setter TargetName="ButtonLabel" Property="Visibility" Value="Collapsed"/>
         </Trigger>
         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Overlay" Property="Opacity" Value="0.1"/></Trigger>
+        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Overlay" Property="Opacity" Value="0.12"/></Trigger>
         <Trigger Property="IsPressed" Value="True"><Setter TargetName="Overlay" Property="Opacity" Value="0.2"/></Trigger>
         <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Root" Property="Opacity" Value="0.45"/></Trigger>
       </ControlTemplate.Triggers>
@@ -98,6 +102,43 @@
       <Setter Property="Margin" Value="3"/>
       <Setter Property="Cursor" Value="Hand"/>
 
+    </Style>
+    <Style x:Key="TourReplay" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Content" Value="Replay tour"/>
+      <Setter Property="Padding" Value="9,4"/>
+      <Setter Property="Margin" Value="0"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="MinHeight" Value="28"/>
+    </Style>
+    <Style x:Key="OverlayClose" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Margin" Value="6,0,0,0"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Width" Value="32"/>
+      <Setter Property="Height" Value="28"/>
+      <Setter Property="ToolTip" Value="Close overlay (Esc)"/>
+      <Setter Property="AutomationProperties.Name" Value="Close overlay"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Surface" Background="Transparent" CornerRadius="3">
+              <Path x:Name="Cross" Data="M0,0 L10,10 M10,0 L0,10" Stroke="{StaticResource MutedBrush}"
+                    StrokeThickness="1.5" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="Surface" Property="Background" Value="{StaticResource NavActiveBrush}"/>
+              </Trigger>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Surface" Property="Background" Value="#58332C"/>
+                <Setter TargetName="Cross" Property="Stroke" Value="{StaticResource TextBrush}"/>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="Surface" Property="Background" Value="#803B31"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
     </Style>
     <Style x:Key="RichContentButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
       <Setter Property="local:ButtonPresentation.RichContent" Value="True"/>

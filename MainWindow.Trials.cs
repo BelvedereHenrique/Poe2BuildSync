@@ -77,7 +77,7 @@ public partial class MainWindow
             if(Stale() || ItemAnalysisOverlay.ClientArea(game)!=area) return;
             using var frame=relic || session.Data.Map.Locked ? null : TradePanels.Capture(area);
             if(Stale() || ItemAnalysisOverlay.ClientArea(game)!=area) return;
-            var window=new TrialsWindow(game,area);
+            var window=new TrialsWindow(game,area,_settings);
             _trialWindow=window;
             window.Closed+=(_,_)=>{
                 if(_trialWindow!=window) return;

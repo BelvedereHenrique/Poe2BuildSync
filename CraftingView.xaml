@@ -86,10 +86,10 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="TextBox">
-            <Border x:Name="Field" Background="{TemplateBinding Background}" BorderBrush="#655741" BorderThickness="1" CornerRadius="3">
+            <Border x:Name="Field" Background="{TemplateBinding Background}" BorderBrush="{StaticResource GoldDimBrush}" BorderThickness="1" CornerRadius="3">
               <Grid>
                 <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
-                <TextBlock x:Name="Placeholder" Foreground="#ACAEB4" Text="{TemplateBinding Tag}" Margin="{TemplateBinding Padding}"
+                <TextBlock x:Name="Placeholder" Foreground="{StaticResource MutedBrush}" Text="{TemplateBinding Tag}" Margin="{TemplateBinding Padding}"
                            Visibility="Collapsed" IsHitTestVisible="False" VerticalAlignment="Center" TextWrapping="NoWrap"/>
               </Grid>
             </Border>
@@ -180,7 +180,7 @@
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Row" Property="Background" Value="#393126"/>
+                <Setter TargetName="Row" Property="Background" Value="{StaticResource NavActiveBrush}"/>
                 <Setter TargetName="Row" Property="BorderBrush" Value="{StaticResource GoldBrush}"/>
               </Trigger>
               <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Row" Property="BorderBrush" Value="White"/></Trigger>
@@ -213,12 +213,12 @@
       </DockPanel>
     </DataTemplate>
   </UserControl.Resources>
-  <Grid Background="#151514">
+  <Grid Background="{StaticResource ContentBrush}">
   <DockPanel>
     <Grid>
   <DockPanel x:Name="ProjectContent">
     <StackPanel DockPanel.Dock="Top" x:Name="Header">
-      <Border Background="#1E1D1B" Padding="16,9,10,9" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
+      <Border Background="{StaticResource HeaderBrush}" Padding="16,9,10,9" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
       <DockPanel>
         <TextBlock Text="Crafting" FontFamily="{StaticResource SerifFont}" FontSize="22" Foreground="{StaticResource GoldBrush}" VerticalAlignment="Center" Margin="0,0,18,0"/>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
@@ -248,7 +248,7 @@
             <Button x:Name="ImportExisting" Content="Build" Click="Import_Click"/>
             <Button x:Name="PasteExisting" Content="Paste" Click="Paste_Click"/>
             <Button x:Name="ScanExisting" Content="Scan item" Click="Scan_Click" Style="{StaticResource PrimaryButton}"
-                    ToolTip="Hover an item and press Ctrl+Shift+D within 45 seconds. F10 cancels."/>
+                    ToolTip="Start a scan and use your Compare shortcut over the item in PoE2."/>
           </WrapPanel>
           <StackPanel Orientation="Horizontal">
             <Button x:Name="WorkbenchTab" Content="Goals" Click="Workbench_Click" Style="{StaticResource NavActive}"/>
@@ -265,13 +265,13 @@
     <Grid>
     <ScrollViewer x:Name="StartPage" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
       <StackPanel Margin="18,12,18,16">
-        <Border Background="#26231F" BorderBrush="#594B36" BorderThickness="1" ClipToBounds="True" MinHeight="162">
+        <Border Background="{StaticResource FeatureBrush}" BorderBrush="{StaticResource GoldDimBrush}" BorderThickness="1" ClipToBounds="True" MinHeight="162">
           <Grid>
             <Control Template="{StaticResource CompassArtwork}" IsHitTestVisible="False" Focusable="False"/>
             <Border>
               <Border.Background>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                  <GradientStop Color="#26231F" Offset="0.45"/>
+                  <GradientStop Color="{StaticResource FeatureColor}" Offset="0.45"/>
                   <GradientStop Color="#0026231F" Offset="0.75"/>
                 </LinearGradientBrush>
               </Border.Background>
@@ -713,7 +713,7 @@
           </WrapPanel>
         </StackPanel>
       </ScrollViewer>
-      <ScrollViewer x:Name="MethodPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Background="#151514">
+      <ScrollViewer x:Name="MethodPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Background="{StaticResource ContentBrush}">
         <StackPanel Margin="20">
           <DockPanel><Button Content="Back to routes" DockPanel.Dock="Right" Click="Guided_Click"/><TextBlock Text="Crafting methods" Style="{StaticResource Question}"/></DockPanel>
                       <Expander x:Name="Methods" Header="Route options" IsExpanded="True" Margin="0,4">
