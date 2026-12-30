@@ -474,7 +474,8 @@ public partial class TradingView
         if (_hovered?.Price is not {} price || _scope==null || QuickPrices.Visibility!=Visibility.Visible ||
             QuickOther.SelectedItem is not string other) return;
         Cuts.Children.Clear();
-        bool live=_liveEditor is {Available:true};
+        // The isolated tour shows live labels without attaching a game editor.
+        bool live=_liveEditor is {Available:true} || _ledger==null;
         PriceHint.Text=live ? $"Check that PoE2 shows {price.Label}. Set confirms immediately. For another currency, use Fill, then Switch." :
             InGame ? $"Preview only. Click to copy. For live prices, go Back, hover the listing in PoE2 and tap {ItemKey}." :
             "Click a price to copy its amount. Confirm the price in PoE2.";

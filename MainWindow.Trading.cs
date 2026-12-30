@@ -70,6 +70,7 @@ public partial class MainWindow
         var game=own ? overlay.ResolveGameWindow() : foreground;
         if (!ItemAnalysisHotkey.IsGameWindow(game)) return;
         var trading=overlay.Trading;
+        if (trading.Touring) return;
         var profile=ActiveProfile;
         var league=_settings.EffectiveLeague;
         var request=trading.TakeRequest();

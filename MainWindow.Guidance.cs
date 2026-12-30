@@ -160,7 +160,7 @@ public partial class MainWindow
         }
         if (DesktopHost.Visibility==Visibility.Visible && _analysisOverlay is {} shared)
         {
-            if (shared.Trading.IsVisible) { GuideTrading(Guide,shared.Trading); return; }
+            if (shared.Trading.IsVisible) { shared.Trading.StartTradingTour(Guide,_settings.ReduceMotion); return; }
             ToolGuide(Guide,shared);
             return;
         }
@@ -272,7 +272,7 @@ public partial class MainWindow
             overlay.Wheel.Hide();
             if (_settings.ToursDisabled || !overlay.IsVisible) return;
             if (overlay.Trading.IsVisible && overlay.PageBody.Children.Contains(overlay.Trading))
-                GuideTrading(overlay.Guide,overlay.Trading);
+                overlay.Trading.StartTradingTour(overlay.Guide,_settings.ReduceMotion);
             else if (overlay.Inspector.IsVisible)
                 GuideInspector(overlay.Guide,overlay.Inspector);
             else if (overlay.PriceCheck.IsVisible && overlay.PriceCheck.HasItem)
@@ -291,11 +291,18 @@ public partial class MainWindow
             else ToolGuide(overlay.Guide,overlay);
         }
         overlay.PageShown+=Open;
+        // Explicit replay remains available after Skip all. Tab changes use the
+        // shorter contextual guides instead of restarting the whole walkthrough.
+        overlay.Trading.ReplayRequested+=()=>
+        {
+            if (!overlay.Trading.IsVisible) return;
+            var host=DesktopHost.Children.Contains(overlay.Trading) ? Guide : overlay.Guide;
+            overlay.Trading.StartTradingTour(host,_settings.ReduceMotion);
+        };
         overlay.Trading.GuideRequested+=()=>
         {
-            if (_settings.ToursDisabled || !overlay.Trading.IsVisible) return;
-            if (DesktopHost.Children.Contains(overlay.Trading)) VisitDesktop();
-            else Open();
+            if (_settings.ToursDisabled || !overlay.Trading.IsVisible || overlay.Trading.Touring) return;
+            GuideTrading(DesktopHost.Children.Contains(overlay.Trading) ? Guide : overlay.Guide,overlay.Trading);
         };
         var pages=ToolGuides.Pages(overlay.Crafting);
         foreach (var page in pages)

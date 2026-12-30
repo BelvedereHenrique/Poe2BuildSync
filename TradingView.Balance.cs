@@ -206,7 +206,8 @@ public partial class TradingView
             if (e.Status==FlowStatus.Confirmed) Change("Reverse entry",FlowStatus.Corrected);
             var time=TimeZoneInfo.ConvertTime(e.At,_zone);
             var stamp=Label($"{time:dd MMM  HH:mm}    {e.Status}");
-            stamp.Width=215;
+            if (_ledger==null && ActualWidth<710) DockPanel.SetDock(stamp,Dock.Top);
+            else stamp.Width=215;
             line.Children.Add(stamp);
             var delta=e.AmountIn(ChartUnit);
             line.Children.Add(Label($"{delta:+0.######;-0.######} {ChartUnit}   {e.Name}",

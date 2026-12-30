@@ -1,6 +1,14 @@
 # Trading in Waymark
 
-Open **Trading** in the sidebar or the overlay. To use the wheel, assign Trading to one of the eight positions in **Settings → Arrange tools**. Select **Guide this page** on desktop to replay the current walkthrough. The guide never submits a price or adds an entry.
+Open **Trading** in the sidebar or the overlay. To use the wheel, assign Trading to one of the eight positions in **Settings → Arrange tools**.
+
+## Practice a complete trade
+
+Press **F6** in PoE2 and select **Replay tour** beside **Trade log**. On desktop, open **Trading** and choose **Replay tour** or **Guide this page**. Replay also works after **Skip all tours** and leaves that preference in place.
+
+Follow the gold outline. Use **Next** to advance the example and **Back** to revisit a step. The example uses a sample wand and a rate of 20 Ex per Chaos. A sale for 180 Ex, a purchase for 40 Ex and an exchange of 60 Ex for 3 Chaos leave **+80 Ex** and **+3 Chaos** in the sample balance.
+
+The tour uses practice controls. It never sends input to PoE2, copies a price, fetches rates or records a transaction. **Finish**, **Skip this tour** and **Esc** return to your screen with any draft intact. **Skip all tours** also disables automatic guides. Starting a tour cancels any live price shortcut that was waiting for your next click. To reprice afterwards, close any old PoE2 price editor, return to **Selling** and tap **F7** over the listing again.
 
 ## Start beside PoE2
 

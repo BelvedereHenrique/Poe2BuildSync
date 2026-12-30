@@ -117,7 +117,7 @@ public partial class TradingView
     }
     private async void Refresh_Click(object sender,RoutedEventArgs e)
     {
-        if (_scope==null) return;
+        if (_scope==null || _ledger==null) return;
         if (_snapshot?.Current==true && _snapshot.Markets.ContainsKey(_scope.League))
         { Notice("Already using the latest completed hour."); return; }
         if (DateTimeOffset.UtcNow<_retry) {Notice($"Refresh available at {_retry.ToLocalTime():HH:mm:ss}.");return;}

@@ -42,7 +42,8 @@
       <Setter Property="Height" Value="33"/>
     </Style>
   </UserControl.Resources>
-  <DockPanel>
+  <Grid x:Name="TradingRoot">
+  <DockPanel x:Name="LiveContent">
     <Border x:Name="DeskHeader" DockPanel.Dock="Top" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Margin="0,0,0,12">
       <DockPanel>
         <TextBlock Text="Trading" Style="{StaticResource Title}" FontSize="26" Margin="3,0,20,5"/>
@@ -50,6 +51,7 @@
         <Button x:Name="JournalTab" Style="{StaticResource Tab}" Click="Page_Click" Content="Trade log"/>
         <Button x:Name="BalanceTab" Style="{StaticResource Tab}" Click="Page_Click" Content="Balance"/>
         <Button x:Name="CompanionTab" Style="{StaticResource Tab}" Click="Companion_Click" Content="In game"/>
+        <Button x:Name="DeskTour" Content="Replay tour" DockPanel.Dock="Right" Padding="8,4" Click="ReplayTrading_Click" ToolTip="Walk through Trading with sample items and prices"/>
         <TextBlock x:Name="ContextLabel" Style="{StaticResource Hint}" TextAlignment="Right" VerticalAlignment="Center" Margin="12,0,8,0"/>
       </DockPanel>
     </Border>
@@ -73,6 +75,8 @@
       <DockPanel x:Name="Companion" Visibility="Collapsed" MaxWidth="480">
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
           <Button x:Name="FullDesk" DockPanel.Dock="Right" Content="Trade log  ↗" Click="Page_Click" Padding="8,4"/>
+          <Button x:Name="SideTour" DockPanel.Dock="Right" Content="Replay tour" Click="ReplayTrading_Click" Padding="8,4" Margin="0,0,6,0"
+                  ToolTip="Walk through Trading with sample items and prices"/>
           <TextBlock x:Name="SideTitle" Style="{StaticResource Title}" Text="Merchant"/>
         </DockPanel>
         <TextBlock x:Name="SideContext" DockPanel.Dock="Top" Style="{StaticResource Hint}" FontSize="12" Margin="0,0,0,6"/>
@@ -221,7 +225,7 @@
               </StackPanel>
               <Border Style="{StaticResource Rule}"/>
               <Button x:Name="StartTracking" Content="Start tracking" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" Click="SaveListing_Click"/>
-              <TextBlock Style="{StaticResource Hint}" Margin="0,10" Text="Tracking starts when you save. Waymark never posts or edits a listing in game."/>
+              <TextBlock Style="{StaticResource Hint}" Margin="0,10" Text="Tracking starts when you save. Saving here only records the listing in Waymark."/>
             </StackPanel>
             <StackPanel x:Name="Detail" Visibility="Collapsed">
               <DockPanel>
@@ -341,4 +345,5 @@
       </ScrollViewer>
     </Grid>
   </DockPanel>
+  </Grid>
 </UserControl>

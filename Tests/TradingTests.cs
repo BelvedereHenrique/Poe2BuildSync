@@ -247,6 +247,90 @@ public class TradingTests : IDisposable
         desk.Hover(offer,true,_=>throw new Exception("Holding F7 must only track"));
         desk.Hover(InspectDataTests.Quill,false,_=>throw new Exception("No price note"));
         shell.Children.Remove(desk);
+        CheckTradingTour(shell,folder,pump,shot);
+    }
+
+    private static void CheckTradingTour(Grid shell,string folder,Action pump,Action<string> shot)
+    {
+        var overlaps=new List<string>();
+        static Rect Bounds(FrameworkElement element)=>
+            new(new Point(Canvas.GetLeft(element),Canvas.GetTop(element)),element.RenderSize);
+        foreach (bool compact in new[]{false,true})
+        {
+            string layout=compact?"overlay":"desktop";
+            var ledger=new TradeLedger(Path.Combine(folder,$"tour-{layout}.db"));
+            int calls=0;
+            var desk=new TradingView(ledger,_=>calls++){Margin=compact?new Thickness(18,30,18,18):new Thickness(10)};
+            desk.SendToGame+=_=>calls++;
+            var guide=new Spotlight();
+            var stage=new Grid { Width=compact?435:1060,Height=compact?610:640,Background=shell.Background };
+            stage.Children.Add(desk);
+            stage.Children.Add(guide);
+            shell.Children.Insert(0,stage);
+            void Click(Button b) { b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); pump(); }
+            desk.Open(Guid.NewGuid(),"Trader","Standard");
+            if (compact)
+            {
+                desk.InGame=true;
+                desk.OpenSide(TradePanel.Exchange);
+                desk.Pay.Text="73";
+            }
+            else
+            {
+                Click(desk.Track);
+                desk.NameBox.Text="My draft";
+            }
+            desk.ReplayRequested+=()=>desk.StartTradingTour(guide,true);
+            bool skipped=false;
+            guide.SkipAll+=()=>skipped=true;
+            pump();
+            var replay=compact?desk.SideTour:desk.DeskTour;
+            Assert.True(replay.IsVisible);
+            shot($"tour-{layout}-replay");
+            Click(replay);
+            Click(guide.SkipAllButton);
+            Assert.True(skipped);
+            Assert.False(desk.Touring);
+            Click(replay);
+            for (int step=1;step<=25;step++)
+            {
+                Assert.True(desk.Touring && guide.Active);
+                Assert.Equal($"{step}  /  25",guide.Count.Text);
+                var sample=Assert.Single(desk.TradingRoot.Children.OfType<TradingView>());
+                Assert.False(sample.IsHitTestVisible);
+                Assert.False(desk.LiveContent.IsVisible);
+                bool overlap=Bounds(guide.Card).IntersectsWith(Bounds(guide.Ring));
+                if (overlap) overlaps.Add($"{layout} {step} {guide.Title.Text}");
+                if (overlap || step is 1 or 8 or 11 or 18 or 23 or 24 or 25) shot($"tour-{layout}-{step}");
+                Assert.True(guide.Ring.ActualWidth>0 && guide.Ring.ActualHeight>0,$"{layout} {guide.Title.Text}");
+                if (step==11) Assert.Equal("Switch the orb",guide.Title.Text);
+                if (step==23) Assert.Contains("+80 Ex",sample.Net.Text);
+                if (step==25) Assert.Equal("Finish",guide.Next.Content);
+                Click(guide.Next);
+            }
+            Assert.False(guide.Active);
+            Assert.True(desk.LiveContent.IsVisible);
+            Assert.False(desk.Touring);
+            Click(replay);
+            for (int step=1;step<25;step++) Click(guide.Next);
+            for (int step=24;step>=1;step--)
+            {
+                Click(guide.Back);
+                Assert.Equal($"{step}  /  25",guide.Count.Text);
+                Assert.True(guide.Ring.ActualWidth>0 && guide.Ring.ActualHeight>0,guide.Title.Text);
+                if (Bounds(guide.Card).IntersectsWith(Bounds(guide.Ring))) overlaps.Add($"{layout} Back {step}");
+            }
+            guide.Stop();
+            pump();
+            Assert.False(desk.Touring);
+            Assert.Empty(desk.TradingRoot.Children.OfType<TradingView>());
+            Assert.True(desk.LiveContent.IsVisible);
+            Assert.Equal(compact?"73":"My draft",compact?desk.Pay.Text:desk.NameBox.Text);
+            Assert.Empty(desk.Events);
+            Assert.Equal(0,calls);
+            shell.Children.Remove(stage);
+        }
+        Assert.True(overlaps.Count==0,string.Join(", ",overlaps));
     }
 
     [Fact]

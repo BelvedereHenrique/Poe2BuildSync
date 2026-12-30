@@ -20,7 +20,7 @@ namespace Poe2BuildSync;
 
 public partial class TradingView : UserControl
 {
-    private readonly TradeLedger _ledger;
+    private readonly TradeLedger? _ledger;
     private readonly Action<string> _copyText;
     private readonly DispatcherTimer _tick=new(){Interval=TimeSpan.FromSeconds(30)};
     private TradeScope? _scope;
@@ -42,7 +42,7 @@ public partial class TradingView : UserControl
     internal TradeEntry[] Events=>_history;
 
     public TradingView():this(TradeLedger.Local) { }
-    internal TradingView(TradeLedger ledger,Action<string>? copyText=null)
+    internal TradingView(TradeLedger? ledger,Action<string>? copyText=null)
     {
         _ledger=ledger;
         _copyText=copyText ?? Clipboard.SetText;
@@ -56,7 +56,10 @@ public partial class TradingView : UserControl
         Direction.ItemsSource=new[]{"Received","Spent"};
         Period.SelectedIndex=Direction.SelectedIndex=0;
         _tick.Tick+=(_,_)=>Tick();
-        IsVisibleChanged+=(_,_)=>{ if (IsVisible) { Tick(); _tick.Start(); } else _tick.Stop(); };
+        IsVisibleChanged+=(_,_)=>{
+            if (!IsVisible) { _tick.Stop(); _tourHost?.Stop(); }
+            else if (_ledger!=null) { Tick(); _tick.Start(); }
+        };
         _binding=false;
     }
 
@@ -81,6 +84,7 @@ public partial class TradingView : UserControl
 
     internal void Forget()
     {
+        _tourHost?.Stop();
         _generation++;
         ClearCompanion();
         _scope=null;
@@ -108,6 +112,7 @@ public partial class TradingView : UserControl
 
     internal async void Open(Guid profile,string name,string league)
     {
+        if (_ledger==null) return;
         _profileName=name;
         if (_profile==profile && _preference==league && _scope!=null)
         {
@@ -143,6 +148,7 @@ public partial class TradingView : UserControl
     private void League_Click(object sender,RoutedEventArgs e)=>UseLeague(LeagueName.Text.Trim());
     private void UseLeague(string league)
     {
+        if (_ledger==null) return;
         if (string.IsNullOrWhiteSpace(league)) { Notice("Enter a league name."); return; }
         _generation++;
         _scope=new(_profile,league);
@@ -174,7 +180,7 @@ public partial class TradingView : UserControl
     }
     private bool Save(TradeEntry entry,Guid operation)
     {
-        if (_scope==null) return false;
+        if (_scope==null || _ledger==null) return false;
         try
         {
             _ledger.Append(_scope,entry,operation);

@@ -182,7 +182,8 @@ public partial class TradingView
             }));
             panel.Children.Add(preview);
         }
-        if (compact) DockPanel.SetDock(actions,Dock.Bottom); else DockPanel.SetDock(actions,Dock.Right);
+        if (compact || _ledger==null && ActualWidth<710) DockPanel.SetDock(actions,Dock.Bottom);
+        else DockPanel.SetDock(actions,Dock.Right);
         row.Children.Add(actions);
         var summary=new StackPanel();
         var kind=entry.Kind switch { EntryKind.Sale=>"Sold",EntryKind.Purchase=>"Bought",_=>"Exchange" };
