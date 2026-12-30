@@ -23,6 +23,8 @@ public partial class MainWindow
                 OverlayAction.Analyze => "Analyze item or scan for crafting",
                 OverlayAction.PriceCheck => "Price check",
                 OverlayAction.Inspect => "Inspect item or refresh pinned copy",
+                OverlayAction.TrialRelic => "Inspect a relic at the Sekhemas altar",
+                OverlayAction.TrialMap => "Open the Sekhemas floor planner",
                 OverlayAction.Stash => "Show stash prices or hold to peek",
                 OverlayAction.Rewards => "Read visible Runic Remnant rewards",
                 OverlayAction.TradePanel => "Trading sidebar or calibrated screen check",
@@ -90,6 +92,18 @@ public partial class MainWindow
 
     private void HandleOverlayShortcut(OverlayAction action, IntPtr foreground)
     {
+        if (action is OverlayAction.TrialRelic or OverlayAction.TrialMap)
+        {
+            ShowTrials(foreground,action==OverlayAction.TrialRelic);
+            return;
+        }
+        if (action==OverlayAction.Dismiss && _trialWindow is {} trial)
+        {
+            if (trial.Guide.Active) trial.Guide.Stop();
+            else if (!trial.View.Escape()) CloseTrials();
+            return;
+        }
+        CloseTrials();
         if (action is OverlayAction.Stash or OverlayAction.Rewards)
         {
             ShowLoot(foreground,action==OverlayAction.Rewards);

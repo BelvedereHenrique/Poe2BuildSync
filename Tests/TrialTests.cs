@@ -1,12 +1,141 @@
 using Poe2BuildSync.Trials;
 using System.Drawing;
 using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using Button=System.Windows.Controls.Button;
 using Xunit;
 
 namespace Poe2BuildSync.Tests;
 
 public class TrialTests
 {
+    internal static void CheckControls(Grid shell,Action pump,Action<string> shot)
+    {
+        var view=new TrialsView { Margin=new Thickness(16) };
+        var tour=new Spotlight();
+        shell.Children.Insert(0,view);
+        shell.Children.Add(tour);
+        void Click(Button b)
+        {
+            Assert.True(b.IsVisible && b.IsEnabled,b.Content?.ToString());
+            b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            pump();
+        }
+        void Choose(Panel panel,string caption)=>Click(panel.Children.OfType<Button>().Single(b=>Equals(b.Content,caption)));
+        void RoomClick(int id)=>Click(view.Board.Children.OfType<Button>().Single(b=>b.Tag is Room r && r.Id==id));
+        try
+        {
+            var session=new TrialSession(Guid.NewGuid(),"Standard");
+            view.Open(session,"Monk","F2","F3");
+            pump();
+            shot("trials-empty");
+            view.StartTour(tour,true);
+            pump();
+            Assert.Equal("Choose your floor",tour.Title.Text);
+            Click(tour.Next);
+            Assert.Equal("Read the map",tour.Title.Text);
+            shot("trials-tour");
+            tour.Stop();
+            Choose(view.Tools,"Try example floor");
+            RoomClick(4);
+            var actions=view.Side.Children.OfType<WrapPanel>().First();
+            Choose(actions,"Target");
+            Assert.Equal(4,session.Data.Map.Target);
+            shot("trials-floor");
+            Click(view.Lock);
+            Assert.False(view.Import.IsEnabled);
+            RoomClick(2);
+            Choose(view.Side.Children.OfType<WrapPanel>().First(),"Avoid");
+            Assert.True(Route.Calculate(session.Data.Map).Required.SetEquals([1,3,4,6]));
+            view.GuideTab.IsChecked=true;
+            pump();
+            shot("trials-reference");
+            view.Search.Text="crystals";
+            Assert.Equal("Escape",view.SideTitle.Text);
+            view.FloorTab.IsChecked=true;
+            Click(view.Lock);
+            using var image=Frame();
+            session.SetSamples(new FloorReader(image).Viewport,new(Color.Goldenrod.ToArgb(),Color.LightBlue.ToArgb()));
+            view.ReadFrame(image);
+            pump();
+            shot("trials-scan");
+            Choose(view.Tools,"Use detected map");
+            Assert.Equal(6,session.Data.Map.Rooms.Length);
+            view.FloorNumber.SelectedIndex=1;
+            pump();
+            Assert.False(view.Confirm.IsVisible);
+            Choose(view.Tools,"Use detected map");
+            Click(view.Confirm);
+            Assert.Equal(5,session.Data.Map.Rooms.Length);
+            Assert.Equal(6,session.Data.Floors[0].Rooms.Length);
+            Click(view.Undo);
+            Assert.Empty(session.Data.Map.Rooms);
+            view.RelicsTab.IsChecked=true;
+            view.Receive(Copy("Coffer","+10% to Honour Resistance"),null);
+            pump();
+            Click(view.Board.Children.OfType<Button>().First());
+            Choose(view.Side,"Place relic");
+            Assert.Equal(10,Assert.Single(session.Data.Board.Totals()).Value);
+            shot("trials-relics");
+            view.Receive(Copy("Urn","+5% to Honour Resistance\nBosses take 8% increased Damage"),2);
+            pump();
+            Choose(view.Side,"Place relic");
+            Assert.Equal(15,session.Data.Board.Totals()[0].Value);
+            Click(view.Side.Children.OfType<Button>().First());
+            Click(view.Side.Children.OfType<Button>().Last());
+            Choose(view.Tools,"Both");
+            Assert.Contains("1 matching",view.Legend.Text);
+            shot("trials-locator");
+            view.Receive(Copy("Seal","+3% to Honour Resistance"),null);
+            pump();
+            Click(view.Board.Children.OfType<Button>().ElementAt(1));
+            Choose(view.Side,"Review replacement");
+            Assert.Equal(2,session.Data.Board.Items.Length);
+            shot("trials-conflict");
+            Assert.True(view.Escape());
+            Assert.True(view.Escape());
+            Assert.Equal(2,session.Data.Board.Items.Length);
+            Click(view.Undo);
+            Click(view.Undo);
+            Assert.Empty(session.Data.Board.Items);
+        }
+        finally
+        {
+            tour.Stop();
+            view.End();
+            shell.Children.Remove(view);
+            shell.Children.Remove(tour);
+        }
+
+        // Exercise the overlay's scaled host in the off-screen WPF harness without a game or input.
+        var overlay=new TrialsWindow(IntPtr.Zero,new Rectangle(0,0,2560,1440));
+        var host=Assert.IsType<Border>(overlay.Content);
+        overlay.Content=null;
+        shell.Children.Insert(0,host);
+        try
+        {
+            var session=new TrialSession(Guid.NewGuid(),"Standard");
+            session.SetMap(Floor.Example() with {Target=4,Locked=true});
+            overlay.View.ScanGame=()=>throw new InvalidOperationException();
+            overlay.View.Open(session,"Monk","F2","F3",TrialTab.Floor,true);
+            pump();
+            Assert.True(overlay.View.CloseButton.IsVisible);
+            Assert.False(overlay.View.Import.IsEnabled);
+            Assert.True(overlay.View.ActualWidth>1100);
+            shot("trials-overlay");
+            overlay.View.StartTour(overlay.Guide,true);
+            pump();
+            Assert.True(overlay.Guide.Active);
+            shot("trials-overlay-guide");
+        }
+        finally
+        {
+            shell.Children.Remove(host);
+            overlay.Close();
+        }
+    }
+
     internal static Bitmap Frame(bool obscured=false)
     {
         var image=new Bitmap(2560,1440);
@@ -31,6 +160,40 @@ public class TrialTests
     }
 
     [Theory]
+    [InlineData(1280,720,198)]
+    [InlineData(1920,1080,350)]
+    [InlineData(2560,1440,504)]
+    [InlineData(3440,1440,350)]
+    public void SevenVisibleColumnsLeadToAnExit(int width,int height,int first)
+    {
+        using var image=new Bitmap(width,height);
+        using(var g=Graphics.FromImage(image))
+        {
+            g.Clear(Color.Black);
+            float scale=height/1440f;
+            g.TranslateTransform((width-1200*scale)/2,300*scale);
+            g.ScaleTransform(scale,scale);
+            using var border=new Pen(Color.Goldenrod,5);
+            using var line=new Pen(Color.Wheat,5);
+            int[] x=[48,216,370,523,677,830,984];
+            for(int i=1;i<x.Length;i++)
+                g.DrawLine(line,x[i-1],i==1?first:360,x[i],360);
+            foreach(int center in x)
+            {
+                var area=new Rectangle(center-46,(center==48?first:360)-46,92,92);
+                g.FillRectangle(Brushes.Black,area);
+                g.DrawRectangle(border,area);
+            }
+        }
+        var result=new FloorReader(image).Scan(new(),first==350?1:2);
+        Assert.Equal(7,result.Rooms.Length);
+        Assert.Equal(6,result.Links.Length);
+        Assert.True(result.Rooms.Last().Exit);
+        Assert.Equal(7,Route.Calculate(result,true).Viable.Count);
+        Assert.Empty(Route.Calculate(result).Viable);
+    }
+
+    [Theory]
     [InlineData(1,false)]
     [InlineData(2,true)]
     [InlineData(3,false)]
@@ -50,6 +213,13 @@ public class TrialTests
         var merged=result.Reconcile(edited);
         Assert.False(Assert.Single(merged.Links,p=>p.From==1 && p.To==2).Provisional);
         Assert.Equal("Gauntlet",merged.Find(2)!.Tags[0]);
+        var corrected=result.Reconcile(merged.Reject(merged.Links.Single(l=>l.From==1 && l.To==3)));
+        Assert.DoesNotContain(corrected.Links,l=>l.From==1 && l.To==3);
+        Assert.True(corrected.Valid());
+        var restored=corrected.Connect(1,3);
+        Assert.Empty(restored.Rejected!);
+        Assert.True(restored.Valid());
+        Assert.Empty(corrected.Remove(3).Rejected!);
         using var blank=new Bitmap(1280,720);
         Assert.Empty(new FloorReader(blank).Scan(new(),1).Rooms);
     }

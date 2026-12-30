@@ -3,13 +3,14 @@ namespace Poe2BuildSync.Trials;
 internal sealed record Room(int Id,int Column,int Y,string[] Tags,bool Entrance=false,bool Exit=false)
 {
     internal string Code=>$"{(char)('A'+Column)}{(Y+30)/60}";
-    internal static readonly int[] Centers=[48,216,370,523,677,830,984,1152];
+    // The eighth destination in the reference is a virtual end, not another column to detect.
+    internal static readonly int[] Centers=[48,216,370,523,677,830,984];
     internal int X=>Centers[Column];
 }
 
 internal sealed record Passage(int From,int To,bool Provisional=false);
 internal sealed record Floor(Room[] Rooms,Passage[] Links,int? Current=null,int? Target=null,
-    int[]? Avoided=null,bool Locked=false,int Revision=0,string Viewport="")
+    int[]? Avoided=null,bool Locked=false,int Revision=0,string Viewport="",Passage[]? Rejected=null)
 {
     internal static readonly Floor Empty=new([],[]);
     internal int[] Avoid=>Avoided??[];
@@ -17,10 +18,11 @@ internal sealed record Floor(Room[] Rooms,Passage[] Links,int? Current=null,int?
     internal bool Valid()
     {
         if(Rooms.Length>64 || Links.Length>1024 || Rooms.Select(r=>r.Id).Distinct().Count()!=Rooms.Length ||
-            Rooms.Any(r=>r.Column is <0 or >7 || r.Y is <40 or >680 || r.Tags==null ||
+            Rooms.Any(r=>r.Column<0 || r.Column>=Room.Centers.Length || r.Y is <40 or >680 || r.Tags==null ||
                 Rooms.Any(s=>r.Id!=s.Id && r.Column==s.Column && Math.Abs(r.Y-s.Y)<75))) return false;
-        return Links.All(l=>Find(l.From)?.Column<Find(l.To)?.Column) &&
-            Links.DistinctBy(l=>(l.From,l.To)).Count()==Links.Length &&
+        var known=Links.Concat(Rejected??[]).ToArray();
+        return known.All(l=>Find(l.From)?.Column<Find(l.To)?.Column) &&
+            known.DistinctBy(l=>(l.From,l.To)).Count()==known.Length &&
             (Current==null || Find(Current)!=null && !Avoid.Contains(Current.Value)) &&
             (Target==null || Find(Target)!=null && !Avoid.Contains(Target.Value)) &&
             Avoid.All(i=>Find(i)!=null);
@@ -34,16 +36,22 @@ internal sealed record Floor(Room[] Rooms,Passage[] Links,int? Current=null,int?
     {
         Rooms=Rooms.Where(r=>r.Id!=id).ToArray(),
         Links=Links.Where(l=>l.From!=id && l.To!=id).ToArray(),
+        Rejected=Rejected?.Where(l=>l.From!=id && l.To!=id).ToArray(),
         Current=Current==id?null:Current,Target=Target==id?null:Target,Avoided=Avoid.Where(i=>i!=id).ToArray()
+    };
+    internal Floor Reject(Passage link)=>this with
+    {
+        Links=Links.Where(l=>l!=link).ToArray(),
+        Rejected=[..Rejected??[],link]
     };
     internal Floor Connect(int from,int to)
     {
         if(Find(from) is not {} a || Find(to) is not {} b || a.Column>=b.Column)
             throw new InvalidOperationException("Choose a room farther to the right.");
         var existing=Links.FirstOrDefault(l=>l.From==from && l.To==to);
-        var next=Links.Where(l=>l!=existing).ToList();
-        if(existing==null || existing.Provisional) next.Add(new(from,to));
-        return this with {Links=next.ToArray()};
+        if(existing is {Provisional:false}) return Reject(existing);
+        return this with {Links=[..Links.Where(l=>l!=existing),new(from,to)],
+            Rejected=Rejected?.Where(l=>l.From!=from || l.To!=to).ToArray()};
     }
     // Preserve user choices only for identical, unambiguous node correspondence.
     internal Floor Reconcile(Floor old)
@@ -55,12 +63,13 @@ internal sealed record Floor(Room[] Rooms,Passage[] Links,int? Current=null,int?
         if(ids.Values.Distinct().Count()!=Rooms.Length) return this;
         var links=Links.Select(l=>new Passage(ids[l.From],ids[l.To],true)).ToArray();
         return old with {Links=[..old.Links.Where(l=>!l.Provisional),
-            ..links.Where(l=>!old.Links.Any(o=>!o.Provisional && l.From==o.From && l.To==o.To))],Locked=false};
+            ..links.Where(l=>!old.Links.Any(o=>!o.Provisional && l.From==o.From && l.To==o.To)
+                && old.Rejected?.Any(o=>l.From==o.From && l.To==o.To)!=true)],Locked=false};
     }
     internal static Floor Example()=>new([
         new(1,0,360,[],true),new(2,1,240,["Escape","Sacred Water"]),new(3,1,480,["Gauntlet"]),
         new(4,2,240,["Merchant"]),new(5,2,480,["Ritual"]),new(6,3,360,["Boss"],false,true)
-    ],[new(1,2),new(1,3),new(2,4),new(3,4),new(3,5),new(4,6),new(5,6)]);
+    ],[new(1,2),new(1,3),new(2,4),new(3,4),new(3,5),new(4,6),new(5,6)],Viewport:"example");
 }
 
 internal sealed record Route(HashSet<int> Viable,HashSet<Passage> Paths,HashSet<int> Required,

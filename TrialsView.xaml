@@ -1,0 +1,99 @@
+<UserControl x:Class="Poe2BuildSync.TrialsView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" FontSize="14">
+  <UserControl.Resources>
+    <Style x:Key="Hint" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+      <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="FontSize" Value="13"/>
+    </Style>
+    <Style x:Key="Heading" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+      <Setter Property="Foreground" Value="{StaticResource GoldBrush}"/>
+      <Setter Property="FontFamily" Value="{StaticResource SerifFont}"/>
+      <Setter Property="FontSize" Value="21"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style TargetType="ComboBox" BasedOn="{StaticResource VariantPicker}"/>
+    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Padding" Value="10,5"/>
+      <Setter Property="Margin" Value="0,0,6,5"/>
+    </Style>
+    <Style TargetType="RadioButton" BasedOn="{StaticResource NavButton}"/>
+  </UserControl.Resources>
+  <DockPanel>
+    <DockPanel x:Name="Header" DockPanel.Dock="Top">
+      <Button x:Name="CloseButton" DockPanel.Dock="Right" Content="Close" Margin="6,0,0,0" VerticalAlignment="Center"/>
+      <Button x:Name="Replay" DockPanel.Dock="Right" Content="Replay tour" VerticalAlignment="Center" Margin="0"/>
+      <TextBlock Text="Trial of the Sekhemas" FontSize="24" Style="{StaticResource Heading}" Margin="0,0,20,0" VerticalAlignment="Center"/>
+      <WrapPanel x:Name="Tabs">
+        <RadioButton x:Name="RelicsTab" Content="Relics"/>
+        <RadioButton x:Name="FloorTab" Content="Floor"/>
+        <RadioButton x:Name="GuideTab" Content="Room reference"/>
+      </WrapPanel>
+    </DockPanel>
+    <Border DockPanel.Dock="Top" BorderThickness="0,1,0,0" BorderBrush="{StaticResource LineBrush}" Padding="0,12,0,6">
+      <DockPanel>
+        <WrapPanel DockPanel.Dock="Right" x:Name="History">
+          <Button x:Name="Undo" Content="Undo"/>
+          <Button x:Name="ClearPage" Content="Clear" Margin="0,0,0,5"/>
+        </WrapPanel>
+        <WrapPanel x:Name="AltarBar">
+          <Button x:Name="Paste" Style="{StaticResource PrimaryButton}" Content="Paste relic" Padding="14,5" Margin="0,0,10,5"/>
+          <ComboBox x:Name="AltarMode" Width="162" Margin="0,0,10,5" AutomationProperties.Name="Altar position"/>
+          <CheckBox x:Name="LockCells" Content="Edit locked cells" VerticalAlignment="Center" Margin="0,0,8,5"/>
+        </WrapPanel>
+        <WrapPanel x:Name="MapBar">
+          <ComboBox x:Name="FloorNumber" Width="115" Margin="0,0,10,5" AutomationProperties.Name="Floor"/>
+          <Button x:Name="Import" Content="Open screenshot…" Style="{StaticResource PrimaryButton}" Padding="12,5" Margin="0,0,8,5"/>
+          <Button x:Name="Lock" Content="Lock floor"/>
+          <Button x:Name="Fresh" Content="New trial"/>
+        </WrapPanel>
+        <DockPanel x:Name="GuideBar">
+          <TextBlock Text="Find a room or reward" Margin="0,0,14,0" VerticalAlignment="Center"/>
+          <TextBox x:Name="Search" Margin="0" Padding="7,5" AutomationProperties.Name="Search room reference"/>
+        </DockPanel>
+      </DockPanel>
+    </Border>
+    <Border DockPanel.Dock="Bottom" Padding="0,10,0,0" Margin="0,10,0,0" BorderThickness="0,1,0,0" BorderBrush="{StaticResource LineBrush}">
+      <DockPanel>
+        <TextBlock x:Name="Context" DockPanel.Dock="Right" Style="{StaticResource Hint}" MaxWidth="310" Margin="16,0,0,0"/>
+        <TextBlock x:Name="Help" Style="{StaticResource Hint}"/>
+      </DockPanel>
+    </Border>
+    <Border x:Name="Prompt" DockPanel.Dock="Bottom" Margin="0,8,0,0" Padding="12,10" Background="{StaticResource NavActiveBrush}" Visibility="Collapsed">
+      <DockPanel>
+        <Button x:Name="Cancel" DockPanel.Dock="Right" Content="Cancel" Margin="6,0,0,0"/>
+        <Button x:Name="Confirm" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Padding="12,5"/>
+        <TextBlock x:Name="Question" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"/>
+      </DockPanel>
+    </Border>
+    <TextBlock x:Name="Notice" DockPanel.Dock="Bottom" Foreground="{StaticResource PendingBrush}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed"/>
+    <Grid>
+      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition x:Name="SideWidth" Width="335"/></Grid.ColumnDefinitions>
+      <DockPanel x:Name="Stage" Margin="0,0,16,0">
+        <TextBlock x:Name="Title" DockPanel.Dock="Top" Style="{StaticResource Heading}" Margin="0,8,0,6"/>
+        <TextBlock x:Name="Caption" DockPanel.Dock="Top" Style="{StaticResource Hint}" Margin="0,0,0,12"/>
+        <WrapPanel x:Name="Tools" DockPanel.Dock="Bottom" Margin="0,10,0,0"/>
+        <TextBlock x:Name="Legend" DockPanel.Dock="Bottom" Style="{StaticResource Hint}" Margin="0,8,0,0"/>
+        <Grid>
+        <Border x:Name="WorkArea" Background="{StaticResource InputBrush}" Padding="10">
+          <Viewbox x:Name="Zoom" Stretch="Uniform">
+            <Canvas x:Name="Board" Background="{StaticResource InputBrush}" Width="1200" Height="720" ClipToBounds="True"/>
+          </Viewbox>
+        </Border>
+        <ScrollViewer x:Name="IndexScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel x:Name="IndexRows"/>
+        </ScrollViewer>
+        </Grid>
+      </DockPanel>
+      <Border Grid.Column="1" Background="{StaticResource PanelBrush}" Padding="15,13,10,12">
+        <DockPanel>
+          <TextBlock x:Name="SideTitle" Style="{StaticResource Heading}" DockPanel.Dock="Top" Margin="0,0,0,9"/>
+          <ScrollViewer x:Name="DetailsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel x:Name="Side" Margin="0,0,5,0"/>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Grid>
+  </DockPanel>
+</UserControl>

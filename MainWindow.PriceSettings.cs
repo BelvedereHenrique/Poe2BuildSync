@@ -85,6 +85,7 @@ public partial class MainWindow
             _analysisOverlay?.Trading.Forget();
             CloseLoot();
             DesktopLoot.End();
+            ResetTrials();
         }
         if (_analysisOverlay is { } overlay) await RefreshCraftingLeagueAsync(overlay);
     }

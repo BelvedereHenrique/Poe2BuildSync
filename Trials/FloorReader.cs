@@ -123,7 +123,7 @@ internal sealed class FloorReader
                 if(found.All(y=>Math.Abs(y-p.Y)>=90)) found.Add(p.Y);
             if(found.Count>6) return Floor.Empty;
             foreach(int y in found.Order())
-                rooms.Add(new(rooms.Count+1,c,y,[],c==0,c==7));
+                rooms.Add(new(rooms.Count+1,c,y,[],c==0,c==Room.Centers.Length-1));
         }
         var links=(from a in rooms from b in rooms where b.Column==a.Column+1 &&
             PathFits(a,b,colors.Path) select new Passage(a.Id,b.Id,true)).ToArray();

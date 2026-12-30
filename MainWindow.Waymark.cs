@@ -112,6 +112,9 @@ public partial class MainWindow
         if (DesktopLoot.Visibility==Visibility.Visible && sender!=NavLoot) DesktopLoot.End();
         DesktopLoot.Visibility=sender==NavLoot ? Visibility.Visible : Visibility.Collapsed;
         if (sender==NavLoot) DesktopLoot.Open(_settings.EffectiveLeague,Shortcut(OverlayAction.Stash),Shortcut(OverlayAction.Rewards));
+        if (DesktopTrials.Visibility==Visibility.Visible && sender!=NavTrials) DesktopTrials.End();
+        DesktopTrials.Visibility=sender==NavTrials ? Visibility.Visible : Visibility.Collapsed;
+        if (sender==NavTrials) OpenDesktopTrials();
         UpdateScrolling(_settings.InterfaceSize / 100d);
         DesktopHost.Visibility = gear || crafting || trading ? Visibility.Visible : Visibility.Collapsed;
         if (sender == NavHome) UpdateHome();
