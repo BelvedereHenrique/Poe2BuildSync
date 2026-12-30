@@ -221,6 +221,7 @@
       <Border Background="{StaticResource HeaderBrush}" Padding="16,9,10,9" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
       <DockPanel>
         <TextBlock Text="Crafting" FontFamily="{StaticResource SerifFont}" FontSize="22" Foreground="{StaticResource GoldBrush}" VerticalAlignment="Center" Margin="0,0,18,0"/>
+        <Button x:Name="OpenProfit" Content="Craft for profit" Foreground="{StaticResource GoldBrush}" Click="OpenProfit_Click"/>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
           <TextBlock x:Name="Character" FontSize="13" VerticalAlignment="Center" Margin="0,0,14,0" MaxWidth="96"
                      Foreground="{StaticResource MutedBrush}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
@@ -799,6 +800,7 @@
     </Border>
     </Grid>
   </DockPanel>
+  <local:ProfitView x:Name="Profit" Visibility="Collapsed"/>
   <local:TabletAnalysisView x:Name="Tablets" Visibility="Collapsed"/>
     </Grid>
   </DockPanel>

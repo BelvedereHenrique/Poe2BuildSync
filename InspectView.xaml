@@ -81,6 +81,7 @@
         <DockPanel>
           <Button x:Name="Pin" Content="Pin item" Padding="12,6" Click="Pin_Click" HorizontalAlignment="Left"/>
           <WrapPanel HorizontalAlignment="Right">
+            <Button Content="Profit" Padding="12,6" Click="Profit_Click" ToolTip="Compare selling this item with further crafting"/>
             <Button Content="Compare" Padding="12,6" Click="Compare_Click"/>
             <Button Content="Price Check" Style="{StaticResource PrimaryButton}" Padding="12,6" Click="Price_Click"/>
           </WrapPanel>

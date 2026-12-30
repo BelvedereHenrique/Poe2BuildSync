@@ -1,6 +1,6 @@
 namespace Poe2BuildSync.Crafting;
 
-internal readonly record struct ScanSession(Guid Profile, Guid? Project, long? Revision);
+internal readonly record struct ScanSession(Guid Profile, Guid? Project, long? Revision, bool Profit=false);
 internal sealed class ScanGate
 {
     private (ScanSession Session, long Expires)? _pending;

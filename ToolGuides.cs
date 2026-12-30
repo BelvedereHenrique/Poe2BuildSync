@@ -9,7 +9,7 @@ internal static class ToolGuides
     internal static FrameworkElement[] Pages(CraftingView craft) =>
     [
         craft.StartPage, craft.Workbench, craft.Lab, craft.ActionPage, craft.RoutePage,
-        craft.MethodPage, craft.Review, craft.Tablets.Gallery, craft.Tablets.Report
+        craft.MethodPage, craft.Review, craft.Profit, craft.Tablets.Gallery, craft.Tablets.Report
     ];
 
     private static GuideStep Tip(FrameworkElement target, string title, string body, bool interactive=false) =>
@@ -67,6 +67,20 @@ internal static class ToolGuides
     {
         if (craft.RulesPanel.IsVisible) return Rules(craft);
         if (craft.Tablets.IsVisible) return Tablets(craft.Tablets);
+        if (craft.Profit.IsVisible)
+        {
+            var p=craft.Profit;
+            return [
+                Tip(p.ImportBar,"Start with a base","Paste an advanced item copy or reuse your last inspection or price check. Scanning uses your configured shortcut."),
+                Tip(p.Example,"Try the numbers","Choose Try a sample craft for an offline example. Read the expected gain and loss risk before spending.",true),
+                Tip(p.TargetGroup,"Pick a sale target","Choose one new affix and the weakest roll you would accept. The pool excludes blocked groups.",true),
+                Tip(p.Scope,"Match the market","Adjust the item levels, seller count and existing rolls. Check market compares the current item with a finished rare."),
+                Tip(p.Values,"Account for misses","Set a resale estimate for a miss and a hard limit on currency spending. Blank currency costs exclude actions.",true),
+                Tip(p.Rolls,"Check the odds","Explore the eligible rolls and compare currency grades before spending. Checking odds does not contact trade.",true),
+                Tip(p.Solve,"Compare your options","Recalculate locally to see the best first action and what to do after each outcome. Selling now costs nothing.",true),
+                Tip(p.Back,"Return to your projects","The profit calculator leaves your saved armour projects unchanged.")
+            ];
+        }
         if (craft.Review.IsVisible) return
         [
             Tip(craft.ReviewTitle,"Check the imported item","Confirm the item and base before choosing where to keep it."),

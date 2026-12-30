@@ -1,0 +1,225 @@
+using Poe2BuildSync.Crafting;
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using Brush=System.Windows.Media.Brush;
+using Button=System.Windows.Controls.Button;
+using TextBox=System.Windows.Controls.TextBox;
+
+namespace Poe2BuildSync;
+
+public partial class ProfitView
+{
+    private static decimal Read(TextBox field,string label,bool signed=false)
+    {
+        if (!decimal.TryParse(field.Text.Replace(',','.'),NumberStyles.AllowDecimalPoint|NumberStyles.AllowLeadingSign,
+            CultureInfo.InvariantCulture,out var amount) || amount>1_000_000_000 || amount<(signed ? -1_000_000_000 : 0))
+            throw new ArgumentException($"Enter a valid {label}.");
+        return amount;
+    }
+    private static int Level(TextBox field) => int.TryParse(field.Text,out var n) && n>=1 && n<=100 ?
+        n : throw new ArgumentException("Item levels must be between 1 and 100.");
+
+    private async void Check_Click(object sender,RoutedEventArgs e) => await CheckMarket();
+
+    internal Task CheckMarket() => Run(async token=>
+    {
+        if (_item==null || _base==null || _sample) return;
+        if (_league.Length==0) throw new ArgumentException("Set your trade league in Settings first.");
+        if (!int.TryParse(Sellers.Text,out var count) || count is <3 or >10)
+            throw new ArgumentException("Choose 3 to 10 sellers.");
+        var filters=_filters.Where(f=>f.Check.IsChecked==true).Select(f=>f.Box==null ? f.Filter :
+            f.Filter with {Value=new PriceRange(Read(f.Box,"minimum for "+f.Filter.Label,true))}).ToArray();
+        var market=new ProfitMarket(_item,_base.Name,Level(MinLevel),Level(MaxLevel),filters,
+            Target.SelectedItem as SaleFamily,(Tier.SelectedItem as Threshold)?.Row.Low ?? 0);
+        var current=market.Filters(false);
+        var goal=market.Target==null ? null : market.Filters(true);
+        var league=_league;
+        Decision.Children.Clear();
+        Evidence.Children.Clear();
+        ReportScroll.ScrollToTop();
+        Sell.Clear(); Hit.Clear();
+        Status.Text="Checking exchange rates…";
+        ExchangeHour? rates=null;
+        try
+        {
+            if (_store!.Latest() is { Current:true } cached) rates=cached;
+            else
+            {
+                rates=await Task.Run(()=>ExchangeHour.Download(new BootCatalog().Rules.MarketIds,token),token);
+                token.ThrowIfCancellationRequested();
+                _store.Cache(rates);
+            }
+        }
+        catch (Exception ex) when (!token.IsCancellationRequested && ex is not OutOfMemoryException)
+        {
+            Evidence.Children.Add(Line("Exchange unavailable. Using Ex listings only. "+ex.Message,"PendingBrush"));
+        }
+        token.ThrowIfCancellationRequested();
+        SetCosts(rates);
+        async Task Get(PriceFilter[] query,bool finished,TextBox box)
+        {
+            string label=finished ? "Finished rare" : "Sell now";
+            Status.Text="Searching trade   ·   "+label;
+            var check=await Search(league,query,token,until=>Dispatcher.InvokeAsync(()=>
+            {
+                if (!token.IsCancellationRequested && _work?.Token==token)
+                    Status.Text=$"{label}   ·   Trade cooldown until {until.LocalDateTime:HH:mm:ss}";
+            }));
+            token.ThrowIfCancellationRequested();
+            var sample=market.Summarize(check,finished,rates,count);
+            if (sample.Estimate is decimal amount) box.Text=Format(amount);
+            ShowSample(label,sample);
+        }
+        await Get(current,false,Sell);
+        if (goal==null)
+        {
+            Status.Text="Sale comparison only. No craft evaluated.";
+            return;
+        }
+        await Get(goal,true,Hit);
+        if (Sell.Text.Length==0 || Hit.Text.Length==0)
+        {
+            Status.Text="Fewer than three usable sellers. Broaden the filters or enter the missing price and recalculate.";
+            return;
+        }
+        await Calculate(token);
+    });
+
+    private async void Solve_Click(object sender,RoutedEventArgs e) => await Run(Calculate);
+
+    private async Task Calculate(CancellationToken token)
+    {
+        if (_base?.Pool is not {} pool || Target.SelectedItem is not SaleFamily target ||
+            Tier.SelectedItem is not Threshold tier) return;
+        Decision.Children.Clear();
+        var costs=_prices.Where(p=>!string.IsNullOrWhiteSpace(p.Value.Text))
+            .ToDictionary(p=>p.Key,p=>Read(p.Value,p.Key+" cost"));
+        var scenario=new SaleScenario(target,tier.Row.Low!.Value,Read(Sell,"sell now value"),Read(Hit,"hit price"),
+            Read(Miss,"miss price"),Read(Budget,"spend cap"),costs,Cautious.IsChecked==true);
+        if (scenario.Salvage>scenario.Sell) throw new ArgumentException("On miss cannot exceed Sell now in this model.");
+        if (scenario.Hit<=0) throw new ArgumentException("Enter a positive price for a successful craft.");
+        Status.Text="Comparing paths and outcomes…";
+        var report=await Task.Run(()=>new ProfitPlanner(pool,scenario,token).Solve(),token);
+        token.ThrowIfCancellationRequested();
+        Display(report,scenario);
+        ReportScroll.ScrollToTop();
+    }
+
+    private Brush Ink(string key) => (Brush)FindResource(key);
+    private TextBlock Line(string text,string brush="TextBrush",double size=13) => new()
+    {
+        Text=text, Foreground=Ink(brush),FontSize=size, TextWrapping=TextWrapping.Wrap,
+        VerticalAlignment=VerticalAlignment.Center, Margin=new(0,3,5,3)
+    };
+
+    private void ShowSample(string label,SaleSample sample)
+    {
+        var row=new DockPanel {Margin=new(0,12,0,0)};
+        var open=new Button {Content="View trade",ToolTip=sample.Check.Link};
+        open.Click+=(_,_)=>
+        {
+            try { TradeMarket.Open(sample.Check.Link); }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) {Status.Text=ex.Message;}
+        };
+        DockPanel.SetDock(open,Dock.Right);
+        row.Children.Add(open);
+        string value=sample.Estimate is {} price ? Format(price)+" Ex" : "Too few sellers";
+        row.Children.Add(Line($"{label}   ·   {value}","GoldBrush",15));
+        Evidence.Children.Add(row);
+        Evidence.Children.Add(Line($"{sample.Check.Total:N0} matches   ·   {sample.Check.Listings.Length} fetched   ·   {sample.Prices.Length} sellers   ·   {sample.Check.Checked.LocalDateTime:HH:mm}","MutedBrush"));
+        if (sample.Prices.Length>0)
+            Evidence.Children.Add(Line("Lowest asks per seller in Ex   ·   "+string.Join("   /   ",sample.Prices.Select(x=>x.ToString("0.####"))),"MutedBrush"));
+    }
+
+    private static string Money(double n) => n is >0 and <.005 ? "<0.005" : n is <0 and >-.005 ? "−<0.005" :
+        n.ToString("+#,0.##;-#,0.##;0",CultureInfo.InvariantCulture);
+    private static string Percent(double p) => p is >0 and <.0005 ? "<0.05%" : (100*p).ToString("0.#",CultureInfo.InvariantCulture)+"%";
+
+    private void Display(SaleReport report,SaleScenario scenario)
+    {
+        Limits.IsExpanded=report.Plans.Length==0;
+        var best=report.Best;
+        var first=report.Plans.FirstOrDefault();
+        var summary=new StackPanel();
+        string accent=best!=null && best.Outcome.Loss<.5 ? "SuccessBrush" : "GoldBrush";
+        var title=Line(best?.Action ?? (first==null ? "No priced path to this target" : "Sell now"),accent,21);
+        title.FontFamily=(System.Windows.Media.FontFamily)FindResource("SerifFont");
+        summary.Children.Add(title);
+        if (first!=null)
+        {
+            var result=first.Outcome;
+            if (best==null) summary.Children.Add(Line($"Best craft tested   ·   {first.Action}","TextBrush"));
+            summary.Children.Add(Line($"Average {Money(result.Net)} Ex vs selling   ·   {Percent(result.Hit)} hit   ·   {Percent(result.Loss)} loss risk",
+                result.Net<0 ? "DangerBrush" : accent,15));
+            if (scenario.Cautious) summary.Children.Add(Line($"Cautious score {Money(result.Score)}   ·   Selling now scores 0.","MutedBrush"));
+            if (best!=null && result.Loss>=.5)
+                summary.Children.Add(Line("High risk. At least half the outcomes lose money compared with selling now.","PendingBrush"));
+            summary.Children.Add(Line($"First spend {first.FirstCost:0.####} Ex   ·   Average spend {result.Spend:0.####} Ex   ·   Worst result {Money(result.Worst)} Ex","MutedBrush"));
+            double threshold=((double)scenario.Sell+result.Spend-(1-result.Hit)*(double)scenario.Salvage)/result.Hit;
+            summary.Children.Add(Line($"This path breaks even at {threshold:N2} Ex per hit.","MutedBrush"));
+        }
+        else summary.Children.Add(Line("Check your spend cap and expand Currency costs to price missing materials."));
+        Decision.Children.Add(new Border {Background=Ink("PanelBrush"),BorderBrush=Ink(accent),
+            BorderThickness=new(3,0,0,0),Padding=new(12,7,9,7),Child=summary});
+        if (first!=null)
+        {
+            Decision.Children.Add(Line(best==null ? "If you craft anyway" : "After the first action","GoldBrush",15));
+            foreach (var group in first.Branches.GroupBy(b=>b.Roll))
+            {
+                if (group.Count()==1)
+                {
+                    var b=group.Single();
+                    Decision.Children.Add(Line($"{Percent(b.Chance)}   {b.Roll}   →   {b.Next}"));
+                }
+                else Decision.Children.Add(Line($"{Percent(group.Sum(b=>b.Chance))}   {group.Key}   →   Recheck the new item. The next step depends on the modifier."));
+            }
+            var alternatives=new StackPanel();
+            foreach (var plan in report.Plans)
+            {
+                var m=plan.Outcome;
+                alternatives.Children.Add(Line(plan.Action,"TextBrush",14));
+                alternatives.Children.Add(Line($"{Money(m.Net)} Ex   ·   {Percent(m.Hit)} hit   ·   {Percent(m.Loss)} loss risk   ·   {m.Spend:0.####} Ex avg. spend","MutedBrush"));
+            }
+            if (report.Plans.Length>1)
+                Decision.Children.Add(new Expander {Header=$"Compare {report.Plans.Length} starting actions", Content=alternatives});
+        }
+        var extra=report.Missing.Length>0 ? $"Missing costs   ·   {string.Join(", ",report.Missing)}" : "";
+        if (!_sample) Coverage.Text=Model+"\n\n"+extra;
+        string counts=report.Missing.Length==0 ? "" : $"   ·   {report.Missing.Length} missing costs";
+        if (report.OverBudget>0) counts+=$"   ·   {report.OverBudget} above cap";
+        Status.Text=(_sample ? "Example only" : "Based on the entered prices")+"   ·   "+report.Plans.Length+
+            (report.Plans.Length==1 ? " priced start" : " priced starts")+counts;
+    }
+
+    private void Grade_Changed(object sender,SelectionChangedEventArgs e)
+    {
+        if (!_binding && Rolls.IsExpanded) ShowRolls();
+    }
+    private void Rolls_Expanded(object sender,RoutedEventArgs e)
+    {
+        if (e.OriginalSource==Rolls) ShowRolls();
+    }
+    private void ShowRolls()
+    {
+        if (_base?.Pool is not {} pool || Target.SelectedItem is not SaleFamily goal) return;
+        var grade=BootActions.All.Single(a=>a.Currency==Grade.SelectedItem as string && a.Omen==null);
+        var groups=ProfitPlanner.Rolls(pool,grade.Floor).GroupBy(x=>x.Family)
+            .OrderByDescending(g=>g.Key==goal).ThenByDescending(g=>g.Sum(r=>r.Probability)).ToList();
+        PoolRows.Children.Clear();
+        PoolHint.Text=$"One roll   ·   {groups.Count} available modifier families   ·   Expand a family to see its required levels and weights.";
+        foreach (var group in groups)
+        {
+            var detail=new StackPanel {Margin=new(12,0,0,6)};
+            foreach (var entry in group.OrderByDescending(g=>g.Row.Level))
+            {
+                var row=entry.Row;
+                string value=row.Low==null ? "" : row.Low==row.High ? $"   ·   {row.Low}" : $"   ·   {row.Low}–{row.High}";
+                detail.Children.Add(Line($"{Percent(entry.Probability)}{value}   ·   iLvl {row.Level}   ·   weight {row.Weight}","MutedBrush"));
+            }
+            PoolRows.Children.Add(new Expander {Header=$"{Percent(group.Sum(x=>x.Probability))}   {group.Key}",
+                Content=detail,IsExpanded=group.Key==goal});
+        }
+    }
+}

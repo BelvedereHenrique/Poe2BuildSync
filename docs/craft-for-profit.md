@@ -1,0 +1,41 @@
+# Craft for profit
+
+Waymark compares the item you own with a bounded set of crafting decisions. The armour project planner still handles its own exact goals, simulator and rules. Profit is an independent workspace on desktop and in the overlay. It never uses an in-game currency or lists an item.
+
+## Try it locally
+
+1. Open **Crafting → Craft for profit → Try a sample craft**. This uses a small synthetic pool and illustrative Ex prices. Change **On hit** from 70 to 20 and recalculate. The preferred decision should switch from crafting to selling.
+2. Open **Explore roll odds**. Compare the regular, Greater and Perfect grades. Each percentage is unconditional for that first draw, given the item's existing groups and open sides.
+3. For real equipment, choose **Profit** in Inspect, use **Last price check**, scan with your configured shortcut, or copy with Ctrl+Alt+C and paste. Check the detected base, rarity, item level and open slots.
+4. Choose one additional modifier and the weakest acceptable tier. Adjust the item level band, seller count and existing modifiers that make a comparable valuable. Unchecked modifiers still block their groups when crafting.
+5. **Check market** requests current asking prices and, for a supported target, asking prices for the finished rare. It also refreshes material costs. Check the matching listings and change estimates to reflect what you actually expect to receive.
+6. Set **On miss** to your conservative recovery value and choose a spend cap. **Recalculate** evaluates locally. **Cautious** gives losing outcomes twice their normal weight when ranking choices. Review the first action, chance of loss, downside and response to each roll. Reimport the actual item after crafting.
+
+## What is priced
+
+The comparison uses the same base type, level range, selected modifiers and relevant states on both searches. The finished search adds a numeric threshold and requires a rare. Uniques use the exact name. Pricing uses the existing trade resolver and shared pacing. Each query fetches at most ten listings. Waymark drops bulk and anonymous offers, mismatched base types, levels and rarities, and offers without a current conversion. It takes one lowest asking price per seller, then the median of up to the requested number of cheapest sellers. Fewer than three distinct usable sellers leaves the value blank. A trade count is not the sample size.
+
+Prices are in Exalted Orbs. Other currencies use the most recent completed exchange hour for the selected league. Currency and omen costs are added together. Missing or zero material values exclude that method. Checking the market replaces manual prices. Recalculation with manual prices is available without a trade request. The filters are sent to trade only when requested. Loading the roll data uses the same public [Craft of Exile PoE2 dataset](https://www.craftofexile.com/json/poe2/main/poec_data.json) as the armour planner. The file stays in memory for up to twelve hours and is excluded from distribution.
+
+## How to read the decision
+
+Let S be the opportunity cost of selling now, H the finished rare value, M the value after a miss and C the actual spend along a branch. Net relative to selling immediately is H − S − C on a hit or M − S − C on a miss. Selling immediately has net zero. The spend cap applies to each path, including any follow-up and omen.
+
+The solver enumerates weighted transitions and uses finite-horizon dynamic programming. For each choice it computes the probability-weighted value of the best continuation in each resulting state. The state includes blocked modifier groups, prefix and suffix counts, rarity, remaining budget and whether the target tier was reached. It merges equivalent roll orders and memoizes continuation values. A multi-roll currency is atomic. The next decision comes after all its draws. The value of stopping after a roll includes money already spent. The initial comparison always includes selling immediately.
+
+The default objective is expected net gain. In cautious mode, a branch worth −5 contributes −10 to the score while a branch worth +5 still contributes +5. The displayed average net, probability of a loss and worst outcome remain in ordinary units. A positive expected gain can coexist with a very high chance of loss. For a fixed policy with hit probability p, the break-even sale price is (S + E[C] − (1 − p) M) / p. Changing H can also change the preferred policy.
+
+Example with one prefix open, a 25% chance of success, 1 Ex spend, a 10 Ex current sale, 70 Ex on success and 2 Ex on failure gives +59 Ex on a hit and −9 Ex on a miss. The average advantage is 8 Ex, with a 75% loss chance.
+
+## Coverage and limits
+
+- Normal, magic and rare standard six-affix equipment can use the downloaded modifier data when the base and copied groups resolve unambiguously. This includes weapons, jewellery and armour. Unique, full, locked and unsupported items can still be priced when a market identity is available. Special pools, jewels, tablets and classes with other slot rules need dedicated mechanics.
+- Profit currently optimizes one additional positive single-number modifier with a whole-tier minimum. Existing stats are retained. The model covers at most two currency actions and four individual draws. It includes Transmutation, Augmentation, Regal, Exalted, grade variants, basic Alchemy, supported side and double-add omens, and eligible graded essences with an unambiguous single grant. It omits unverified draws and paths that cannot hit. The roll explorer shows the natural first roll, with multi-stat families contributing weight.
+- This is an exact enumeration of a limited model, subject to the supplied weights, eligibility rules and two resale assumptions. Community data can differ from the live patch. Trade thresholds can include aggregate stats and other valuable rolls. Unselected stats, extra affixes, sale delays, liquidity and fees are not separately valued. The output is a scenario comparison, not a guaranteed sale or a global optimum across all crafting mechanics.
+
+## Further implementation
+
+1. Build a coverage matrix by class, rarity, item state, currency and compatible omens. Keep a reason for every unsupported operation. Compare independent test vectors with the [PoE2 crafting reference](https://beta.craftofexile.com/?game=poe2) and actual item copies.
+2. Extend the native calculator to a reversible simulation bench. Include a history of actions and outcomes, item edits, seeded trials and saved alternatives. Reuse verified armour transitions for removals, replacement, fractures, forgemarks and Well of Souls choices before extending them to other classes.
+3. Generate market targets from observed comparable affix combinations. Price distinct terminal outcomes with conservative estimates, minimum seller coverage and uncertainty bands. Separate market uncertainty from roll randomness. Preserve explicit limits on market traffic.
+4. Extend the policy to multi-target and deeper paths with state equivalence, budget-aware dominance pruning and admissible value bounds. Use exact smaller cases as an oracle for sampled search on larger cases. Show a search bound or simulation uncertainty whenever exhaustive evaluation is impractical. Compare predicted values with voluntarily recorded sales.

@@ -7,6 +7,87 @@ namespace Poe2BuildSync.Tests;
 
 public class ProfitTests
 {
+    internal static void CheckControls(CraftingView craft,ProjectStore store,Action pump,Action<string> shot)
+    {
+        var old=SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
+        try { CheckPage(craft,store,pump,shot); }
+        finally { SynchronizationContext.SetSynchronizationContext(old); }
+    }
+
+    private static void CheckPage(CraftingView craft,ProjectStore store,Action pump,Action<string> shot)
+    {
+        void Complete(Task task)
+        {
+            var start=DateTime.UtcNow;
+            while (!task.IsCompleted && DateTime.UtcNow-start<TimeSpan.FromSeconds(10)) { pump(); Thread.Sleep(2); }
+            Assert.True(task.IsCompleted);
+            task.GetAwaiter().GetResult();
+            pump();
+        }
+        var session=craft.Session;
+        craft.ShowProfit();
+        var view=craft.Profit;
+        pump();
+        Assert.True(craft.Session.Profit);
+        Assert.True(view.IsVisible);
+        Assert.Contains(ToolGuides.Crafting(craft),tip=>tip.Find()==view.Example);
+        shot("profit-intro");
+        Complete(view.ExampleCraft());
+        Assert.False(view.Check.IsVisible);
+        Assert.NotEmpty(view.Decision.Children);
+        shot("profit-example");
+        view.Rolls.IsExpanded=true;
+        view.Grade.SelectedIndex=2;
+        pump();
+        Assert.Equal(3,view.PoolRows.Children.Count);
+        view.Rolls.IsExpanded=false;
+        view.Hit.Text="20";
+        Assert.Empty(view.Decision.Children);
+        if (Environment.GetEnvironmentVariable("WAYMARK_PROFIT_CATALOG") is {} path)
+        {
+            view.Download=_=>Task.FromResult(File.ReadAllText(path));
+            store.Cache(new ExchangeHour(ExchangeHour.LastHour,new(){{"Standard",[new("Exalted Orb","Chaos Orb",50,2)]}}));
+            int calls=0;
+            view.Search=(league,filters,_,_)=>
+            {
+                calls++;
+                var listings=Enumerable.Range(1,5).Select(i=>new MarketListing(calls==1?10:1000,"exalted",default,
+                    "Test","Azure Amulet",81){Seller="seller"+i,FrameType=2}).ToArray();
+                return Task.FromResult(new MarketCheck(league,"","",5,listings,DateTimeOffset.UtcNow));
+            };
+            Complete(view.Import(ItemSnapshotTests.Amulet));
+            Assert.True(view.TargetGroup.IsVisible,view.Notice.Text);
+            Assert.True(view.Check.IsVisible);
+            view.Rolls.IsExpanded=true;
+            pump();
+            shot("profit-rolls");
+            view.Rolls.IsExpanded=false;
+            Complete(view.CheckMarket());
+            Assert.Equal(2,calls);
+            Assert.Equal("10",view.Sell.Text);
+            Assert.Equal("1000",view.Hit.Text);
+            Assert.True(view.Decision.Children.Count>0,view.Status.Text);
+            shot("profit-amulet");
+            view.MinLevel.Text="75";
+            Assert.Empty(view.Evidence.Children);
+            Assert.Empty(view.Hit.Text);
+            Assert.Empty(view.Decision.Children);
+            var pending=new TaskCompletionSource<MarketCheck>();
+            view.Search=(_,_,_,_)=>pending.Task;
+            var check=view.CheckMarket();
+            view.Cancel.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            pending.SetResult(new("Standard","","",0,[],DateTimeOffset.UtcNow));
+            Complete(check);
+            Assert.Empty(view.Evidence.Children);
+            Assert.Empty(view.Decision.Children);
+        }
+        view.Back.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+        pump();
+        Assert.Equal(session,craft.Session);
+        Assert.True(craft.StartPage.IsVisible);
+    }
+
     private static readonly SaleFamily Life=new("life","+# to maximum Life",true,["life"],
         [new(1,2,10,19),new(60,1,140,159)]);
     private static readonly SaleFamily Mana=new("mana","+# to maximum Mana",true,["mana"],[new(1,1,10,19)]);
@@ -26,6 +107,10 @@ public class ProfitTests
         Assert.Equal(.75,plan.Outcome.Loss,9);
         Assert.Contains("Perfect Exalted Orb",report.Missing);
         Assert.Null(new ProfitPlanner(Rare,Sale with {Hit=30}).Solve().Best);
+        Assert.NotNull(new ProfitPlanner(Rare,Sale with {Hit=50}).Solve().Best);
+        Assert.Null(new ProfitPlanner(Rare,Sale with {Hit=50,Cautious=true}).Solve().Best);
+        Assert.Equal(1,ProfitPlanner.Rolls(Rare,0).Sum(r=>r.Probability),9);
+        Assert.Equal(.5,ProfitPlanner.Rolls(Rare,50).Single(r=>r.Family==Life).Probability,9);
         Assert.Empty(new ProfitPlanner(Rare,Sale with {Budget=0}).Solve().Plans);
     }
 
@@ -115,6 +200,14 @@ public class ProfitTests
         Assert.DoesNotContain(pool.Targets,t=>!t.Prefix || t.Text==Mana.Text);
         var life=pool.Targets.First(t=>t.Text==Life.Text);
         Assert.NotEmpty(new ProfitPlanner(pool,Sale with {Target=life}).Solve().Plans);
+        var locked=ItemSnapshot.Parse(ItemSnapshotTests.Amulet+"\n--------\nCorrupted")!;
+        Assert.Null(ProfitCatalog.Read(locked,json).Pool);
+        var magic=ItemSnapshot.Parse("Item Class: Amulets\nRarity: Magic\nGentian Azure Amulet\n--------\nItem Level: 80\n--------\n{ Prefix Modifier \"Gentian\" (Tier: 6) }\n+97(90-104) to maximum Mana")!;
+        var magicInfo=ProfitCatalog.Read(magic,json);
+        Assert.Equal("Azure Amulet",magicInfo.Name);
+        Assert.True(magicInfo.Pool!=null,magicInfo.Note);
+        Assert.Contains(magicInfo.Pool.Grants,g=>g.Currency=="Greater Essence of the Body");
+        Assert.DoesNotContain(magicInfo.Pool.Grants,g=>g.Currency=="Greater Essence of the Mind");
         foreach (var (group,name) in new[]{("Amulets","Azure Amulet"),("Helmets","Warmonger Greathelm"),
             ("Daggers","Ornate Knife"),("Two Hand Maces","Giant Maul"),("Rings","Sapphire Ring")})
         {

@@ -1,0 +1,131 @@
+<UserControl x:Class="Poe2BuildSync.ProfitView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" PreviewKeyDown="KeyPressed">
+  <UserControl.Resources>
+    <Style x:Key="Title" TargetType="TextBlock">
+      <Setter Property="FontFamily" Value="{StaticResource SerifFont}"/>
+      <Setter Property="Foreground" Value="{StaticResource GoldBrush}"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="FontSize" Value="21"/>
+    </Style>
+    <Style x:Key="Note" TargetType="TextBlock">
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+      <Setter Property="Margin" Value="0,3,0,6"/>
+    </Style>
+  </UserControl.Resources>
+  <DockPanel Background="{StaticResource ContentBrush}">
+    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Background="{StaticResource HeaderBrush}" Padding="14,9,10,9">
+      <DockPanel>
+        <Button Content="‹  Planner" Click="Back_Click" x:Name="Back" ToolTip="Return to your armour projects"/>
+        <TextBlock Text="Craft for profit" Style="{StaticResource Title}" VerticalAlignment="Center" Margin="9,0"/>
+        <TextBlock x:Name="LeagueName" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" HorizontalAlignment="Right"
+                   VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
+      </DockPanel>
+    </Border>
+    <Border DockPanel.Dock="Bottom" Background="{StaticResource HeaderBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="14,9,8,9">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="10,0,0,0">
+          <Button x:Name="Cancel" Content="Cancel" Click="Cancel_Click" Visibility="Collapsed"/>
+          <Button x:Name="Solve" Content="Recalculate" Click="Solve_Click" Visibility="Collapsed"/>
+          <Button x:Name="Check" Content="Check market" Style="{DynamicResource PrimaryButton}" Click="Check_Click" Visibility="Collapsed"/>
+        </StackPanel>
+        <TextBlock x:Name="Status" Text="Copy an item in PoE2 with Ctrl+Alt+C, then paste it here." TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" FontSize="13"/>
+      </DockPanel>
+    </Border>
+    <WrapPanel x:Name="ImportBar" DockPanel.Dock="Top" Margin="14,10,8,10">
+      <Button x:Name="Paste" Content="Paste item" Click="Paste_Click" ToolTip="Paste advanced item text from your clipboard"/>
+      <Button x:Name="Scan" Content="Scan in game" Click="Scan_Click"/>
+      <Button x:Name="Inspected" Content="Last inspection" Click="Inspected_Click"/>
+      <Button x:Name="CheckedItem" Content="Last price check" Click="Checked_Click"/>
+    </WrapPanel>
+    <Grid>
+      <ScrollViewer x:Name="Intro" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="16,4,16,16" MaxWidth="880">
+          <Border Background="{StaticResource FeatureBrush}" BorderBrush="{StaticResource GoldDimBrush}" BorderThickness="1" ClipToBounds="True">
+            <Grid>
+              <Control Template="{DynamicResource CompassArtwork}" IsHitTestVisible="False" Focusable="False"/>
+              <StackPanel Margin="24,22,195,22" HorizontalAlignment="Left">
+                <TextBlock Text="Sell now or roll again?" Style="{StaticResource Title}" FontSize="27"/>
+                <TextBlock Text="Start with an item you own. Compare its asking price with the value of a finished rare, including what you could lose on a miss." Margin="0,9,0,16" MaxWidth="450" TextWrapping="Wrap"/>
+                <Button x:Name="Example" Content="Try a sample craft" Click="Example_Click" HorizontalAlignment="Left" Style="{DynamicResource PrimaryButton}"/>
+              </StackPanel>
+            </Grid>
+          </Border>
+          <Grid Margin="6,24,6,6">
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="26"/><ColumnDefinition/></Grid.ColumnDefinitions>
+            <StackPanel>
+              <TextBlock Style="{StaticResource Title}" FontSize="18" Text="Choose a sale target"/>
+              <TextBlock Style="{StaticResource Note}" Text="Pick one extra modifier and its minimum tier. Match existing rolls and item levels to narrow the trade searches."/>
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+              <TextBlock Style="{StaticResource Title}" FontSize="18" Text="See when to stop"/>
+              <TextBlock Style="{StaticResource Note}" Text="Compare up to two currency actions. Check the expected gain, loss risk and next move for each outcome."/>
+            </StackPanel>
+          </Grid>
+          <TextBlock Style="{StaticResource Note}" Margin="6,12,6,0" Text="Importing gear loads community weights from Craft of Exile. Only Check market sends filters to trade. No currency is spent in game."/>
+        </StackPanel>
+      </ScrollViewer>
+      <Grid x:Name="Workspace" Visibility="Collapsed">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="39*" MinWidth="280" MaxWidth="438"/><ColumnDefinition Width="61*"/></Grid.ColumnDefinitions>
+        <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,1,0">
+          <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="Inputs" Margin="14,12">
+              <TextBlock x:Name="ItemName" Style="{StaticResource Title}"/>
+              <TextBlock x:Name="BaseName" Style="{StaticResource Note}"/>
+              <TextBlock x:Name="Slots" Foreground="{StaticResource GoldBrush}" Margin="0,0,0,9"/>
+              <StackPanel x:Name="TargetGroup">
+                <TextBlock Text="Add to the rare item" FontWeight="SemiBold"/>
+                <ComboBox x:Name="Target" Style="{DynamicResource Picker}" SelectionChanged="Target_Changed" Margin="0,5,0,5"
+                          AutomationProperties.Name="Target modifier" ToolTip="{Binding SelectedItem,RelativeSource={RelativeSource Self}}"/>
+                <ComboBox x:Name="Tier" Style="{DynamicResource Picker}" SelectionChanged="FilterChanged" AutomationProperties.Name="Minimum target tier"/>
+              </StackPanel>
+              <TextBlock x:Name="ScopeLabel" FontWeight="SemiBold" Margin="0,15,0,4" Text="Comparable listings"/>
+              <Grid x:Name="Scope">
+                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="6"/><ColumnDefinition/><ColumnDefinition Width="6"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <StackPanel><TextBlock Text="Min iLvl" FontSize="13"/><TextBox x:Name="MinLevel" MaxLength="3" AutomationProperties.Name="Minimum item level"/></StackPanel>
+                <StackPanel Grid.Column="2"><TextBlock Text="Max iLvl" FontSize="13"/><TextBox x:Name="MaxLevel" MaxLength="3" AutomationProperties.Name="Maximum item level"/></StackPanel>
+                <StackPanel Grid.Column="4"><TextBlock Text="Sellers" FontSize="13"/><TextBox x:Name="Sellers" MaxLength="2" Text="5" AutomationProperties.Name="Cheapest sellers" ToolTip="Use the cheapest 3 to 10 distinct sellers from each sample"/></StackPanel>
+              </Grid>
+              <TextBlock x:Name="RetainLabel" Style="{StaticResource Note}" Text="Match these rolls at or above the minimum"/>
+              <StackPanel x:Name="Anchors"/>
+              <Expander x:Name="Materials" Header="Currency costs in Ex" Margin="0,12,0,4">
+                <StackPanel><TextBlock Style="{StaticResource Note}" x:Name="RateNote"/>
+                  <StackPanel x:Name="CostRows"/>
+                </StackPanel>
+              </Expander>
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
+        <ScrollViewer x:Name="ReportScroll" Grid.Column="1" VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="16,10,15,16">
+            <TextBlock x:Name="Notice" Foreground="{StaticResource PendingBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+            <StackPanel x:Name="Values">
+              <TextBlock Text="Sale assumptions in Ex" FontWeight="SemiBold" Margin="0,0,0,6"/>
+              <UniformGrid Rows="1">
+                <StackPanel Margin="0,0,6,0"><TextBlock Text="Sell now" FontSize="13"/><TextBox x:Name="Sell" Tag="Auto" AutomationProperties.Name="Sell now in Ex"/></StackPanel>
+                <StackPanel Margin="0,0,6,0"><TextBlock Text="On hit" FontSize="13"/><TextBox x:Name="Hit" Tag="Auto" AutomationProperties.Name="Finished value in Ex"/></StackPanel>
+                <StackPanel Margin="0,0,6,0"><TextBlock Text="On miss" FontSize="13"/><TextBox x:Name="Miss" Text="0" AutomationProperties.Name="Resale after a miss in Ex"/></StackPanel>
+                <StackPanel><TextBlock Text="Spend cap" FontSize="13"/><TextBox x:Name="Budget" Text="20" AutomationProperties.Name="Maximum spend in Ex"/></StackPanel>
+              </UniformGrid>
+              <TextBlock x:Name="PriceHint" Style="{StaticResource Note}"/>
+              <CheckBox x:Name="Cautious" Checked="RiskChanged" Unchecked="RiskChanged" Content="Cautious   ·   Count losses twice when ranking paths"/>
+            </StackPanel>
+            <StackPanel x:Name="Decision" Margin="0,8,0,0"/>
+            <Expander x:Name="Rolls" Header="Explore roll odds" Margin="0,8,0,0" Expanded="Rolls_Expanded">
+              <StackPanel>
+                <ComboBox x:Name="Grade" Style="{DynamicResource Picker}" SelectionChanged="Grade_Changed" AutomationProperties.Name="Roll currency"/>
+                <TextBlock x:Name="PoolHint" Style="{StaticResource Note}"/>
+                <StackPanel x:Name="PoolRows"/>
+              </StackPanel>
+            </Expander>
+            <StackPanel x:Name="Evidence"/>
+            <Expander x:Name="Limits" Header="What the model covers" Margin="0,14,0,0" IsExpanded="True">
+              <TextBlock Style="{StaticResource Note}" x:Name="Coverage"/>
+            </Expander>
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
+    </Grid>
+  </DockPanel>
+</UserControl>

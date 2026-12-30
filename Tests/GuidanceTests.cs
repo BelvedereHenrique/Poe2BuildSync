@@ -493,6 +493,7 @@ public class GuidanceTests
                 shell.Children.Insert(0,craft);
                 Pump();
                 Shot("craft-start");
+                ProfitTests.CheckControls(craft,store,Pump,Shot);
                 var tips=ToolGuides.Crafting(craft).Where(s=>s.Find()?.IsVisible==true).ToArray();
                 Assert.Contains(tips,s=>s.Find()==craft.SlotPicker);
                 Assert.DoesNotContain(tips,s=>s.Find()==craft.Resume);

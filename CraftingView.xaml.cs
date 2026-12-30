@@ -34,6 +34,8 @@ public partial class CraftingView : System.Windows.Controls.UserControl
         _catalog = _boots;
         _store = store;
         InitializeComponent();
+        Profit.ReturnRequested+=()=>ShowCraftingSection(false);
+        Profit.ScanRequested+=()=>ScanRequested?.Invoke();
         RoutePage.IsVisibleChanged += (_, _) =>
         {
             if (!RoutePage.IsVisible) CancelMarketSearch();
@@ -54,6 +56,15 @@ public partial class CraftingView : System.Windows.Controls.UserControl
 
     internal event Action<bool>? SectionChanged;
 
+    private void OpenProfit_Click(object sender,RoutedEventArgs e) => ShowProfit();
+
+    internal void ShowProfit()
+    {
+        Profit.Configure(_profile,_league,_store,ScanKey.Text);
+        ProjectContent.Visibility=Visibility.Collapsed;
+        Profit.Visibility=Visibility.Visible;
+    }
+
     internal void SelectSection(bool tablets)
     {
         if (tablets == (Tablets.Visibility == Visibility.Visible)) return;
@@ -66,6 +77,7 @@ public partial class CraftingView : System.Windows.Controls.UserControl
     private void ShowCraftingSection(bool tablets)
     {
         if (!tablets) Tablets.Leave();
+        Profit.Visibility=Visibility.Collapsed;
         ProjectContent.Visibility = When(!tablets);
         Tablets.Visibility = When(tablets);
         SectionChanged?.Invoke(tablets);
@@ -99,6 +111,7 @@ public partial class CraftingView : System.Windows.Controls.UserControl
         league ??= "";
         if (_league == league) return;
         if (Tablets.Visibility == Visibility.Visible) Tablets.Open(league);
+        Profit.Configure(_profile,league,_store,ScanKey.Text);
         CancelMarketSearch();
         _league = league;
         _market = null;

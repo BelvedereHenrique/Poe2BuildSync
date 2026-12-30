@@ -21,6 +21,7 @@ public partial class InspectView : UserControl
     private ItemSnapshot? _displayed;
     private bool _loadIcons;
     internal event Action<ItemSnapshot>? PriceRequested,CompareRequested,ReviewRequested;
+    internal event Action<ItemSnapshot>? ProfitRequested;
     internal Func<string?>? LastCheck;
     internal bool Pinned => _session.Pinned;
     internal bool HasItem => _session.Current!=null;
@@ -78,6 +79,10 @@ public partial class InspectView : UserControl
     {
         if (_session.Pending==null && _session.Current is { Potential.Armour:true } item)
             ReviewRequested?.Invoke(item);
+    }
+    private void Profit_Click(object sender,RoutedEventArgs e)
+    {
+        if (_session.Current is {} item) ProfitRequested?.Invoke(item);
     }
     private void Price_Click(object sender,RoutedEventArgs e)
     {

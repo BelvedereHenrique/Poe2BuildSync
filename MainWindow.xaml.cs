@@ -708,13 +708,15 @@ public partial class MainWindow : Window
             else OpenCrafting(overlay.DashboardAnchor);
             overlay.Crafting.Import(guide);
         };
+        overlay.Crafting.Profit.LastCheck=()=>_recent.FirstOrDefault()?.Raw ?? DesktopPrice.ItemCopy;
+        overlay.Crafting.Profit.LastInspection=()=>_inspection.Current?.Raw;
         overlay.Crafting.ScanRequested += () =>
         {
             if (_capturingItem) return;
             _scan.Arm(overlay.Crafting.Session, Environment.TickCount64);
             if (DesktopHost.Children.Contains(overlay.Crafting)) WindowState = WindowState.Minimized;
             else overlay.Dismiss(forScan: true);
-            SetStatus($"Hover your armour in PoE2 and press {Shortcut(OverlayAction.Analyze)} within 45 seconds. {Shortcut(OverlayAction.Crafting)} cancels.");
+            SetStatus($"Hover your item in PoE2 and press {Shortcut(OverlayAction.Analyze)} within 45 seconds. {Shortcut(OverlayAction.Crafting)} cancels.");
         };
         overlay.DashboardView.ProfileSelected += async id => await SelectProfileAsync(overlay, id);
         overlay.DashboardView.ProfileSaved += async (name, rename) => await SaveProfileAsync(overlay, name, rename);
@@ -995,7 +997,7 @@ public partial class MainWindow : Window
 
             if (request is { } session)
             {
-                var raw = await ItemAnalysisHotkey.CopyItemTextAsync(gameWindow, _overlayLifetime.Token);
+                var raw = await ItemAnalysisHotkey.CopyItemTextAsync(gameWindow, _overlayLifetime.Token, advanced:session.Profit);
                 if (_exiting || _analysisOverlay != overlay || profileId != _settings.ActiveProfileId ||
                     session != overlay.Crafting.Session || overlay.IsVisible) return;
                 if (!ItemAnalysisHotkey.IsForeground(gameWindow))

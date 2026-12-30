@@ -34,6 +34,14 @@ public partial class MainWindow
             else NavCrafting.IsChecked=true;
             GetOverlay().Crafting.ReviewScan(item.Raw);
         };
+        view.ProfitRequested+=item=>
+        {
+            if (overlay!=null) OpenCrafting(overlay.DashboardAnchor);
+            else NavCrafting.IsChecked=true;
+            var craft=GetOverlay().Crafting;
+            craft.ShowProfit();
+            craft.ReviewScan(item.Raw);
+        };
         view.PriceRequested+=item=>
         {
             if (overlay!=null)

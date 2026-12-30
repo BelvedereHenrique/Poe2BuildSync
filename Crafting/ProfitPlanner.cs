@@ -1,13 +1,13 @@
 namespace Poe2BuildSync.Crafting;
 
 internal sealed record SaleScenario(SaleFamily Target, int Minimum, decimal Sell, decimal Hit,
-    decimal Salvage, decimal Budget, IReadOnlyDictionary<string,decimal> Costs);
-internal sealed record SaleOutcome(double Hit, double Spend, double Net, double Loss, double Worst);
+    decimal Salvage, decimal Budget, IReadOnlyDictionary<string,decimal> Costs,bool Cautious=false);
+internal sealed record SaleOutcome(double Hit, double Spend, double Net, double Loss, double Worst, double Score);
 internal sealed record SaleBranch(string Roll, string Next, double Chance);
 internal sealed record SalePlan(string Action, decimal FirstCost, SaleOutcome Outcome, SaleBranch[] Branches);
 internal sealed record SaleReport(SalePlan[] Plans, string[] Missing, int OverBudget)
 {
-    internal SalePlan? Best => Plans.FirstOrDefault(p=>p.Outcome.Net>1e-8);
+    internal SalePlan? Best => Plans.FirstOrDefault(p=>p.Outcome.Score>1e-8);
 }
 
 // Finite-horizon stochastic control. Each first action competes with selling now.
@@ -47,6 +47,20 @@ internal sealed class ProfitPlanner
     internal static string[] Materials(SalePool pool) => Methods(pool)
         .SelectMany(m=>m.Omen==null ? new[]{m.Currency} : new[]{m.Currency,m.Omen}).Distinct().ToArray();
 
+    internal static IEnumerable<SaleTier> Tiers(SaleFamily family,int floor) =>
+        family.Tiers.Any(t=>t.Level>=floor) ? family.Tiers.Where(t=>t.Level>=floor) : family.Tiers;
+
+    // Enumerate the first natural draw for the in-app calculator, including
+    // non-targetable hybrids. No price or market call is required.
+    internal static IEnumerable<(SaleFamily Family,SaleTier Row,double Probability)> Rolls(SalePool pool,int floor)
+    {
+        int cap=pool.Rarity=="Normal" ? 1 : pool.Limit;
+        var rolls=pool.Families.Where(f=>(f.Prefix ? pool.Prefixes : pool.Suffixes)<cap)
+            .SelectMany(f=>Tiers(f,floor).Select(t=>(Family:f,Row:t))).ToArray();
+        double total=rolls.Sum(x=>(double)x.Row.Weight);
+        foreach (var (family,row) in rolls) yield return (family,row,row.Weight/total);
+    }
+
     internal ProfitPlanner(SalePool pool, SaleScenario sale, CancellationToken token=default)
     {
         _pool=pool;
@@ -84,7 +98,7 @@ internal sealed class ProfitPlanner
                 // The top tier of a family can be below the floor. Match the
                 // armour solver's fallback in that case, keeping all its tiers.
                 var eligible=method.Grants!=null ? f.Tiers.Where(t=>t.Level==method.Floor) :
-                    f.Tiers.Any(t=>t.Level>=method.Floor) ? f.Tiers.Where(t=>t.Level>=method.Floor) : f.Tiers;
+                    Tiers(f,method.Floor);
                 foreach (var group in eligible.GroupBy(t=>i==index && t.Low>=sale.Minimum))
                     draws.Add(new(i,masks[i],f.Prefix,group.Key,group.Sum(t=>(double)t.Weight)));
             }
@@ -104,7 +118,7 @@ internal sealed class ProfitPlanner
             plans.Add(new(action.Name,action.Cost,result,branches
                 .Select(b=>new SaleBranch(b.Key.Roll,b.Key.Next,b.Value)).OrderByDescending(b=>b.Chance).ToArray()));
         }
-        return new(plans.OrderByDescending(p=>p.Outcome.Net).ThenBy(p=>p.Outcome.Loss)
+        return new(plans.OrderByDescending(p=>p.Outcome.Score).ThenBy(p=>p.Outcome.Loss)
             .ThenBy(p=>p.Outcome.Spend).ToArray(),_missing.Order().ToArray(),_overBudget);
     }
 
@@ -112,7 +126,9 @@ internal sealed class ProfitPlanner
     {
         double spend=(double)(_sale.Budget-left);
         double net=(double)((hit ? _sale.Hit : _sale.Salvage)-_sale.Sell)-spend;
-        return new(hit ? 1 : 0,spend,net,net<0 ? 1 : 0,net);
+        // Optional piecewise-linear utility. Apply it to each final outcome,
+        // never to an average that would hide the chance of losing money.
+        return new(hit ? 1 : 0,spend,net,net<0 ? 1 : 0,net,_sale.Cautious && net<0 ? 2*net : net);
     }
 
     private (string Action,SaleOutcome Value) Continue(State state,string rarity,decimal left)
@@ -125,7 +141,7 @@ internal sealed class ProfitPlanner
             foreach (var action in _actions.GetValueOrDefault(rarity) ?? [])
             {
                 if (action.Method.To!="Rare" || action.Cost>left) continue;
-                if (Evaluate(state,action,left,false,null) is {} outcome && outcome.Net>best.Value.Net+1e-8)
+                if (Evaluate(state,action,left,false,null) is {} outcome && outcome.Score>best.Value.Score+1e-8)
                     best=(action.Name,outcome);
             }
         return _memo[key]=best;
@@ -163,7 +179,7 @@ internal sealed class ProfitPlanner
             }
             states=next;
         }
-        double hit=0,spend=0,net=0,loss=0,worst=double.PositiveInfinity;
+        double hit=0,spend=0,net=0,loss=0,score=0,worst=double.PositiveInfinity;
         foreach (var (state,p) in states)
         {
             var (next,value)=first && draws<4 ? Continue(state,action.Method.To,left) :
@@ -171,6 +187,7 @@ internal sealed class ProfitPlanner
             hit+=value.Hit*p;
             spend+=value.Spend*p;
             net+=value.Net*p;
+            score+=value.Score*p;
             loss+=value.Loss*p;
             worst=Math.Min(worst,value.Worst);
             if (branches==null) continue;
@@ -178,6 +195,6 @@ internal sealed class ProfitPlanner
                 draws==1 ? (state.Prefixes>start.Prefixes ? "Other prefix" : "Other suffix") : "Other rolls";
             branches[(roll,next)]=branches.GetValueOrDefault((roll,next))+p;
         }
-        return new(hit,spend,net,loss,worst);
+        return new(hit,spend,net,loss,worst,score);
     }
 }

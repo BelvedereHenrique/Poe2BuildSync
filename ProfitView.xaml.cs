@@ -1,0 +1,319 @@
+using Poe2BuildSync.Crafting;
+using System.Globalization;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using Button=System.Windows.Controls.Button;
+using TextBox=System.Windows.Controls.TextBox;
+using CheckBox=System.Windows.Controls.CheckBox;
+using Brush=System.Windows.Media.Brush;
+using Clipboard=System.Windows.Clipboard;
+using UserControl=System.Windows.Controls.UserControl;
+using Orientation=System.Windows.Controls.Orientation;
+
+namespace Poe2BuildSync;
+
+public partial class ProfitView : UserControl
+{
+    internal event Action? ReturnRequested,ScanRequested;
+    internal Func<string?>? LastInspection,LastCheck;
+    internal Func<CancellationToken,Task<string>> Download=RollWeights.DownloadData;
+    internal Func<string,PriceFilter[],CancellationToken,Action<DateTimeOffset>,Task<MarketCheck>> Search=
+        (league,filters,token,wait)=>TradeMarket.CheckItem(league,filters,"available",null,token,wait);
+    private string _league="";
+    private Guid _profile;
+    private ProjectStore? _store;
+    private CancellationTokenSource? _work;
+    private string? _data;
+    private DateTimeOffset _fetched;
+    private ItemSnapshot? _item;
+    private SaleBase? _base;
+    private bool _binding,_sample;
+    private readonly Dictionary<string,TextBox> _prices=new();
+    private readonly List<(PriceFilter Filter,CheckBox Check,TextBox? Box)> _filters=[];
+    private const string Model="One positive, single-value modifier on a rare item. Up to two actions using Transmutation, Augmentation, Regal, Exalted, their graded versions, single-result essences, selected omens or a four-roll Alchemy. Group conflicts and side limits apply. No removals, desecration, corruption, stacked omens or finishing steps. Other rolls share the same assumed resale value. Weights are community estimates.";
+    private sealed record Threshold(SaleTier Row)
+    {
+        public override string ToString() => $"At least {Row.Low}   ·   roll {Row.Low}–{Row.High}   ·   iLvl {Row.Level}";
+    }
+
+    public ProfitView()
+    {
+        InitializeComponent();
+        IsVisibleChanged+=(_,_)=>{ if (!IsVisible) Abort(); };
+        foreach (var box in new[]{Sell,Hit,Miss,Budget}) box.TextChanged+=PriceChanged;
+        foreach (var box in new[]{MinLevel,MaxLevel,Sellers}) box.TextChanged+=FilterChanged;
+    }
+
+    internal void Configure(Guid profile,string league,ProjectStore store,string shortcut)
+    {
+        _store=store;
+        Scan.Content="Scan  ·  "+shortcut;
+        if (_profile!=profile || _league!=league)
+        {
+            Abort();
+            _profile=profile;
+            _league=league;
+            _item=null;
+            _base=null;
+            _sample=false;
+            Workspace.Visibility=Visibility.Collapsed;
+            Intro.Visibility=Visibility.Visible;
+            Status.Text="Copy an item in PoE2 with Ctrl+Alt+C, then paste it here.";
+        }
+        LeagueName.Text=league.Length>0 ? league : "Choose a trade league";
+        RefreshControls();
+    }
+
+    private void RefreshControls()
+    {
+        bool busy=_work!=null;
+        Cancel.Visibility=busy ? Visibility.Visible : Visibility.Collapsed;
+        Solve.Visibility=_base?.Pool!=null && !busy ? Visibility.Visible : Visibility.Collapsed;
+        Check.Visibility=!busy && _base?.Name.Length>0 && !_sample ? Visibility.Visible : Visibility.Collapsed;
+        Check.Content=_base?.Pool==null ? "Price item" : "Check market";
+        Inspected.IsEnabled=LastInspection?.Invoke()!=null;
+        CheckedItem.IsEnabled=LastCheck?.Invoke()!=null;
+        Example.IsEnabled=ImportBar.IsEnabled=Inputs.IsEnabled=Values.IsEnabled=!busy;
+    }
+
+    private void Abort()
+    {
+        if (_work==null) return;
+        _work.Cancel();
+        _work=null;
+        Status.Text="Cancelled. No currency spent.";
+        RefreshControls();
+    }
+
+    private async Task Run(Func<CancellationToken,Task> job)
+    {
+        if (_work!=null) return;
+        using var cts=new CancellationTokenSource();
+        _work=cts;
+        RefreshControls();
+        try { await job(cts.Token); }
+        catch (OperationCanceledException) when(cts.IsCancellationRequested) { }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            if (_work==cts) Status.Text=ex is OperationCanceledException ? "Request timed out. Try again." : ex.Message;
+        }
+        finally
+        {
+            if (_work==cts) { _work=null; RefreshControls(); }
+        }
+    }
+
+    private void Back_Click(object sender,RoutedEventArgs e) => ReturnRequested?.Invoke();
+    private void Cancel_Click(object sender,RoutedEventArgs e) => Abort();
+    private void Scan_Click(object sender,RoutedEventArgs e) => ScanRequested?.Invoke();
+    private async void Inspected_Click(object sender,RoutedEventArgs e) => await Import(LastInspection?.Invoke());
+    private async void Checked_Click(object sender,RoutedEventArgs e) => await Import(LastCheck?.Invoke());
+    private async void Paste_Click(object sender,RoutedEventArgs e)
+    {
+        try { await Import(Clipboard.GetText()); }
+        catch (System.Runtime.InteropServices.ExternalException) { Status.Text="Clipboard busy. Copy the item and try again."; }
+    }
+    private void KeyPressed(object sender,System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key==Key.V && Keyboard.Modifiers==ModifierKeys.Control && e.OriginalSource is not TextBox)
+        { e.Handled=true; Paste_Click(sender,e); }
+        else if (e.Key==Key.Enter && e.OriginalSource is TextBox && Solve.IsVisible)
+        { e.Handled=true; Solve_Click(sender,e); }
+    }
+
+    internal Task Import(string? raw) => Run(async token=>
+    {
+        if (ItemSnapshot.Parse(raw) is not {} item || item.Rarity is not ("Rare" or "Magic" or "Normal" or "Unique"))
+            throw new ArgumentException("Copy an English item with Ctrl+Alt+C, then try Paste item.");
+        Status.Text="Reading modifier groups and roll weights…";
+        var basis=new SaleBase(item.PriorityBase ?? "",null,"Unique items support sale comparisons only.");
+        if (item.Rarity!="Unique")
+        {
+            try
+            {
+                if (_data==null || DateTimeOffset.UtcNow-_fetched>TimeSpan.FromHours(12))
+                {
+                    var downloaded=await Download(token);
+                    token.ThrowIfCancellationRequested();
+                    _data=downloaded;
+                    _fetched=DateTimeOffset.UtcNow;
+                }
+                basis=await Task.Run(()=>ProfitCatalog.Read(item,_data),token);
+            }
+            catch (Exception ex) when (!token.IsCancellationRequested && ex is not OutOfMemoryException)
+            {
+                _data=null;
+                basis=basis with {Note="Cannot load the roll pool. Import again to retry. "+ex.Message};
+            }
+        }
+        token.ThrowIfCancellationRequested();
+        if (basis.Pool is {} pool && (pool.Targets.Length==0 || pool.Families.Length>64))
+            basis=basis with {Pool=null,Note="No supported numeric targets on the available sides."};
+        Bind(item,basis,false);
+    });
+
+    private async void Example_Click(object sender,RoutedEventArgs e) => await ExampleCraft();
+
+    internal Task ExampleCraft() => Run(async token=>
+    {
+        // Deliberately small, auditable teaching example. It cannot reach the trade service.
+        var life=new SaleFamily("life","+# to maximum Life",true,["life"],[new(1,2,10,19),new(60,1,140,159)]);
+        var mana=new SaleFamily("mana","+# to maximum Mana",true,["mana"],[new(1,1,10,19)]);
+        var cold=new SaleFamily("cold","+#% to Cold Resistance",false,["cold"],[new(1,2,10,19)]);
+        Bind(null,new("Azure Amulet",new("Azure Amulet","Rare",1,2,3,[life,mana,cold],[]),""),true);
+        await Calculate(token);
+    });
+
+    private void Bind(ItemSnapshot? item,SaleBase basis,bool sample)
+    {
+        _binding=true;
+        try
+        {
+            _item=item;
+            _base=basis;
+            _sample=sample;
+            Intro.Visibility=Visibility.Collapsed;
+            Workspace.Visibility=Visibility.Visible;
+            Evidence.Children.Clear();
+            Decision.Children.Clear();
+            ItemName.Text=sample ? "Example amulet" : item!.Name;
+            BaseName.Text=sample ? "Azure Amulet   ·   Rare   ·   iLvl 81" :
+                $"{basis.Name}   ·   {item!.Rarity}   ·   iLvl {item.Level?.ToString() ?? "?"}";
+            var pool=basis.Pool;
+            Slots.Text=pool==null ? "Price comparison only" :
+                $"{pool.Limit-pool.Prefixes} open prefix{(pool.Limit-pool.Prefixes==1?"":"es")}   ·   {pool.Limit-pool.Suffixes} open suffix{(pool.Limit-pool.Suffixes==1?"":"es")}";
+            Notice.Text=sample ? "Offline example   ·   Illustrative odds and prices" :
+                pool==null ? basis.Note : $"Craft of Exile weights   ·   {_fetched.LocalDateTime:dd MMM HH:mm}   ·   Asking prices only";
+            Values.Visibility=Materials.Visibility=TargetGroup.Visibility=Limits.Visibility=Rolls.Visibility=
+                pool==null ? Visibility.Collapsed : Visibility.Visible;
+            Scope.Visibility=ScopeLabel.Visibility=sample ? Visibility.Collapsed : Visibility.Visible;
+            Target.ItemsSource=pool?.Targets;
+            Target.SelectedIndex=pool!=null ? 0 : -1;
+            MinLevel.Text=item?.Level is int n ? Math.Max(1,n-10).ToString() : "1";
+            MaxLevel.Text="100"; Sellers.Text="5";
+            Rolls.IsExpanded=false;
+            PoolRows.Children.Clear();
+            PriceHint.Text=sample ? "Try changing On hit to 20 Ex, then recalculate. No trade requests are made." :
+                "Check market fills Sell now and On hit with median asks. Enter your own values to override. A miss assumes zero resale.";
+            Sell.Text=sample ? "10" : "";
+            Hit.Text=sample ? "70" : "";
+            Miss.Text=sample ? "2" : "0";
+            Budget.Text="20";
+            Coverage.Text=sample ? "This example has four possible rolls. Life has two tiers with weights 2 and 1. Mana has weight 1 and Cold Resistance has weight 2. Try lowering On hit to 20 Ex, then recalculate." : Model;
+            Limits.IsExpanded=true;
+            _filters.Clear();
+            Anchors.Children.Clear();
+            if (item!=null)
+                foreach (var f in item.Item.Filters.Where(f=>f.Group is "stat:explicit" or "stat:fractured" or "stat:desecrated" or "stat:crafted"))
+                    AddAnchor(f);
+            RetainLabel.Visibility=_filters.Count==0 ? Visibility.Collapsed : Visibility.Visible;
+            _prices.Clear();
+            CostRows.Children.Clear();
+            Materials.IsExpanded=false;
+            if (pool!=null)
+            {
+                string currency=pool.Rarity switch {"Normal"=>"Orb of Transmutation","Magic"=>"Regal Orb",_=>"Exalted Orb"};
+                Grade.ItemsSource=new[]{currency,"Greater "+currency,"Perfect "+currency};
+                Grade.SelectedIndex=0;
+                foreach (var key in ProfitPlanner.Materials(pool)) AddPrice(key);
+                SetCosts(null);
+            }
+            ReportScroll.ScrollToTop();
+            Status.Text=pool!=null ? "Choose a target, then check both markets or enter your own prices." :
+                basis.Name.Length>0 ? "Check current asking prices for this item." : "A verified base is required for trade.";
+        }
+        finally { _binding=false; }
+    }
+
+    private void AddAnchor(PriceFilter filter)
+    {
+        var row=new DockPanel {Margin=new(0,2,0,2)};
+        var check=new CheckBox { VerticalAlignment=VerticalAlignment.Center,IsChecked=filter.Perfect ||
+            filter.Field.Contains("to level of all",StringComparison.Ordinal) };
+        AutomationProperties.SetName(check,filter.Label);
+        DockPanel.SetDock(check,Dock.Left);
+        row.Children.Add(check);
+        TextBox? value=null;
+        if (filter.Value is PriceRange {Min:{} min})
+        {
+            value=Field(filter.Label+" minimum",Format(min));
+            var selected=value;
+            value.TextChanged+=(_,_)=>{check.IsChecked=true; FilterChanged(selected,new());};
+            DockPanel.SetDock(value,Dock.Right);
+            row.Children.Add(value);
+        }
+        var label=Line(filter.Label);
+        label.MouseLeftButtonUp+=(_,_)=>check.IsChecked=check.IsChecked!=true;
+        check.Checked+=FilterChanged; check.Unchecked+=FilterChanged;
+        row.Children.Add(label);
+        Anchors.Children.Add(row);
+        _filters.Add((filter,check,value));
+    }
+
+    private void AddPrice(string key)
+    {
+        var row=new DockPanel();
+        var box=Field(key+" in Ex","");
+        box.Width=80;
+        box.TextChanged+=PriceChanged;
+        DockPanel.SetDock(box,Dock.Right);
+        row.Children.Add(box);
+        row.Children.Add(Line(key));
+        CostRows.Children.Add(row);
+        _prices[key]=box;
+    }
+
+    private static TextBox Field(string name,string text)
+    {
+        var field=new TextBox {Width=66,Text=text,MaxLength=16,Tag="—",ToolTip=name};
+        AutomationProperties.SetName(field,name);
+        return field;
+    }
+
+    private static string Format(decimal amount)=>amount.ToString("0.########",CultureInfo.InvariantCulture);
+    private void SetCosts(ExchangeHour? rates)
+    {
+        foreach (var (key,box) in _prices)
+        {
+            decimal? value=_sample ? key switch
+            {
+                "Exalted Orb"=>1, "Greater Exalted Orb"=>2, "Perfect Exalted Orb"=>4,
+                "Omen of Sinistral Exaltation"=>2, "Omen of Dextral Exaltation"=>3,
+                "Omen of Greater Exaltation"=>3, _=>null
+            } : Quote.Rate(rates,_league,key,"Exalted Orb");
+            box.Text=value is >0 ? Format(value.Value) : "";
+        }
+        RateNote.Text=(_sample ? "Example rates." : rates==null ? "Enter costs or check market for rates." : rates.Stamp)+
+            " Blank costs exclude that method. Check market replaces manual costs.";
+    }
+
+    private void Target_Changed(object sender,SelectionChangedEventArgs e)
+    {
+        Tier.ItemsSource=(Target.SelectedItem as SaleFamily)?.Tiers.OrderByDescending(t=>t.Low).Select(t=>new Threshold(t)).ToArray();
+        Tier.SelectedIndex=0;
+        if (!_binding && Rolls.IsExpanded) ShowRolls();
+        FilterChanged(sender,e);
+    }
+    private void RiskChanged(object sender,RoutedEventArgs e)
+    {
+        Decision.Children.Clear();
+        Status.Text="Recalculate to apply your risk preference.";
+    }
+    private void FilterChanged(object sender,RoutedEventArgs e)
+    {
+        if (_binding || _base==null) return;
+        Decision.Children.Clear();
+        Evidence.Children.Clear();
+        if (!_sample) { Sell.Clear(); Hit.Clear(); }
+        Status.Text=_sample ? "Recalculate with the new target." : "Filters changed. Check market again or enter your estimates.";
+    }
+    private void PriceChanged(object sender,TextChangedEventArgs e)
+    {
+        if (_binding || _base==null || _work!=null) return;
+        Decision.Children.Clear();
+        Status.Text="Values changed. Recalculate to compare the paths.";
+    }
+}

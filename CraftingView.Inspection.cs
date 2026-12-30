@@ -35,7 +35,7 @@ public partial class CraftingView
     private bool _switching;
     internal Func<GuideSnapshot[]> Guides { get; set; } = () => [];
     internal event Action? ScanRequested;
-    internal ScanSession Session => new(_profile, _project?.Id, _project?.Revision);
+    internal ScanSession Session => new(_profile, _project?.Id, _project?.Revision, Profit.Visibility==Visibility.Visible);
 
     private void Scan_Click(object sender, RoutedEventArgs e) => ScanRequested?.Invoke();
 
@@ -119,6 +119,11 @@ public partial class CraftingView
 
     internal void ReviewScan(string? raw)
     {
+        if (Profit.Visibility==Visibility.Visible)
+        {
+            _=Profit.Import(raw);
+            return;
+        }
         StartReview(false);
         if (string.IsNullOrWhiteSpace(raw))
         {
