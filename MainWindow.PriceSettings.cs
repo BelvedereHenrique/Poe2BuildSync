@@ -83,6 +83,8 @@ public partial class MainWindow
             _analysisOverlay?.PriceCheck.BindItem(null,"");
             if (_analysisOverlay?.Trading.IsVisible==true) _analysisOverlay.Dismiss();
             _analysisOverlay?.Trading.Forget();
+            CloseLoot();
+            DesktopLoot.End();
         }
         if (_analysisOverlay is { } overlay) await RefreshCraftingLeagueAsync(overlay);
     }

@@ -23,6 +23,8 @@ public partial class MainWindow
                 OverlayAction.Analyze => "Analyze item or scan for crafting",
                 OverlayAction.PriceCheck => "Price check",
                 OverlayAction.Inspect => "Inspect item or refresh pinned copy",
+                OverlayAction.Stash => "Show stash prices or hold to peek",
+                OverlayAction.Rewards => "Read visible Runic Remnant rewards",
                 OverlayAction.TradePanel => "Trading sidebar or calibrated screen check",
                 OverlayAction.TradeItem => "Open merchant price editor, hold to track, or copy exchange amount",
                 OverlayAction.CraftOfExile => "Import item into Craft of Exile 2",
@@ -88,6 +90,18 @@ public partial class MainWindow
 
     private void HandleOverlayShortcut(OverlayAction action, IntPtr foreground)
     {
+        if (action is OverlayAction.Stash or OverlayAction.Rewards)
+        {
+            ShowLoot(foreground,action==OverlayAction.Rewards);
+            return;
+        }
+        if (action==OverlayAction.Dismiss && _loot!=null)
+        {
+            if (_loot.Guide.Active) _loot.Guide.Stop();
+            else CloseLoot();
+            return;
+        }
+        CloseLoot();
         if (action == OverlayAction.TradePanel)
             OpenTradeShortcut(foreground,false,false);
         else if (action == OverlayAction.Launcher)

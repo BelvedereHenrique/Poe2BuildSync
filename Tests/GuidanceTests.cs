@@ -338,6 +338,7 @@ public class GuidanceTests
             try
             {
                 TradingTests.CheckControls(shell,folder.FullName,Pump,Shot);
+                LootTests.CheckControls(shell,Pump,Shot);
                 var store=new Crafting.ProjectStore(Path.Combine(folder.FullName,"guide.db"));
                 var craft=new CraftingView(store);
                 var character=new CharacterProfile(Guid.NewGuid(),"Guide");

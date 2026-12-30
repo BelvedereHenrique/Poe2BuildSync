@@ -19,6 +19,8 @@ internal sealed partial class ItemAnalysisHotkey(Dispatcher dispatcher,
     private IntPtr _hook;
     private readonly ShortcutState _keys = new();
     internal event Action? LauncherReleased;
+    internal event Action? StashReleased;
+    private (int Key,long Start)? _stashKey;
     private int? _launcherKey;
     internal event Action<IntPtr,bool>? TradeReleased;
     internal event Action<bool>? TradePeek;
@@ -76,6 +78,12 @@ internal sealed partial class ItemAnalysisHotkey(Dispatcher dispatcher,
                 bool held=Environment.TickCount64-trade.Start>=450;
                 dispatcher.BeginInvoke(()=>TradeReleased?.Invoke(trade.Window,held));
             }
+            if (up && _stashKey is {} stash && stash.Key==key)
+            {
+                _stashKey=null;
+                if (Environment.TickCount64-stash.Start>=400)
+                    dispatcher.BeginInvoke(()=>StashReleased?.Invoke());
+            }
             if (up && key==_launcherKey)
             {
                 _launcherKey=null;
@@ -92,6 +100,7 @@ internal sealed partial class ItemAnalysisHotkey(Dispatcher dispatcher,
                 }
                 var accepted=QueueShortcut(action);
                 if (accepted && action==OverlayAction.Launcher) _launcherKey=key;
+                if (accepted && action==OverlayAction.Stash) _stashKey=(key,Environment.TickCount64);
                 return accepted;
             }))
                 return new IntPtr(1);

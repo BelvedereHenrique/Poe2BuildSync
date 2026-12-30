@@ -109,6 +109,9 @@ public partial class MainWindow
         HomePage.Visibility = sender == NavHome ? Visibility.Visible : Visibility.Collapsed;
         PricePage.Visibility = sender == NavPrice ? Visibility.Visible : Visibility.Collapsed;
         DesktopInspect.Visibility = sender == NavInspect ? Visibility.Visible : Visibility.Collapsed;
+        if (DesktopLoot.Visibility==Visibility.Visible && sender!=NavLoot) DesktopLoot.End();
+        DesktopLoot.Visibility=sender==NavLoot ? Visibility.Visible : Visibility.Collapsed;
+        if (sender==NavLoot) DesktopLoot.Open(_settings.EffectiveLeague,Shortcut(OverlayAction.Stash),Shortcut(OverlayAction.Rewards));
         UpdateScrolling(_settings.InterfaceSize / 100d);
         DesktopHost.Visibility = gear || crafting || trading ? Visibility.Visible : Visibility.Collapsed;
         if (sender == NavHome) UpdateHome();

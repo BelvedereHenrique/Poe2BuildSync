@@ -107,7 +107,7 @@ public partial class MainWindow : Window
     private void UpdateScrolling(double scale)
     {
         var scrollsInternally = PricePage?.Visibility == Visibility.Visible || DesktopInspect?.Visibility == Visibility.Visible ||
-            NavTrading?.IsChecked==true;
+            NavTrading?.IsChecked==true || NavLoot?.IsChecked==true;
         FrameContent.MinHeight = scrollsInternally ? 0 : 635;
         Shell.HorizontalScrollBarVisibility = Shell.ActualWidth < 1110 * scale
             ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
@@ -500,6 +500,8 @@ public partial class MainWindow : Window
         if (_exiting)
         {
             _analysisHotkey?.Dispose();
+            CloseLoot();
+            DesktopLoot.End();
             _overlayLifetime.Cancel();
             _analysisOverlay?.Close();
             return;
@@ -760,6 +762,8 @@ public partial class MainWindow : Window
         _scan.Cancel();
         _recent.Clear();
         _inspection.Clear();
+        CloseLoot();
+        DesktopLoot.End();
         overlay.Trading.Forget();
         _inspection.Priorities.Use(ActiveProfile.Priorities ??= new());
         _desktopItem = _desktopLeague = null;
@@ -830,11 +834,12 @@ public partial class MainWindow : Window
         {
             _analysisHotkey=new ItemAnalysisHotkey(Dispatcher,IsOverlayShortcutTarget,HandleOverlayShortcut);
             _analysisHotkey.LauncherReleased+=()=>_analysisOverlay?.Wheel.ReleaseSelection();
-            _analysisHotkey.TradeReleased+=(target,held)=>OpenTradeShortcut(target,true,held);
+            _analysisHotkey.StashReleased+=()=>{if(_openingStash || _loot?.View.IsRewards==false) CloseLoot();};
+            _analysisHotkey.TradeReleased+=(target,held)=>{ CloseLoot();OpenTradeShortcut(target,true,held); };
             _analysisHotkey.TradePeek+=held=>_analysisOverlay?.PeekTrading(held);
         }
         var entries = OverlayShortcut.Defaults.Keys.ToDictionary(action => action, Shortcut);
-        foreach (var action in new[]{ OverlayAction.Launcher,OverlayAction.Inspect,OverlayAction.TradePanel,OverlayAction.TradeItem })
+        foreach (var action in new[]{ OverlayAction.Launcher,OverlayAction.Inspect,OverlayAction.TradePanel,OverlayAction.TradeItem,OverlayAction.Stash,OverlayAction.Rewards })
         {
             if (_settings.OverlayShortcuts.ContainsKey(action.ToString())) continue;
             // Migrate old bindings without taking over a key the player already uses.
@@ -865,8 +870,9 @@ public partial class MainWindow : Window
     }
 
     private bool IsOverlayShortcutTarget(OverlayAction action, IntPtr foreground) =>
-        !_exiting && !_changingProfile && (action != OverlayAction.Dismiss || _analysisOverlay?.IsVisible == true) &&
-        (_analysisOverlay?.OwnsWindow(foreground) == true || ItemAnalysisHotkey.IsGameWindow(foreground));
+        !_exiting && !_changingProfile && (action != OverlayAction.Dismiss || _analysisOverlay?.IsVisible == true || _loot!=null) &&
+        (_analysisOverlay?.OwnsWindow(foreground) == true || ItemAnalysisHotkey.IsGameWindow(foreground) ||
+            (action is OverlayAction.Dismiss or OverlayAction.Stash or OverlayAction.Rewards && _loot?.Owns(foreground)==true));
 
     private void OpenFromShortcut(IntPtr foreground, bool crafting)
     {

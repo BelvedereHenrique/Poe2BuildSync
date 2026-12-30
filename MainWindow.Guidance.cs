@@ -14,6 +14,8 @@ public partial class MainWindow
     private void InitializeGuidance()
     {
         Guide.SkipAll += DisableGuidance;
+        DesktopLoot.ReplayRequested+=()=>VisitDesktop(true);
+        DesktopLoot.TabChanged+=()=>VisitDesktop();
         InitializeLauncherEditor();
         Tour.SkipAll += DisableGuidance;
         Wheel.Selected += page =>
@@ -135,6 +137,11 @@ public partial class MainWindow
         Guide.Stop();
         if (!replay && _settings.ToursDisabled || Tour.IsVisible || _loadingSettings) return;
         _analysisOverlay?.Guide.Stop();
+        if (NavLoot.IsChecked==true)
+        {
+            DesktopLoot.StartTour(Guide,_settings.ReduceMotion);
+            return;
+        }
         if (NavInspect.IsChecked==true)
         {
             GuideInspector(Guide,DesktopInspect);

@@ -1,0 +1,128 @@
+<UserControl x:Class="Poe2BuildSync.LootView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" FontSize="14">
+  <UserControl.Resources>
+    <Style x:Key="Hint" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+      <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="FontSize" Value="13"/>
+    </Style>
+    <Style x:Key="Heading" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+      <Setter Property="FontFamily" Value="{StaticResource SerifFont}"/>
+      <Setter Property="Foreground" Value="{StaticResource GoldBrush}"/>
+      <Setter Property="FontSize" Value="21"/>
+    </Style>
+    <Style x:Key="Tool" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Padding" Value="10,5"/>
+      <Setter Property="Margin" Value="0,0,6,0"/>
+    </Style>
+    <Style TargetType="ComboBox" BasedOn="{StaticResource VariantPicker}"/>
+    <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+      <Setter Property="Padding" Value="6,3"/>
+      <Setter Property="Margin" Value="0"/>
+    </Style>
+  </UserControl.Resources>
+  <DockPanel>
+    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="0,0,0,10">
+      <DockPanel>
+        <Button x:Name="ClosePanel" DockPanel.Dock="Right" Content="✕" Padding="9,4" Visibility="Collapsed" ToolTip="Close · Esc"/>
+        <Button x:Name="Replay" Style="{StaticResource Tool}" DockPanel.Dock="Right" Content="Replay tour"/>
+        <TextBlock x:Name="PageTitle" Text="Stash &amp; rewards" Style="{StaticResource Heading}" FontSize="25" VerticalAlignment="Center"/>
+      </DockPanel>
+    </Border>
+    <Border DockPanel.Dock="Bottom" x:Name="QuoteBar" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,9,0,0">
+      <StackPanel>
+        <DockPanel>
+          <Button x:Name="Refresh" DockPanel.Dock="Right" Content="Refresh" Padding="10,5" Margin="8,0,0,0"/>
+          <ComboBox x:Name="Units" DockPanel.Dock="Right" Width="100" ToolTip="Show prices in this currency" AutomationProperties.Name="Price currency"/>
+          <StackPanel VerticalAlignment="Center" Margin="0,0,4,0">
+            <TextBlock x:Name="LeagueName" TextTrimming="CharacterEllipsis"/>
+            <TextBlock x:Name="Stamp" Style="{StaticResource Hint}"/>
+          </StackPanel>
+        </DockPanel>
+        <TextBlock x:Name="FeedIssue" Style="{StaticResource Hint}" Foreground="{StaticResource PendingBrush}" Visibility="Collapsed"/>
+      </StackPanel>
+    </Border>
+    <WrapPanel x:Name="Modes" DockPanel.Dock="Top" Margin="0,12,0,2">
+      <Button x:Name="StashTab" Style="{StaticResource Tool}" Content="Stash prices"/>
+      <Button x:Name="RewardTab" Style="{StaticResource Tool}" Content="Runic Remnants"/>
+      <Button x:Name="LoadImage" Style="{StaticResource Tool}" Content="Open screenshot…" ToolTip="Read a full screenshot of the selected panel locally"/>
+    </WrapPanel>
+    <TextBlock x:Name="ShortcutHint" DockPanel.Dock="Top" Style="{StaticResource Hint}" Margin="0,8,0,10"/>
+    <StackPanel x:Name="StashTools" DockPanel.Dock="Top">
+      <WrapPanel x:Name="LayoutBar">
+        <ComboBox x:Name="Layouts" Width="155" AutomationProperties.Name="Stash tab"/>
+        <Button x:Name="Adjust" Style="{StaticResource Tool}" Content="Align" Margin="6,0" Visibility="Collapsed"/>
+        <Button x:Name="Confirm" Style="{StaticResource PrimaryButton}" Content="Confirm layout" Padding="9,5" Visibility="Collapsed"/>
+      </WrapPanel>
+      <WrapPanel x:Name="Adjustments" Visibility="Collapsed" Margin="0,6,0,0">
+        <Button Style="{StaticResource Tool}" Content="←" Tag="left" Click="Nudge" ToolTip="Move left"/>
+        <Button Style="{StaticResource Tool}" Content="↑" Tag="up" Click="Nudge" ToolTip="Move up"/>
+        <Button Style="{StaticResource Tool}" Content="↓" Tag="down" Click="Nudge" ToolTip="Move down"/>
+        <Button Style="{StaticResource Tool}" Content="→" Tag="right" Click="Nudge" ToolTip="Move right"/>
+        <Button Style="{StaticResource Tool}" Content="−" Tag="shrink" Click="Nudge" ToolTip="Scale down"/>
+        <Button Style="{StaticResource Tool}" Content="+" Tag="grow" Click="Nudge" ToolTip="Scale up"/>
+        <Button Style="{StaticResource Tool}" Content="Folder" Tag="folder" Click="Nudge" ToolTip="Toggle folder offset"/>
+        <Button Style="{StaticResource Tool}" Content="Reset" Tag="reset" Click="Nudge" ToolTip="Reset and forget this layout for this size"/>
+      </WrapPanel>
+      <TextBlock x:Name="PositionHint" Style="{StaticResource Hint}" Margin="0,5,0,0" Foreground="{StaticResource PendingBrush}"/>
+    </StackPanel>
+    <StackPanel x:Name="RewardTools" DockPanel.Dock="Top" Visibility="Collapsed">
+      <WrapPanel>
+        <Button x:Name="TypeRows" Style="{StaticResource Tool}" Content="Enter rewards"/>
+        <Button x:Name="Rules" Style="{StaticResource Tool}" Content="Corrections"/>
+        <ComboBox x:Name="InputMode" Width="126" ToolTip="Choose before scanning" AutomationProperties.Name="Game controls for recognition"/>
+      </WrapPanel>
+    </StackPanel>
+    <TextBlock x:Name="Status" DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="{StaticResource PendingBrush}" Margin="0,7,0,0" Visibility="Collapsed"/>
+    <Grid Margin="0,10">
+      <Grid.ColumnDefinitions><ColumnDefinition x:Name="PreviewWidth"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+      <Border x:Name="MapPane" Margin="0,0,18,0" Background="{StaticResource InputBrush}" Padding="12">
+        <DockPanel>
+          <TextBlock x:Name="MapCaption" Style="{StaticResource Heading}" DockPanel.Dock="Top" Margin="0,0,0,8"/>
+          <TextBlock x:Name="SlotDescription" Style="{StaticResource Hint}" DockPanel.Dock="Bottom" Margin="0,10,0,0" MinHeight="36"/>
+          <Viewbox Stretch="Uniform"><Canvas x:Name="Map"/></Viewbox>
+        </DockPanel>
+      </Border>
+      <DockPanel Grid.Column="1" x:Name="Results">
+        <DockPanel x:Name="FindSlot" DockPanel.Dock="Top">
+          <TextBlock Text="Find a slot" VerticalAlignment="Center" Margin="0,0,10,0" Style="{StaticResource Hint}"/>
+          <TextBox x:Name="Filter" ToolTip="Find a currency or material by name" AutomationProperties.Name="Find a slot"/>
+        </DockPanel>
+        <TextBlock x:Name="Summary" DockPanel.Dock="Top" Margin="0,6,0,8" TextWrapping="Wrap" Foreground="{StaticResource GoldBrush}" FontWeight="SemiBold"/>
+        <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel x:Name="Rows"/>
+        </ScrollViewer>
+      </DockPanel>
+      <Border x:Name="EditPane" Grid.ColumnSpan="2" Visibility="Collapsed" Background="{StaticResource PanelBrush}" Padding="12">
+        <DockPanel>
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <Button x:Name="Back" DockPanel.Dock="Right" Style="{StaticResource Tool}" Content="Back"/>
+            <TextBlock x:Name="EditTitle" Style="{StaticResource Heading}"/>
+          </DockPanel>
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+              <StackPanel x:Name="Manual">
+                <TextBlock Style="{StaticResource Hint}" Text="One stack per line, for example 3x Orb of Annulment."/>
+                <TextBox x:Name="Lines" AcceptsReturn="True" Height="128" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" Margin="0,8" AutomationProperties.Name="Reward stacks"/>
+                <Button x:Name="Calculate" Content="Compare stacks" HorizontalAlignment="Left" Style="{StaticResource PrimaryButton}"/>
+              </StackPanel>
+              <StackPanel x:Name="Correction">
+                <Image x:Name="Evidence" MaxHeight="48" StretchDirection="DownOnly" HorizontalAlignment="Left"/>
+                <TextBlock x:Name="Original" Style="{StaticResource Hint}" Margin="0,6,0,10"/>
+                <DockPanel>
+                  <StackPanel DockPanel.Dock="Left" Margin="0,0,8,0"><TextBlock Text="Count"/><TextBox x:Name="Count" Width="68" AutomationProperties.Name="Stack count"/></StackPanel>
+                  <StackPanel><TextBlock Text="Item and level"/><TextBox x:Name="ItemName" AutomationProperties.Name="Reward name"/></StackPanel>
+                </DockPanel>
+                <WrapPanel x:Name="Choices" Margin="0,6,0,8"/>
+                <TextBlock x:Name="After" Foreground="{StaticResource GoldBrush}" TextWrapping="Wrap"/>
+                <CheckBox x:Name="Remember" Content="Remember for this layout" Margin="0,10"/>
+                <Button x:Name="SaveRow" Style="{StaticResource PrimaryButton}" Content="Apply correction" HorizontalAlignment="Left"/>
+              </StackPanel>
+              <StackPanel x:Name="RuleList"/>
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Grid>
+  </DockPanel>
+</UserControl>

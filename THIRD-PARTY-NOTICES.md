@@ -1,5 +1,35 @@
 # Third-party notices
 
+## Stash and Runic Remnant tools
+
+Waymark uses [Tesseract for .NET 5.2.0](https://github.com/charlesw/tesseract) by Charles Weld, [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) and its unmodified [fast English model 4.1.0](https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0) under the [Apache License 2.0](Loot/ocr/LICENSE.txt). The native libraries include [Leptonica](Loot/ocr/leptonica-license.txt).
+
+The fixed stash slot positions in Loot/Slots.json are adapted from [Lailloken's Exile UI](https://github.com/Lailloken/Exile-UI/blob/70709745a98eb0388ba963413ddf69607ef3586b/data/global/%5Bstash-ninja%5D%20tabs%202.json). The following license applies.
+
+MIT License
+
+Copyright (c) 2022 Lailloken
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+## Item catalog
+
 Item names and image URL metadata are loaded from the [Exiled Exchange 2 item catalog](https://github.com/Kvan7/Exiled-Exchange-2/blob/a025aebee21c7cda8076186806df482bba791204/renderer/public/data/en/items.ndjson).
 The following license applies to the upstream project. The inventory artwork is © Grinding Gear Games and is loaded from its CDN.
 Poe2BuildSync is independently developed and has no affiliation with or endorsement from Grinding Gear Games.
