@@ -1,5 +1,9 @@
 # Third-party notices
 
+## Trial of the Sekhemas
+
+The altar geometry, English relic effect patterns and floor sampling positions use [Lailloken's Exile UI](https://github.com/Lailloken/Exile-UI/blob/70709745a98eb0388ba963413ddf69607ef3586b/modules/sanctum.ahk) and its [PoE2 relic dictionary](https://github.com/Lailloken/Exile-UI/blob/70709745a98eb0388ba963413ddf69607ef3586b/data/english/%5Bsanctum%5D%20relics%202.json) as references. The Exile UI MIT license below also applies to these inputs.
+
 ## Stash and Runic Remnant tools
 
 Waymark uses [Tesseract for .NET 5.2.0](https://github.com/charlesw/tesseract) by Charles Weld, [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) and its unmodified [fast English model 4.1.0](https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0) under the [Apache License 2.0](Loot/ocr/LICENSE.txt). The native libraries include [Leptonica](Loot/ocr/leptonica-license.txt).
