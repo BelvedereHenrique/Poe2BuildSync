@@ -28,7 +28,7 @@ For manual analysis, copy the item with **Ctrl+C** in PoE2, paste it into **Anal
 
 ## Trading
 
-Open **Trading → My listings** to track your own asks, compare whole-price reductions and copy a suggested amount. Confirm the price you set in game to record it. **Balance** charts the currency movements you enter. [Trading walkthrough and examples](docs/trading.md)
+Open **Trading** or press **F6** in PoE2 to show the merchant sidebar. Hover a listed item and tap **F7** for quick repricing or hold it to track your asking price. Switch to **Buying** to record purchases or **Exchange** to scale a ratio and log an order. Confirm transactions yourself in PoE2. Review receipts in **Trade log** and confirmed currency movements in **Balance**. [Trading walkthrough and examples](docs/trading.md)
 
 ## Inspect an item and track a craft
 

@@ -2,6 +2,46 @@
 
 Open **Trading** in the sidebar or the overlay. To use the wheel, assign Trading to one of the eight positions in **Settings → Arrange tools**. Select **Guide this page** on desktop to replay the current walkthrough. The guide never submits a price or adds an entry.
 
+## Start beside PoE2
+
+Open your merchant tab and press **F6**. Choose **Selling**, **Buying** or **Exchange**. The first time, check the character and league in the sidebar. If the league lookup fails, enter the league name once. The desktop **Trading → In game** view also lets you try the controls.
+
+**F6** and **F7** are the default keys. If another action already uses either one, check **Settings → Shortcuts**. Use **Esc** to close the guide or overlay. Drag the top handle to move the sidebar. Hold **Alt** while PoE2 has focus to temporarily hide it.
+
+### Optional screen setup
+
+1. Select the matching tab and click **Screen setup → Learn title**.
+2. Point at a stationary, distinctive part of that panel's heading in PoE2. Press **F6**. Avoid changing names, quantities and highlights.
+3. Press **F6** again to check recognition. Repeat for the other panels. For the Exchange you can teach a second position with inventory open.
+4. Choose **Forget this size** to remove all learned headings for that game window size.
+
+Once configured, **F6** reads one image of the visible PoE2 client. Waymark saves a small greyscale sample of each learned heading and its position locally. Other windows covering PoE2 may interfere. If no single match is found, check the selected tab before using **F7**. The app does not monitor the screen in the background.
+
+## Selling
+
+- Hover an item you already listed. **Hold F7 for half a second and release** to start tracking. Waymark copies the item once. It uses its English text and price note. If the price is missing, enter it manually. Identical items can have separate histories.
+- **Tap F7** over an item to see lower prices. The first reduction is adjustable, then prices advance in five percentage point steps. The buttons show the actual reduction after rounding. A floor applies to the whole lot in the original currency. **Rates** checks completed exchange volumes. You can also type a rate.
+- Click a suggestion to copy the amount. To paste directly, open the price editor in PoE2, select the number and right-click a suggestion. Check the currency and lot size. Confirm in PoE2 yourself. Use **I set …** to record the change or hover the newly priced item and use **Save price**.
+- Click an item name and press **Ctrl+V** in the game search field to highlight matching names. Identical items can match together. Select the price for history and options.
+- **Sold** asks for the actual proceeds. **Stop** removes the listing from the active list without recording income. Hold the left mouse button on a name for Sold or the right button for Stop. You can review both in **My listings → Include inactive**.
+
+The total clock starts when you track an item, unless you supplied a listing time. The second clock starts over when the price changes. Click a sort heading to reverse its direction. Price sorting groups items by currency.
+
+## Buying
+
+Choose **Buying** and tap **F7** over a merchant offer. Check what you paid and use **Confirm purchase** after buying. This subtracts the amount from the selected currency's balance. Waymark never buys items or infers that a trade completed.
+
+## Currency Exchange
+
+1. Choose what you pay and receive. Type the amounts or select an in-game number and tap **F7** for payment or hold **F7** for receipt.
+2. Scroll over either amount for single units or over the ratio to change both amounts by a whole lot. Click **Copy** for one amount or right-click it to paste into a selected field. Place your order in PoE2.
+3. Optionally select **Attach screenshot**, point at the order in game and press **F6**. Review the crop before recording it. Anything visible inside the crop, including other windows, will be saved locally with the order. Changing the amounts clears this preview.
+4. Use **Record pending order** once. Choose **Filled** after both sides settle. Cancel an unfilled order. For a partial fill, cancel the pending record and record the actual amounts separately.
+
+## Check the log
+
+**Trade log** shows sales, purchases and currency orders for this profile, league and realm. **Balance** includes confirmed transactions and manual movements. Avoid entering the same transaction twice. An order updates both currencies together. **Reverse entry** removes its effect from the charts and preserves its history. A reversed sale remains closed.
+
 ## My listings
 
 Choose **Track listing**. Paste an English item copied from PoE2, use the last inspection, or type a listing name. Confirm the price, currency and quantity for the entire lot. For example, a price note of `~price 20/10 exalted` means 20 Ex for ten items. A missing, conflicting or unsupported note leaves the amount empty. Set the negotiable flag as needed. History belongs to the active Waymark profile, PC realm and league. If the current league lookup is unavailable, enter the league name exactly to open the corresponding local history.
@@ -10,7 +50,7 @@ When the copy resembles an active listing, open the matching ID or choose **Trac
 
 **Tracked for** measures elapsed time since the record was created. To see **Listed for**, enter a known listing time when you start. **At this price** starts when you first record the amount and resets on a confirmed change. An unchanged confirmation records a recheck. **Stop tracking** freezes both clocks without inferring a sale. Include inactive records to see them again. **Relist** creates a fresh record linked to the old one.
 
-## Quick reprice
+## Quick reprice on desktop
 
 1. Select the first reduction and a floor in the current currency. Each target is measured from the original asking price for the lot. The next targets increase by five percentage points up to 50%. Suggestions round to whole units. A warning marks a difference greater than five percentage points between the target and actual reduction.
 2. Select an alternative currency. **Refresh rates** uses the game's last completed exchange hour and shows the league, time and traded volumes. An indirect path uses both legs from the same hour. Figures are estimates. Stale, missing, conflicting or thin data cannot provide an actionable rate. You can enter the number of alternative units per original unit. A manual rate lasts for this listing preview and currency pair only.
@@ -26,8 +66,10 @@ Choose a candle to see the recorded movements. Open equals the previous close. H
 
 Pending entries only count after confirmation. Cancel a pending movement or reverse a confirmed one to exclude it while retaining the record. Save a replacement separately. To check the math in an empty period, record 10 Ex received, 4 spent and 2 received. The net should be +8 Ex. A pending spend of 12 leaves it at +8 until confirmed, when it becomes −4.
 
+Choose **Day by hour** to review one local day in hourly intervals. The arrows move one day at a time. Two occurrences of the same hour when the clock moves back share a bar.
+
 ## Local data
 
-Waymark stores events in `%LOCALAPPDATA%\Poe2BuildSync\WaymarkTools.db`. The item record includes the chosen label, base, price details and a fingerprint for matching. It does not store raw clipboard text. Listings and balance entries are independent. Changing a listing never adds an exchange movement. Cross-currency suggestions and the single-currency balance are separate so a new exchange rate cannot rewrite a historical candle.
+Waymark stores events and optional order crops in `%LOCALAPPDATA%\Poe2BuildSync\WaymarkTools.db`. The item record includes the chosen label, base, price details and a fingerprint for matching. Raw clipboard text is discarded. Screen checks are stored separately under `TradePanels`. Changing an asking price has no effect on Balance. Each currency is recorded in its original units so refreshing a rate cannot rewrite a historical candle.
 
 The design follows the [merchant workflow](https://github.com/Lailloken/Exile-UI/blob/70709745a98eb0388ba963413ddf69607ef3586b/modules/exchange.ahk#L760-L1024) and [balance calculation](https://github.com/Lailloken/Exile-UI/blob/70709745a98eb0388ba963413ddf69607ef3586b/modules/exchange.ahk#L1470-L1603) in the pinned Exile UI reference. Waymark uses its own implementation, local event history and manual in-game confirmation.

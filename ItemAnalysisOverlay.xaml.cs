@@ -219,17 +219,45 @@ public partial class ItemAnalysisOverlay : Window
         PageShown?.Invoke();
     }
 
-    internal void PresentTrading(Guid profile,string name,string league)
+    internal void PresentTrading(Guid profile,string name,string league,IntPtr game=default,Action? ready=null,bool tour=true)
     {
         Opening?.Invoke();
+        if (game!=IntPtr.Zero) DashboardAnchor=_gameWindow=game;
+        Trading.InGame=ItemAnalysisHotkey.IsGameWindow(_gameWindow);
+        if (ready==null) Trading.LeaveSide();
         _wheelOnly=false;
         StartPanel.Visibility=BackToItem.Visibility=ItemPanel.Visibility=Dashboard.Visibility=
             Inspector.Visibility=Crafting.Visibility=PriceCheck.Visibility=Visibility.Collapsed;
         Trading.Visibility=Visibility.Visible;
         Trading.Open(profile,name,league);
         ConfigureToolbar();
+        if (ready!=null) Trading.OnReady(ready);
         Place(DashboardAnchor,true);
-        PageShown?.Invoke();
+        if (tour) PageShown?.Invoke();
+    }
+
+    internal void ReflowTrading()
+    {
+        if (IsVisible && Trading.IsVisible && PageBody.Children.Contains(Trading)) Place(DashboardAnchor,true,true);
+    }
+
+    private IntPtr _hiddenMerchant;
+    internal void PeekTrading(bool held)
+    {
+        if (held)
+        {
+            if (!IsVisible || !Trading.IsVisible || !Trading.Compact || !PageBody.Children.Contains(Trading) ||
+                Guide.Active || Wheel.IsVisible || _gameWindow==IntPtr.Zero || !ItemAnalysisHotkey.IsForeground(_gameWindow)) return;
+            _hiddenMerchant=_gameWindow;
+            Hide();
+            return;
+        }
+        var anchor=_hiddenMerchant;
+        _hiddenMerchant=IntPtr.Zero;
+        if (anchor!=IntPtr.Zero && !IsVisible && anchor==_gameWindow && Trading.Compact &&
+            Trading.Visibility==Visibility.Visible && PageBody.Children.Contains(Trading) &&
+            ItemAnalysisHotkey.IsForeground(anchor) && ItemAnalysisHotkey.IsGameWindow(anchor))
+            Place(anchor,true);
     }
 
     internal void PresentInspector(IntPtr gameWindow,bool refresh=false)
@@ -515,6 +543,8 @@ public partial class ItemAnalysisOverlay : Window
             ConfigureToolbar();
         }
         bool inspect=Inspector.Visibility==Visibility.Visible;
+        bool side=Trading.Visibility==Visibility.Visible && PageBody.Children.Contains(Trading) && Trading.Compact;
+        PageNavigation.Visibility=side ? Visibility.Collapsed : Visibility.Visible;
         HighlightPage();
         if (!reposition) ShortcutWarning.Visibility = Visibility.Collapsed;
         var handle = new WindowInteropHelper(this).EnsureHandle();
@@ -524,7 +554,8 @@ public partial class ItemAnalysisOverlay : Window
         _pendingLayout=null;
         var screenArea = WorkBounds(layout.WorkArea, layout.Client, Preferences.OverlayInset);
         var crafting = Crafting.Visibility == Visibility.Visible;
-        _positionKey = screen.DeviceName + (inspect ? "/inspect" : Trading.Visibility==Visibility.Visible ? "/trading" : StartPanel.Visibility == Visibility.Visible ? "/home" :
+        _positionKey = screen.DeviceName + (side ? Trading.PointerCard ? "/merchant-price" : "/merchant" :
+            inspect ? "/inspect" : Trading.Visibility==Visibility.Visible ? "/trading" : StartPanel.Visibility == Visibility.Visible ? "/home" :
             crafting && Crafting.Tablets.Visibility == Visibility.Visible ? "/tablets" :
             crafting ? "/crafting" : PriceCheck.Visibility == Visibility.Visible
             ? "/price" : expanded ? "/gear" : "/analysis");
@@ -551,7 +582,7 @@ public partial class ItemAnalysisOverlay : Window
             area = sizingArea;
         }
         SizeForViewport(sizingArea.Width / dpi.DpiScaleX, sizingArea.Height / dpi.DpiScaleY, expanded, !reposition);
-        if (Positions.TryGetValue(_positionKey, out var size) && size.Width > 0 && size.Height > 0)
+        if (!side && Positions.TryGetValue(_positionKey, out var size) && size.Width > 0 && size.Height > 0)
         {
             SizeToContent = SizeToContent.Manual;
             MaxHeight = screenArea.Height / dpi.DpiScaleY;
@@ -566,7 +597,24 @@ public partial class ItemAnalysisOverlay : Window
         var height = measured ? rectangle.Bottom - rectangle.Top : (int)(ActualHeight * dpi.DpiScaleY);
         var x = Math.Clamp(area.Left + (area.Width - width) / 2, screenArea.Left, Math.Max(screenArea.Left, screenArea.Right - width));
         var y = Math.Clamp(area.Top + (area.Height - height) / 2, screenArea.Top, Math.Max(screenArea.Top, screenArea.Bottom - height));
-        if (inspect && !Inspector.Pinned)
+        if (side && Trading.PointerCard)
+        {
+            var point=NearPointer(area,width,height,Forms.Cursor.Position);
+            x=point.X;
+            y=point.Y;
+            if (Trading.Cuts.IsVisible && Trading.Cuts.Children.Count>0 &&
+                Trading.Cuts.Children[0] is FrameworkElement first)
+            {
+                var price=first.TranslatePoint(new System.Windows.Point(0,first.ActualHeight/2),this);
+                y=Math.Clamp(Forms.Cursor.Position.Y-(int)(price.Y*dpi.DpiScaleY),area.Top,Math.Max(area.Top,area.Bottom-height));
+            }
+        }
+        else if (side && !Positions.ContainsKey(_positionKey))
+        {
+            x=Math.Max(area.Left,area.Right-width-10);
+            y=Math.Max(area.Top,Math.Min(area.Top+48,area.Bottom-height));
+        }
+        else if (inspect && !Inspector.Pinned)
         {
             var point=NearPointer(screenArea,width,height,Forms.Cursor.Position);
             x=point.X;
@@ -580,13 +628,25 @@ public partial class ItemAnalysisOverlay : Window
         }
         var positioned = SetWindowPos(handle, topmost, x, y, 0, 0, placeTopmost);
         // Space is handled by this window only. There's no global Space shortcut.
-        if (!reposition && (!inspect || Inspector.Pinned)) Activate();
+        if (!reposition && !side && (!inspect || Inspector.Pinned)) Activate();
         return positioned;
     }
 
     internal void SizeForViewport(double width, double height, bool expanded, bool resetScroll=true)
     {
         OverlayFrame.LayoutTransform = new ScaleTransform(_scale, _scale);
+        if (Trading.Visibility==Visibility.Visible && Trading.Compact && PageBody.Children.Contains(Trading))
+        {
+            SizeToContent=SizeToContent.Manual;
+            Width=Math.Max(1,Math.Min(435*_scale,width-16));
+            MaxHeight=Math.Max(1,height-16);
+            Height=Math.Min(MaxHeight,(Trading.PointerCard ? 680 : Trading.Mode==Poe2BuildSync.Trading.TradePanel.Exchange ? 700 : 610)*_scale);
+            PageBody.MinHeight=0;
+            PageBody.MinWidth=340;
+            UpdateScrolling(Width,Height);
+            if (resetScroll) PageScroll.ScrollToHome();
+            return;
+        }
         if (Inspector.Visibility==Visibility.Visible)
         {
             SizeToContent=SizeToContent.Manual;
@@ -623,6 +683,7 @@ public partial class ItemAnalysisOverlay : Window
     internal void Dismiss(bool forScan = false)
     {
         if (!IsVisible) return;
+        if (Trading.IsVisible && PageBody.Children.Contains(Trading)) Trading.TakeRequest();
         CancelArtwork();
         if (IsActive)
         {

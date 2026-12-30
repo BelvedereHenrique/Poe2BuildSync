@@ -48,7 +48,8 @@ public partial class TradingView : UserControl
         InitialUnit.SelectedIndex=Currency.SelectedIndex=0;
         Cut.ItemsSource=Enumerable.Range(1,10).Select(n=>$"{n*5}%").ToArray();
         Cut.SelectedIndex=1;
-        Period.ItemsSource=new[]{"Last 7 days","Last 30 days","Last 8 weeks"};
+        InitializeCompanion();
+        Period.ItemsSource=new[]{"Last 7 days","Last 30 days","Last 8 weeks","Day by hour"};
         Direction.ItemsSource=new[]{"Received","Spent"};
         Period.SelectedIndex=Direction.SelectedIndex=0;
         _tick.Tick+=(_,_)=>Tick();
@@ -78,6 +79,7 @@ public partial class TradingView : UserControl
     internal void Forget()
     {
         _generation++;
+        ClearCompanion();
         _scope=null;
         _profile=Guid.Empty;
         _preference=null;
@@ -154,6 +156,7 @@ public partial class TradingView : UserControl
         ListListings();
         if (Listings().FirstOrDefault(l=>l.Active) is {} first) SelectListing(first);
         else NewListing();
+        RunWhenReady();
     }
     private static bool StoreError(Exception ex)=>ex is SqliteException or IOException or InvalidDataException or
         UnauthorizedAccessException or JsonException or InvalidOperationException or ArgumentException;
@@ -181,20 +184,27 @@ public partial class TradingView : UserControl
 
     private void Page_Click(object sender,RoutedEventArgs e)
     {
-        if (_scope==null || BalanceOpen==(sender==BalanceTab)) return;
-        SetPage(sender==BalanceTab);
+        if (_scope==null) return;
+        SetPage(sender==BalanceTab || sender==SideBalance,sender==JournalTab || sender==FullDesk);
         GuideRequested?.Invoke();
     }
-    private void SetPage(bool balance)
+    private void SetPage(bool balance,bool journal=false)
     {
         Notice();
+        bool compact=Compact;
+        Companion.Visibility=Visibility.Collapsed;
+        DeskHeader.Visibility=Visibility.Visible;
         BalancePage.Visibility=Show(balance);
-        ListingsPage.Visibility=Show(!balance);
+        JournalPage.Visibility=Show(journal);
+        ListingsPage.Visibility=Show(!balance && !journal);
         BalanceTab.BorderBrush=balance ? Ink("Gold") : System.Windows.Media.Brushes.Transparent;
-        ListingsTab.BorderBrush=balance ? System.Windows.Media.Brushes.Transparent : Ink("Gold");
+        JournalTab.BorderBrush=journal ? Ink("Gold") : System.Windows.Media.Brushes.Transparent;
+        ListingsTab.BorderBrush=balance || journal ? System.Windows.Media.Brushes.Transparent : Ink("Gold");
         if (balance) RenderBalance();
+        if (journal) RenderJournal();
+        if (compact) { ResetCard(); Resized?.Invoke(); }
     }
-    private IEnumerable<Listing> Listings()=>_history.Where(e=>!e.Movement).GroupBy(e=>e.Id)
+    private IEnumerable<Listing> Listings()=>_history.Where(e=>e.InListings).GroupBy(e=>e.Id)
         .Select(g=>new Listing(g.OrderBy(e=>e.Revision).ToArray())).OrderByDescending(l=>l.Last.Sequence);
     private void Closed_Click(object sender,RoutedEventArgs e)=>ListListings();
     private void ListListings()
@@ -228,10 +238,11 @@ public partial class TradingView : UserControl
     private void Tick()
     {
         if (_scope==null) return;
+        if (Compact) { SideTick(); return; }
         if (_rate is { Current:false } && _selected is {Active:true}) Reprice();
         if (BalanceOpen)
         {
-            if (_today!=LocalToday()) RenderBalance();
+            if (_today!=LocalToday() || Hourly && _hour!=LocalHour()) RenderBalance();
             return;
         }
         if (_selected!=null)
@@ -354,7 +365,7 @@ public partial class TradingView : UserControl
         foreach (var e in listing.Events.Reverse())
         {
             string action=e.Kind switch { EntryKind.Start=>"Tracked",EntryKind.Stop=>"Stopped",EntryKind.Change=>"Changed",
-                EntryKind.Relist=>"Relisted",_=>"Rechecked" };
+                EntryKind.Relist=>"Relisted",EntryKind.Sale=>e.Status==FlowStatus.Corrected ? "Sale reversed" : "Sold",_=>"Rechecked" };
             var line=new DockPanel {Margin=new Thickness(0,4,0,4)};
             var price=Label(e.Price.Label,"Text",14);
             if (e.Evidence.Length>0) price.ToolTip=e.Evidence;
@@ -369,8 +380,8 @@ public partial class TradingView : UserControl
             line.Children.Add(Label($"{e.At.ToLocalTime():dd MMM yyyy   HH:mm}     {action}"));
             History.Children.Add(line);
         }
-        Pricing.Visibility=StopTracking.Visibility=Show(listing.Active);
-        Relist.Visibility=Show(!listing.Active && !_history.Any(e=>e.Previous==last.Id));
+        Pricing.Visibility=StopTracking.Visibility=MarkSale.Visibility=Show(listing.Active);
+        Relist.Visibility=Show(last.Kind==EntryKind.Stop && !_history.Any(e=>e.Previous==last.Id));
         TimelineHeading.IsEnabled=Pricing.IsEnabled=true;
         ListListings();
         if (listing.Active) SetupPricing(last.Price);

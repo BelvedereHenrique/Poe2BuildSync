@@ -38,7 +38,7 @@ public partial class ItemAnalysisOverlay
         _shade=null;
     }
 
-    private static Rectangle ClientArea(IntPtr hwnd)
+    internal static Rectangle ClientArea(IntPtr hwnd)
     {
         if (!GetClientRect(hwnd,out var rect)) return default;
         System.Drawing.Point origin=default;

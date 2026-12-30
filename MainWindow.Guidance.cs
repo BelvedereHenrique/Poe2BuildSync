@@ -206,13 +206,39 @@ public partial class MainWindow
     private void GuideTrading(Spotlight guide,TradingView view)
     {
         List<GuideStep> steps=[];
+        if (view.Compact)
+        {
+            steps.Add(new(()=>view.Modes,"Trade beside PoE2",$"Open the sidebar with {view.PanelKey}. Choose the matching game panel. The shortcut reads one frame only after you set up screen checks.",true));
+            if (view.Mode==Trading.TradePanel.Exchange)
+            {
+                steps.Add(new(()=>view.Pair,"Set both amounts",$"Type or scroll, or select a number in PoE2. Tap {view.ItemKey} to copy what you pay. Hold to copy what you receive.",true));
+                steps.Add(new(()=>view.RatioBox,"Scale an order","Scroll here to change both amounts by one whole lot. Click Copy beside a field or right-click it to paste into a selected field in PoE2.",true));
+                steps.Add(new(()=>view.LogOrder,"Keep a receipt","Optionally attach a crop of the order. Record the order after placing it and mark it filled when complete. Both currencies update together.",true));
+            }
+            else if (view.Mode==Trading.TradePanel.Sell)
+            {
+                steps.Add(new(()=>view.SideTips,"Check a listing",$"Hover a priced item in your merchant tab. Hold {view.ItemKey} for half a second to track it or tap for quick prices. Waymark reads the copied item once.",true));
+                steps.Add(new(()=>view.SideList,"Find a listing","Click an item name and paste into PoE2 search. Click its price for cuts and history. Sold records proceeds. Stop keeps the history without adding income.",true));
+            }
+            else steps.Add(new(()=>view.SideTips,"Log a purchase",$"Hover a merchant offer and tap {view.ItemKey}. Check the price, then confirm after buying. Waymark never buys for you.",true));
+            steps.Add(new(()=>view.SideSetup,"Recognize this panel","Teach Waymark a fixed heading from each game panel. You can always select the tab yourself.",true));
+            guide.Start(steps,_settings.ReduceMotion);
+            return;
+        }
+        if (view.JournalPage.Visibility==Visibility.Visible && view.Workspace.IsVisible)
+        {
+            guide.Start([new(()=>view.JournalFilter,"Review trades","Filter by sales, purchases or orders. Search by item or currency. Reversals keep the original record and remove its value from Balance.",true)],_settings.ReduceMotion);
+            return;
+        }
+        if (view.Workspace.IsVisible)
+            steps.Add(new(()=>view.CompanionTab,"In-game trading",$"Use {view.PanelKey} in PoE2 for the merchant sidebar and exchange calculator. Use {view.ItemKey} over a listing to copy it.",true));
         if (view.ChooseLeague.Visibility==Visibility.Visible)
             steps.Add(new(()=>view.ChooseLeague,"Choose your league","History belongs to this character and league. Enter the league if offline.",true,
                 ()=>view.Workspace.IsVisible));
         if (view.BalanceOpen)
         {
             steps.Add(new(()=>view.PeriodRow,"Choose a currency and period","Each period starts at zero. Add movements manually to chart received and spent currency.",true));
-            steps.Add(new(()=>view.Chart,"Read the candles","Choose a day or week. The wick shows the high and low. The body shows how the balance changed.",true));
+            steps.Add(new(()=>view.Chart,"Read the candles","Choose an hour, day or week. The wick shows the high and low. The body shows how the balance changed.",true));
             steps.Add(new(()=>view.Contributors,"Check the entries","Only confirmed movements affect the chart. Reverse an incorrect entry and add the correction.",true));
         }
         else if (!view.HasListing)

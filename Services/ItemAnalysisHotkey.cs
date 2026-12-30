@@ -18,6 +18,10 @@ internal sealed class ItemAnalysisHotkey(Dispatcher dispatcher,
     private readonly ShortcutState _keys = new();
     internal event Action? LauncherReleased;
     private int? _launcherKey;
+    internal event Action<IntPtr,bool>? TradeReleased;
+    internal event Action<bool>? TradePeek;
+    private bool _altHeld;
+    private (int Key,IntPtr Window,long Start)? _tradeKey;
     internal void UpdateBindings(Dictionary<OverlayShortcut, OverlayAction> bindings) => _keys.Bindings = bindings;
     public int RegistrationError { get; private set; }
 
@@ -56,6 +60,17 @@ internal sealed class ItemAnalysisHotkey(Dispatcher dispatcher,
             if ((input.Flags & injected) != 0) return CallNextHookEx(IntPtr.Zero, code, message, data);
             int key=(int)input.Key;
             bool up=(input.Flags & keyUp)!=0;
+            if (key is 0xA4 or 0xA5 && _altHeld==up)
+            {
+                _altHeld=!up;
+                dispatcher.BeginInvoke(()=>TradePeek?.Invoke(!up));
+            }
+            if (up && _tradeKey is {} trade && key==trade.Key)
+            {
+                _tradeKey=null;
+                bool held=Environment.TickCount64-trade.Start>=450;
+                dispatcher.BeginInvoke(()=>TradeReleased?.Invoke(trade.Window,held));
+            }
             if (up && key==_launcherKey)
             {
                 _launcherKey=null;
@@ -63,6 +78,13 @@ internal sealed class ItemAnalysisHotkey(Dispatcher dispatcher,
             }
             if (_keys.Handle(key, up, action =>
             {
+                if (action==OverlayAction.TradeItem)
+                {
+                    var target=GetForegroundWindow();
+                    if (!acceptsShortcut(action,target)) return false;
+                    _tradeKey=(key,target,Environment.TickCount64);
+                    return true;
+                }
                 var accepted=QueueShortcut(action);
                 if (accepted && action==OverlayAction.Launcher) _launcherKey=key;
                 return accepted;
@@ -199,6 +221,16 @@ internal sealed class ItemAnalysisHotkey(Dispatcher dispatcher,
             await Task.Delay(20, token);
         }
         return IsForeground(game);
+    }
+
+    // Exactly one explicit operation. No automatic focus-search-paste or confirmation chain.
+    internal static bool SendTradeKey(IntPtr game,bool paste)
+    {
+        if (IsDown(Control) || IsDown(Shift) || IsDown(Alt) || IsDown(0x5B) || IsDown(0x5C) ||
+            !IsGameWindow(game) || !IsForeground(game)) return false;
+        char key=paste ? 'V' : 'F';
+        Input[] keys=[KeyInput(Control),KeyInput(key),KeyInput(key,up:true),KeyInput(Control,up:true)];
+        return SendInput((uint)keys.Length,keys,Marshal.SizeOf<Input>())==keys.Length;
     }
 
     public static async Task<string?> CopyItemTextAsync(IntPtr window, CancellationToken cancellationToken, bool advanced = false)

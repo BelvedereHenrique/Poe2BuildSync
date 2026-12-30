@@ -23,6 +23,8 @@ public partial class MainWindow
                 OverlayAction.Analyze => "Analyze item or scan for crafting",
                 OverlayAction.PriceCheck => "Price check",
                 OverlayAction.Inspect => "Inspect item or refresh pinned copy",
+                OverlayAction.TradePanel => "Trading sidebar or calibrated screen check",
+                OverlayAction.TradeItem => "Copy merchant item or selected exchange amount",
                 OverlayAction.CraftOfExile => "Import item into Craft of Exile 2",
                 OverlayAction.Crafting => "Toggle Crafting",
                 OverlayAction.Launcher => "Open tool launcher",
@@ -86,7 +88,9 @@ public partial class MainWindow
 
     private void HandleOverlayShortcut(OverlayAction action, IntPtr foreground)
     {
-        if (action == OverlayAction.Launcher)
+        if (action == OverlayAction.TradePanel)
+            OpenTradeShortcut(foreground,false,false);
+        else if (action == OverlayAction.Launcher)
         {
             if (!_exiting && ItemAnalysisHotkey.IsForeground(foreground))
                 GetOverlay().ToggleWheel(foreground);

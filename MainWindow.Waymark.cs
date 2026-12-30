@@ -129,7 +129,12 @@ public partial class MainWindow
                 DesktopHost.Children.Add(tool);
                 tool.Visibility = Visibility.Visible;
                 if (gear) RefreshDashboard();
-                else if (trading) overlay.Trading.Open(ActiveProfile.Id,ActiveProfile.Name,_settings.EffectiveLeague);
+                else if (trading)
+                {
+                    overlay.Trading.InGame=false;
+                    overlay.Trading.LeaveSide();
+                    overlay.Trading.Open(ActiveProfile.Id,ActiveProfile.Name,_settings.EffectiveLeague);
+                }
                 else
                 {
                     var league = _settings.EffectiveLeague;
@@ -146,6 +151,7 @@ public partial class MainWindow
     {
         ConnectGuide(overlay);
         overlay.Trading.LastInspection=()=>_inspection.Current?.Raw;
+        ConnectTrading(overlay);
         overlay.TradingRequested+=()=>overlay.PresentTrading(ActiveProfile.Id,ActiveProfile.Name,_settings.EffectiveLeague);
         AttachInspector(overlay.Inspector,overlay);
         overlay.InspectRequested+=()=>

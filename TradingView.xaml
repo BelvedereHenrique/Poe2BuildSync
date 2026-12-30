@@ -43,11 +43,13 @@
     </Style>
   </UserControl.Resources>
   <DockPanel>
-    <Border DockPanel.Dock="Top" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Margin="0,0,0,12">
+    <Border x:Name="DeskHeader" DockPanel.Dock="Top" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Margin="0,0,0,12">
       <DockPanel>
         <TextBlock Text="Trading" Style="{StaticResource Title}" FontSize="26" Margin="3,0,20,5"/>
         <Button x:Name="ListingsTab" Style="{StaticResource Tab}" Click="Page_Click" Content="My listings"/>
+        <Button x:Name="JournalTab" Style="{StaticResource Tab}" Click="Page_Click" Content="Trade log"/>
         <Button x:Name="BalanceTab" Style="{StaticResource Tab}" Click="Page_Click" Content="Balance"/>
+        <Button x:Name="CompanionTab" Style="{StaticResource Tab}" Click="Companion_Click" Content="In game"/>
         <TextBlock x:Name="ContextLabel" Style="{StaticResource Hint}" TextAlignment="Right" VerticalAlignment="Center" Margin="12,0,8,0"/>
       </DockPanel>
     </Border>
@@ -59,6 +61,111 @@
       <Button Content="Open history" Click="League_Click"/>
     </WrapPanel>
     <Grid x:Name="Workspace" Visibility="Collapsed">
+      <DockPanel x:Name="JournalPage" Visibility="Collapsed">
+        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+          <TextBlock Text="Trade log" Style="{StaticResource Title}" Margin="0,2,20,0"/>
+          <ComboBox x:Name="JournalFilter" Width="150" SelectionChanged="Journal_Changed" AutomationProperties.Name="Trade kind"/>
+          <TextBox x:Name="JournalQuery" Width="215" Margin="10,0" TextChanged="Journal_Changed" AutomationProperties.Name="Search trade log" ToolTip="Search by item, base or currency"/>
+          <TextBlock x:Name="JournalCount" Style="{StaticResource Hint}" VerticalAlignment="Center"/>
+        </WrapPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="JournalRows"/></ScrollViewer>
+      </DockPanel>
+      <DockPanel x:Name="Companion" Visibility="Collapsed" MaxWidth="480">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+          <Button x:Name="FullDesk" DockPanel.Dock="Right" Content="Trade log  ↗" Click="Page_Click" Padding="8,4"/>
+          <TextBlock x:Name="SideTitle" Style="{StaticResource Title}" Text="Merchant"/>
+        </DockPanel>
+        <TextBlock x:Name="SideContext" DockPanel.Dock="Top" Style="{StaticResource Hint}" FontSize="12" Margin="0,0,0,6"/>
+        <UniformGrid x:Name="Modes" Columns="3" DockPanel.Dock="Top">
+          <Button x:Name="SellMode" Content="Selling" Click="Mode_Click" Style="{StaticResource Tab}"/>
+          <Button x:Name="BuyMode" Content="Buying" Click="Mode_Click" Style="{StaticResource Tab}"/>
+          <Button x:Name="ExchangeMode" Content="Exchange" Click="Mode_Click" Style="{StaticResource Tab}"/>
+        </UniformGrid>
+        <TextBlock x:Name="SideTips" DockPanel.Dock="Top" Margin="0,10,0,9" Style="{StaticResource Hint}"/>
+        <WrapPanel DockPanel.Dock="Bottom" Margin="0,7,0,0">
+          <Button x:Name="SideSetup" Content="Screen setup" Click="Setup_Click" Padding="8,4"/>
+          <Button x:Name="SideBalance" Content="Balance" Click="Page_Click" Padding="8,4" Margin="6,0"/>
+          <Button x:Name="DeskListings" Content="My listings" Click="Page_Click" Padding="8,4"/>
+        </WrapPanel>
+        <ScrollViewer x:Name="SideScroll" VerticalScrollBarVisibility="Auto">
+          <StackPanel>
+            <StackPanel x:Name="SetupBlock" Visibility="Collapsed" Background="{StaticResource PanelBrush}">
+              <TextBlock x:Name="SetupHint" Style="{StaticResource Hint}" Margin="10"/>
+              <WrapPanel Margin="6,0,0,9">
+                <Button x:Name="LearnTitle" Content="Learn title" Click="Learn_Click" Padding="8,5"/>
+                <Button Content="Forget this size" Click="ResetMarks_Click" Padding="8,5" Margin="6,0"/>
+              </WrapPanel>
+            </StackPanel>
+            <StackPanel x:Name="Card" Visibility="Collapsed" Margin="0,2,0,8">
+              <DockPanel>
+                <Button x:Name="BackToList" Content="Back" DockPanel.Dock="Right" Padding="8,3" Click="Back_Click"/>
+                <TextBlock x:Name="CardTitle" Style="{StaticResource Title}" FontSize="19"/>
+              </DockPanel>
+              <TextBlock x:Name="CardPrice" TextWrapping="Wrap" Margin="0,5" Foreground="{StaticResource GoldBrush}"/>
+              <StackPanel x:Name="CardActions"/>
+              <StackPanel x:Name="QuickPrices" Visibility="Collapsed">
+                <WrapPanel Margin="0,6">
+                  <TextBlock Text="First cut" VerticalAlignment="Center" Style="{StaticResource Hint}"/>
+                  <ComboBox x:Name="QuickCut" Width="82" Margin="7,0" SelectionChanged="Quick_Changed" AutomationProperties.Name="First reduction"/>
+                  <ComboBox x:Name="QuickOther" Width="92" SelectionChanged="Quick_Changed" AutomationProperties.Name="Alternate currency"/>
+                  <Button x:Name="SideRefresh" Content="Rates" Click="Refresh_Click" Padding="7,5" Margin="6,0,0,0"/>
+                </WrapPanel>
+                <WrapPanel>
+                  <TextBlock x:Name="QuickFloorLabel" VerticalAlignment="Center" Style="{StaticResource Hint}"/>
+                  <TextBox x:Name="QuickFloor" Width="70" Margin="5,0,10,0" TextChanged="Quick_Changed" AutomationProperties.Name="Minimum price"/>
+                  <TextBlock x:Name="QuickRateLabel" VerticalAlignment="Center" Style="{StaticResource Hint}"/>
+                  <TextBox x:Name="QuickRate" Width="85" Margin="5,0" TextChanged="Quick_Changed" AutomationProperties.Name="Manual conversion rate"/>
+                </WrapPanel>
+                <TextBlock x:Name="QuickSource" Style="{StaticResource Hint}" Margin="0,5,0,7" FontSize="12"/>
+                <UniformGrid Columns="3" x:Name="Cuts"/>
+                <TextBlock Style="{StaticResource Hint}" Text="Click a price to copy its amount. Right-click to paste into a selected game field. Set the currency and confirm in PoE2." Margin="0,6"/>
+              </StackPanel>
+              <StackPanel x:Name="Trail"/>
+            </StackPanel>
+            <StackPanel x:Name="SideList">
+              <WrapPanel x:Name="SideSort" Margin="0,0,0,5">
+                <Button x:Name="SortTime" Content="Total age ↓" Click="Sort_Click" Padding="7,4"/>
+                <Button x:Name="SortPriceAge" Content="Price age" Click="Sort_Click" Padding="7,4" Margin="5,0"/>
+                <Button x:Name="SortAmount" Content="Price" Click="Sort_Click" Padding="7,4"/>
+              </WrapPanel>
+              <StackPanel x:Name="SideRows"/>
+            </StackPanel>
+            <StackPanel x:Name="Calculator" Visibility="Collapsed">
+              <Grid x:Name="Pair">
+                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="40"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <StackPanel>
+                  <TextBlock Text="I pay" Style="{StaticResource Hint}" Margin="0,0,0,4"/>
+                  <ComboBox x:Name="PayUnit" SelectionChanged="Order_Changed" AutomationProperties.Name="Pay currency"/>
+                  <TextBox x:Name="Pay" Margin="0,5" TextChanged="Order_Changed" PreviewMouseWheel="StepAmount" AutomationProperties.Name="Pay amount"/>
+                  <Button x:Name="CopyPay" Content="Copy" Click="CopyField_Click" PreviewMouseRightButtonUp="PasteField_Click" Padding="6,4"/>
+                </StackPanel>
+                <Button x:Name="Swap" Grid.Column="1" Content="⇄" ToolTip="Swap currencies and amounts" Padding="5,4" Margin="3,0" VerticalAlignment="Center" Click="Swap_Click"/>
+                <StackPanel Grid.Column="2">
+                  <TextBlock Text="I receive" Style="{StaticResource Hint}" Margin="0,0,0,4"/>
+                  <ComboBox x:Name="GetUnit" SelectionChanged="Order_Changed" AutomationProperties.Name="Receive currency"/>
+                  <TextBox x:Name="Receive" Margin="0,5" TextChanged="Order_Changed" PreviewMouseWheel="StepAmount" AutomationProperties.Name="Receive amount"/>
+                  <Button x:Name="CopyReceive" Content="Copy" Click="CopyField_Click" PreviewMouseRightButtonUp="PasteField_Click" Padding="6,4"/>
+                </StackPanel>
+              </Grid>
+              <Border x:Name="RatioBox" PreviewMouseWheel="StepAmount" Background="{StaticResource PanelBrush}" Padding="8" Margin="0,10">
+                <StackPanel>
+                  <TextBlock x:Name="Ratio" Style="{StaticResource Title}" TextAlignment="Center"/>
+                  <TextBlock x:Name="PerUnit" Style="{StaticResource Hint}" TextAlignment="Center"/>
+                </StackPanel>
+              </Border>
+              <TextBlock Style="{StaticResource Hint}" Text="Scroll an amount or the ratio to adjust it. Right-click Copy to paste into a selected game field."/>
+              <WrapPanel Margin="0,10,0,5">
+                <Button x:Name="CaptureOrder" Content="Attach screenshot" Padding="7,5" Click="Receipt_Click"/>
+                <Button x:Name="ResetOrder" Content="Clear" Padding="7,5" Margin="6,0" Click="ClearOrder_Click"/>
+              </WrapPanel>
+              <Image x:Name="ReceiptImage" MaxHeight="110" Stretch="Uniform"/>
+              <Button x:Name="LogOrder" Style="{StaticResource PrimaryButton}" Margin="0,7" Content="Record pending order" Click="LogOrder_Click"/>
+              <TextBlock x:Name="PairNet" Style="{StaticResource Hint}"/>
+              <StackPanel x:Name="Orders" Margin="0,7"/>
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </DockPanel>
       <Grid x:Name="ListingsPage">
         <Grid.ColumnDefinitions><ColumnDefinition Width="265"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
         <DockPanel Background="{StaticResource PanelBrush}">
@@ -164,6 +271,7 @@
               <Border Style="{StaticResource Rule}"/>
               <DockPanel x:Name="TimelineHeading">
                 <Button x:Name="StopTracking" Content="Stop tracking…" DockPanel.Dock="Right" Padding="10,5" Click="Stop_Click"/>
+                <Button x:Name="MarkSale" Content="Sold…" DockPanel.Dock="Right" Padding="10,5" Margin="0,0,6,0" Click="Sale_Click"/>
                 <Button x:Name="Relist" Content="Relist…" DockPanel.Dock="Right" Padding="10,5" Click="Relist_Click"/>
                 <TextBlock Text="Price history" Style="{StaticResource Title}" FontSize="18"/>
               </DockPanel>

@@ -124,7 +124,7 @@ public partial class TradingView
         { Notice("Already using the latest completed hour."); return; }
         if (DateTimeOffset.UtcNow<_retry) {Notice($"Refresh available at {_retry.ToLocalTime():HH:mm:ss}.");return;}
         var generation=_generation;
-        RefreshRates.IsEnabled=false;
+        RefreshRates.IsEnabled=SideRefresh.IsEnabled=false;
         Notice("Checking the last completed exchange hour…");
         try
         {
@@ -134,6 +134,7 @@ public partial class TradingView
             { Notice("No current data for this league. You can still enter a rate."); return; }
             _snapshot=snapshot;
             Reprice();
+            DrawCuts();
             Notice("Rates refreshed. Clear the manual rate to use the exchange.");
             ProjectStore.Tablets.Cache(snapshot);
         }
@@ -147,10 +148,11 @@ public partial class TradingView
             _retry=DateTimeOffset.UtcNow.AddMinutes(1);
             if (generation==_generation) Notice("Could not refresh or cache these rates. Manual entry remains available.");
         }
-        finally { RefreshRates.IsEnabled=true; }
+        finally { RefreshRates.IsEnabled=SideRefresh.IsEnabled=true; }
     }
 
     private void Stop_Click(object sender,RoutedEventArgs e)=>BeginConfirmation(EntryKind.Stop);
+    private void Sale_Click(object sender,RoutedEventArgs e)=>BeginConfirmation(EntryKind.Sale);
     private void Relist_Click(object sender,RoutedEventArgs e)=>BeginConfirmation(EntryKind.Relist);
     private void Edit_Click(object sender,RoutedEventArgs e)=>BeginConfirmation(EntryKind.Change);
     private void Cancel_Click(object sender,RoutedEventArgs e)
@@ -174,10 +176,11 @@ public partial class TradingView
         ConfirmTitle.Text=action switch
         {
             EntryKind.Stop=>"Keep this history as inactive? This will not record a sale.",
+            EntryKind.Sale=>"Enter the actual proceeds for this lot. This closes the listing and adds the sale to Balance.",
             EntryKind.Relist=>"Confirm the price you set in game to start a new linked listing.",
             _=>"Confirm the current price in game. An unchanged price records a recheck."
         };
-        Record.Content=action switch {EntryKind.Stop=>"Stop tracking",EntryKind.Relist=>"Start relist",_=>"Record change"};
+        Record.Content=action switch {EntryKind.Stop=>"Stop tracking",EntryKind.Sale=>"Confirm sale",EntryKind.Relist=>"Start relist",_=>"Record change"};
         Confirmation.Visibility=Visibility.Visible;
         FinalPrice.Visibility=Show(action!=EntryKind.Stop);
         TimelineHeading.IsEnabled=Pricing.IsEnabled=false;
@@ -194,6 +197,7 @@ public partial class TradingView
         if (!price.Valid) { Notice("Bulk lots require a whole price.");return; }
         var now=DateTimeOffset.UtcNow;
         var entry=_action==EntryKind.Relist ? listing.Relist(price,now) with {Id=_operation} :
+            _action==EntryKind.Sale ? listing.Sold(price,now) :
             listing.Next(price,now,_action==EntryKind.Stop);
         if (_action==EntryKind.Change && _confirming is {Quote:{} quote} && _confirming.Price==price)
         {
@@ -201,7 +205,7 @@ public partial class TradingView
             entry=entry with {Evidence=$"{quote.Evidence} · 1 {quote.From} ≈ {quote.Rate} {quote.To}"};
         }
         if (!Save(entry,_operation)) return;
-        if (_action==EntryKind.Stop) ShowClosed.IsChecked=true;
+        if (_action is EntryKind.Stop or EntryKind.Sale) ShowClosed.IsChecked=true;
         SelectListing(Listings().First(l=>l.Last.Id==entry.Id));
         Notice(entry.Kind switch { EntryKind.Stop=>"Tracking stopped. No sale recorded.",
             EntryKind.Seen=>"Rechecked. The price clock is unchanged.",_=>"Listing history updated." });

@@ -830,9 +830,11 @@ public partial class MainWindow : Window
         {
             _analysisHotkey=new ItemAnalysisHotkey(Dispatcher,IsOverlayShortcutTarget,HandleOverlayShortcut);
             _analysisHotkey.LauncherReleased+=()=>_analysisOverlay?.Wheel.ReleaseSelection();
+            _analysisHotkey.TradeReleased+=(target,held)=>OpenTradeShortcut(target,true,held);
+            _analysisHotkey.TradePeek+=held=>_analysisOverlay?.PeekTrading(held);
         }
         var entries = OverlayShortcut.Defaults.Keys.ToDictionary(action => action, Shortcut);
-        foreach (var action in new[]{ OverlayAction.Launcher,OverlayAction.Inspect })
+        foreach (var action in new[]{ OverlayAction.Launcher,OverlayAction.Inspect,OverlayAction.TradePanel,OverlayAction.TradeItem })
         {
             if (_settings.OverlayShortcuts.ContainsKey(action.ToString())) continue;
             // Migrate old bindings without taking over a key the player already uses.
@@ -847,6 +849,7 @@ public partial class MainWindow : Window
             OverlayShortcut.TryBuild(OverlayShortcut.Defaults, out bindings, out _);
         }
         _analysisHotkey.UpdateBindings(bindings);
+        if (_analysisOverlay!=null) SetTradingKeys(_analysisOverlay.Trading);
         LauncherButton.Content = $"Tools   ·   {Shortcut(OverlayAction.Launcher)}";
         DesktopInspect.SetKey(Shortcut(OverlayAction.Inspect));
         _analysisOverlay?.Inspector.SetKey(Shortcut(OverlayAction.Inspect));

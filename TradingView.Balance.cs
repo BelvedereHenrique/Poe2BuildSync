@@ -15,6 +15,9 @@ public partial class TradingView
     private int _page;
     private TimeZoneInfo _zone=TimeZoneInfo.Local;
     private DateOnly _today;
+    private bool Hourly=>Period.SelectedIndex==3;
+    private int _hour;
+    private int LocalHour()=>TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow,_zone).Hour;
     private Guid _movementId;
     private string ChartUnit=>Currency.SelectedItem as string ?? "Ex";
     private DateOnly LocalToday()=>DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow,_zone).DateTime);
@@ -44,22 +47,23 @@ public partial class TradingView
         _page=Math.Max(0,_page+(sender==Earlier ? 1 : -1));
         RenderBalance();
     }
-    private void RenderBalance(DateOnly? focus=null)
+    private void RenderBalance(DateOnly? focus=null,int? hour=null)
     {
         if (_scope==null) return;
         var zoneId=_history.FirstOrDefault(e=>e.Movement)?.Zone;
         if (!TimeZoneInfo.TryFindSystemTimeZoneById(zoneId ?? "",out _zone!)) _zone=TimeZoneInfo.Local;
         _today=LocalToday();
-        int count=Period.SelectedIndex switch {1=>30,2=>8,_=>7};
+        _hour=LocalHour();
+        int count=Period.SelectedIndex switch {1=>30,2=>8,3=>24,_=>7};
         _days=count==8 ? 7 : 1;
         var last=_days==1 ? _today : _today.AddDays(-((int)_today.DayOfWeek+6)%7);
-        var start=last.AddDays(-(count-1+_page*count)*_days);
+        var start=last.AddDays(Hourly ? -_page : -(count-1+_page*count)*_days);
         Earlier.IsEnabled=start.Year>2000;
         Later.IsEnabled=_page>0;
-        _bars=Candle.Build(_history,ChartUnit,_zone,start,count,_days);
-        _bar=Math.Clamp(((focus ?? _today).DayNumber-start.DayNumber)/_days,0,count-1);
+        _bars=Candle.Build(_history,ChartUnit,_zone,start,count,_days,Hourly);
+        _bar=Hourly ? hour ?? _hour : Math.Clamp(((focus ?? _today).DayNumber-start.DayNumber)/_days,0,count-1);
         Net.Text=$"{_bars[^1].Close:+0.######;-0.######;0} {ChartUnit}   net";
-        var through=start.AddDays(count*_days-1);
+        var through=Hourly ? start : start.AddDays(count*_days-1);
         Summary.Text=$"{start:dd MMM yyyy} – {(through>_today ? _today : through):dd MMM yyyy}   ·   {_zone.Id}   ·   Starts at zero, excludes pending entries";
         ChartLegend.Text="Select a candle to see movements. The wick marks the high and low. The body runs from open to close.";
         DrawChart();
@@ -75,7 +79,8 @@ public partial class TradingView
         Direction.SelectedIndex=0;
         Pending.IsChecked=false;
         var now=TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow,_zone);
-        WhenBox.Text=(_page==0 ? now.DateTime : _bars[_bar].Start.ToDateTime(new TimeOnly(12,0))).ToString(TimeFormat,CultureInfo.InvariantCulture);
+        WhenBox.Text=(_page==0 && (!Hourly || _bar==now.Hour) ? now.DateTime :
+            _bars[_bar].Start.ToDateTime(new TimeOnly(Hourly ? _bar : 12,0))).ToString(TimeFormat,CultureInfo.InvariantCulture);
         Movement.Visibility=Visibility.Visible;
         Currency.IsEnabled=Period.IsEnabled=false;
         Quantity.Focus();
@@ -98,7 +103,7 @@ public partial class TradingView
             new(amount,ChartUnit),Status:Pending.IsChecked==true ? FlowStatus.Pending : FlowStatus.Confirmed,Zone:_zone.Id);
         if (!Save(entry,_movementId)) return;
         HideMovement_Click(sender,e);
-        RenderBalance(date);
+        RenderBalance(date,instant.Hour);
     }
 
     private void Chart_SizeChanged(object sender,SizeChangedEventArgs e)=>DrawChart();
@@ -147,9 +152,9 @@ public partial class TradingView
             });
             Line(1,b.Low,b.High);
             Line(width,Math.Min(b.Close,b.Open),Math.Max(b.Close,b.Open));
-            if (_bars.Length<=8 || i%5==0 || i==_bars.Length-1)
+            if (_bars.Length<=8 || i%(Hourly ? 4 : 5)==0 || i==_bars.Length-1)
             {
-                var date=Label(b.Start.ToString(_bars.Length>8 ? "dd" : "dd MMM"),i==_bar ? "Gold" : "Muted",12);
+                var date=Label(Hourly ? $"{i:00}" : b.Start.ToString(_bars.Length>8 ? "dd" : "dd MMM"),i==_bar ? "Gold" : "Muted",12);
                 date.VerticalAlignment=VerticalAlignment.Bottom;
                 date.HorizontalAlignment=HorizontalAlignment.Center;
                 plot.Children.Add(date);
@@ -163,7 +168,7 @@ public partial class TradingView
             button.Background=i==_bar ? Ink("NavActive") : System.Windows.Media.Brushes.Transparent;
             if (i==_bar) plot.Children.Insert(0,new Border {Height=1,VerticalAlignment=VerticalAlignment.Top,
                 Background=Ink("GoldDim"),Margin=new Thickness(0,Y(0),0,0)});
-            button.ToolTip=$"{b.Start:dd MMM}   ·   {ChartUnit}\n{Describe(b)}";
+            button.ToolTip=$"{b.Start:dd MMM}"+(Hourly ? $" {i:00}:00" : "")+$"   ·   {ChartUnit}\n{Describe(b)}";
             System.Windows.Automation.AutomationProperties.SetName(button,button.ToolTip.ToString());
             Grid.SetColumn(button,i);
             Chart.Children.Add(button);
@@ -175,7 +180,7 @@ public partial class TradingView
     private void ShowEntries()
     {
         var b=_bars[_bar];
-        PeriodTitle.Text=$"{b.Start:dd MMM}"+(_days==7 ? $" – {b.Start.AddDays(6):dd MMM}" : "")+
+        PeriodTitle.Text=$"{b.Start:dd MMM}"+(Hourly ? $" {_bar:00}:00" : _days==7 ? $" – {b.Start.AddDays(6):dd MMM}" : "")+
             $"   ·   {b.Entries.Count(e=>e.Status==FlowStatus.Confirmed)} confirmed";
         Totals.Text=Describe(b)+"   "+ChartUnit;
         Entries.Children.Clear();
@@ -188,7 +193,7 @@ public partial class TradingView
                 var op=Guid.NewGuid();
                 var button=ActionButton(title,()=>
                 {
-                    if (Save(e with {Status=status,Revision=e.Revision+1},op)) RenderBalance(b.Start);
+                    if (Save(e with {Status=status,Revision=e.Revision+1},op)) { SyncListing(); RenderBalance(b.Start,_bar); }
                 });
                 DockPanel.SetDock(button,Dock.Right);
                 line.Children.Add(button);
@@ -203,8 +208,9 @@ public partial class TradingView
             var stamp=Label($"{time:dd MMM  HH:mm}    {e.Status}");
             stamp.Width=215;
             line.Children.Add(stamp);
-            line.Children.Add(Label($"{e.Signed:+0.######;-0.######} {ChartUnit}",
-                e.Status!=FlowStatus.Confirmed ? "Muted" : e.Signed>0 ? "Success" : "Danger",14));
+            var delta=e.AmountIn(ChartUnit);
+            line.Children.Add(Label($"{delta:+0.######;-0.######} {ChartUnit}   {e.Name}",
+                e.Status!=FlowStatus.Confirmed ? "Muted" : delta>0 ? "Success" : "Danger",14));
             Entries.Children.Add(line);
         }
     }

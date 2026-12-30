@@ -72,6 +72,10 @@ public class TradingTests : IDisposable
         desk.Period.SelectedIndex=1;
         pump();
         Assert.Equal(31,desk.Chart.Children.Count);
+        desk.Period.SelectedIndex=3;
+        pump();
+        Assert.Equal(25,desk.Chart.Children.Count);
+        Assert.Contains("+8 Ex",desk.Net.Text);
         Click(desk.ListingsTab);
         Click(desk.StopTracking);
         Click(desk.Record);
@@ -84,7 +88,138 @@ public class TradingTests : IDisposable
         Assert.Empty(desk.Entries.Children);
         desk.Open(id,"Monk","Standard");
         Assert.Equal(8,desk.Events.Length);
+        desk.Width=386;
+        Click(desk.CompanionTab);
+        Assert.True(desk.Compact);
+        var offer=InspectDataTests.Quill+"\nNote: ~price 2 divine";
+        desk.Hover(offer,true);
+        pump();
+        // A separate identical copy already exists. Don't auto-merge it.
+        Assert.Equal(8,desk.Events.Length);
+        Assert.True(desk.PointerCard);
+        Assert.Equal(3,desk.CardActions.Children.OfType<Button>().Count());
+        Click(desk.CardActions.Children.OfType<Button>().First());
+        desk.QuickRate.Text="100";
+        pump();
+        Assert.Equal(180m,Assert.IsType<Suggestion>(((Button)desk.Cuts.Children[0]).Tag).Price.Amount);
+        shot("merchant-offer");
+        Click(desk.BackToList);
+        Assert.Equal(2,desk.SideRows.Children.Count);
+        shot("merchant-side");
+        Click(desk.BuyMode);
+        desk.Hover(offer,false);
+        pump();
+        var buy=desk.CardActions.Children.OfType<WrapPanel>().Single().Children.OfType<Button>().Single();
+        Click(buy);
+        Assert.Equal(EntryKind.Purchase,desk.Events.Last().Kind);
+        Click(desk.ExchangeMode);
+        desk.Hover("200",false);
+        desk.Hover("2",true);
+        Assert.Contains("100 Ex",desk.Ratio.Text);
+        Click(desk.CaptureOrder);
+        Assert.Equal(TradeRead.Receipt,desk.TakeRequest());
+        Assert.Equal(TradeRead.Open,desk.TakeRequest());
+        using (var frame=new System.Drawing.Bitmap(720,240))
+            desk.ReviewReceipt(TradePanels.Receipt(frame,new(350,100)));
+        Assert.NotNull(desk.ReceiptImage.Source);
+        Click(desk.LogOrder);
+        Assert.NotNull(desk.Events.Last().Receipt);
+        Assert.Null(desk.ReceiptImage.Source);
+        Assert.Single(desk.Orders.Children.OfType<Border>());
+        Assert.Empty(desk.Pay.Text);
+        desk.Pay.Text="130";
+        desk.Receive.Text="1";
+        pump();
+        shot("merchant-exchange");
+        desk.Width=double.NaN;
+        Click(desk.FullDesk);
+        Assert.False(desk.Compact);
+        Assert.Equal(2,desk.JournalRows.Children.Count);
+        Click(desk.ListingsTab);
+        Click(desk.MarkSale);
+        Click(desk.Record);
+        Assert.Equal(EntryKind.Sale,desk.Events.Last().Kind);
+        Assert.False(desk.Relist.IsVisible);
+        Click(desk.JournalTab);
+        Assert.Equal(3,desk.JournalRows.Children.Count);
+        shot("merchant-log");
+        desk.Open(id,"Monk","Other");
+        desk.OpenSide(TradePanel.Sell);
+        desk.Hover(offer,true);
+        Assert.Equal(EntryKind.Start,Assert.Single(desk.Events).Kind);
+        desk.Hover(offer,true);
+        Assert.Single(desk.Events);
+        Assert.True(desk.PointerCard);
         shell.Children.Remove(desk);
+    }
+
+    [Fact]
+    public void SalePurchaseAndTwoCurrencyFillPersistAndReverseTogether()
+    {
+        var ledger=new TradeLedger(_file);
+        void Write(TradeEntry e)=>ledger.Append(_scope,e,Guid.NewGuid());
+        decimal NetOf(string currency)=>Candle.Build(ledger.Read(_scope),currency,TimeZoneInfo.Utc,new(2026,1,1),1,1).Single().Close;
+        var first=new TradeEntry(Guid.NewGuid(),1,EntryKind.Start,Start,new(23,"Ex"),"Test");
+        Write(first);
+        var sold=new Listing([first]).Sold(new(20,"Ex"),Start.AddMinutes(2));
+        Write(sold);
+        Assert.Throws<InvalidOperationException>(()=>Write(sold));
+        Assert.False(new Listing(ledger.Read(_scope)).Active);
+        Write(new(Guid.NewGuid(),1,EntryKind.Purchase,Start,new(5,"Ex"),"Bought"));
+        var order=new TradeEntry(Guid.NewGuid(),1,EntryKind.Exchange,Start,new(2,"Div"),Paid:new(150,"Ex"),Status:FlowStatus.Pending);
+        Assert.Throws<ArgumentException>(()=>Write(order with {Paid=new(20,"Div")}));
+        Write(order);
+        Assert.Equal(15,NetOf("Ex"));
+        Assert.Equal(0,NetOf("Div"));
+        var hours=Candle.Build(ledger.Read(_scope),"Ex",TimeZoneInfo.Utc,new(2026,1,1),24,1,true);
+        Assert.Equal(0,hours[8].Close);
+        Assert.Equal(15,hours[9].Close);
+        Assert.Equal(15,hours[23].Close);
+        Assert.Equal(0,Candle.Build(ledger.Read(_scope),"Ex",TimeZoneInfo.Utc,new(2026,1,2),24,1,true)[0].Close);
+        Assert.Throws<InvalidOperationException>(()=>Write(order with {Revision=2,Status=FlowStatus.Confirmed,Paid=new(120,"Ex")}));
+        Write(order with {Revision=2,Status=FlowStatus.Confirmed});
+        Assert.Equal(-135,NetOf("Ex"));
+        Assert.Equal(2,NetOf("Div"));
+        Write(order with {Revision=3,Status=FlowStatus.Corrected});
+        Assert.Equal(15,NetOf("Ex"));
+        Assert.Equal(0,NetOf("Div"));
+        Assert.Empty(ledger.Read(_scope with {League="Next"}));
+    }
+
+    [Fact]
+    public void ScreenChecksAreSizeSpecificAndRejectBlankOrAmbiguousSamples()
+    {
+        var folder=_file+".titles";
+        var panels=new TradePanels(folder);
+        var point=new System.Drawing.Point(200,100);
+        using var frame=new System.Drawing.Bitmap(440,200);
+        Assert.Throws<InvalidOperationException>(()=>panels.Register(TradePanel.Sell,frame,point));
+        using (var g=System.Drawing.Graphics.FromImage(frame))
+            for (int i=0;i<8;i++) g.FillRectangle(System.Drawing.Brushes.Gold,134+i*16,90,6,18);
+        panels.Register(TradePanel.Sell,frame,point);
+        try
+        {
+            Assert.Equal(TradePanel.Sell,new TradePanels(folder).Check(frame));
+            Assert.False(panels.Configured(new(880,400)));
+            Assert.Throws<InvalidOperationException>(()=>panels.Register(TradePanel.Buy,frame,point));
+            var crop=TradePanels.Receipt(frame,point);
+            using var preview=new System.Drawing.Bitmap(new MemoryStream(Convert.FromBase64String(crop)));
+            Assert.Equal(120,preview.Height);
+            using (var g=System.Drawing.Graphics.FromImage(frame)) g.Clear(System.Drawing.Color.Black);
+            Assert.Null(panels.Check(frame));
+        }
+        finally { panels.Reset(frame.Size); Directory.Delete(folder); }
+    }
+
+    [Fact]
+    public void RatioScalesByWholeLotsWithoutChangingTheRate()
+    {
+        Assert.True(TradeRatio.Read("250","4",out var r));
+        Assert.Equal(new TradeRatio(125,2),r.Reduced);
+        Assert.Equal(new TradeRatio(375,6),r.Step(1));
+        Assert.Equal(r.Reduced,r.Step(-1).Step(-1));
+        Assert.False(TradeRatio.Read("1.2","3",out _));
+        Assert.False(TradeRatio.Read("1","0",out _));
     }
 
     [Fact]

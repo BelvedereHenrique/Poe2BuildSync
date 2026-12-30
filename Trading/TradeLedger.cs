@@ -8,15 +8,22 @@ internal sealed record TradeScope(Guid Profile,string League,string Realm="PC")
 {
     internal string Key => $"{Profile:N}|{Realm}|{League}";
 }
-internal enum EntryKind { Start, Change, Seen, Stop, Relist, Received, Spent }
+// Persisted as integers. Append new kinds only.
+internal enum EntryKind { Start, Change, Seen, Stop, Relist, Received, Spent, Sale, Purchase, Exchange }
 internal enum FlowStatus { Confirmed, Pending, Canceled, Corrected }
 internal sealed record TradeEntry(Guid Id,int Revision,EntryKind Kind,DateTimeOffset At,Ask Price,
     string Name="",string Base="",string Fingerprint="",Guid? Previous=null,FlowStatus Status=FlowStatus.Confirmed,
-    DateTimeOffset? Listed=null,string Zone="",string Evidence="")
+    DateTimeOffset? Listed=null,string Zone="",string Evidence="",Ask? Paid=null,string? Receipt=null)
 {
-    internal bool Movement=>Kind is EntryKind.Received or EntryKind.Spent;
+    internal bool Movement=>Kind is EntryKind.Received or EntryKind.Spent or EntryKind.Sale or EntryKind.Purchase or EntryKind.Exchange;
+    internal bool InListings=>!Movement || Kind==EntryKind.Sale;
     internal long Sequence {get;init;}
-    internal decimal Signed=>Kind==EntryKind.Spent ? -Price.Amount : Price.Amount;
+    internal decimal Signed=>Kind is EntryKind.Spent or EntryKind.Purchase ? -Price.Amount : Price.Amount;
+    internal decimal AmountIn(string unit)=>Price.Unit==unit ? Signed : Paid?.Unit==unit ? -Paid.Amount : 0;
+    internal string TradeLabel=>Paid==null ? Price.Label : $"{Paid.Label} → {Price.Label}";
+    internal static IEnumerable<TradeEntry> LatestMovements(IEnumerable<TradeEntry> history)=>
+        history.Where(e=>e.Movement).GroupBy(e=>e.Id)
+            .Select(g=>g.MaxBy(e=>e.Revision)! with { Sequence=g.Min(e=>e.Sequence) });
     internal string Code=>Id.ToString("N")[..6].ToUpperInvariant();
 }
 
@@ -24,7 +31,10 @@ internal sealed record Listing(TradeEntry[] Events)
 {
     internal TradeEntry First=>Events[0];
     internal TradeEntry Last=>Events[^1];
-    internal bool Active=>Last.Kind!=EntryKind.Stop;
+    internal bool Active=>Last.Kind is not (EntryKind.Stop or EntryKind.Sale);
+    internal DateTimeOffset Started=>First.Listed ?? First.At;
+    internal TradeEntry Sold(Ask actual,DateTimeOffset now)=>Next(actual,now) with
+        { Kind=EntryKind.Sale,Zone=TimeZoneInfo.Local.Id };
     internal DateTimeOffset Since=>Events.Last(e=>e.Kind is EntryKind.Start or EntryKind.Relist or EntryKind.Change).At;
     internal TradeEntry Next(Ask price,DateTimeOffset now,bool close=false) =>
         Last with {Revision=Last.Revision+1,Kind=close ? EntryKind.Stop : price==Last.Price ? EntryKind.Seen : EntryKind.Change,
@@ -44,13 +54,14 @@ internal sealed record Listing(TradeEntry[] Events)
 internal sealed record Candle(DateOnly Start,decimal Open,decimal High,decimal Low,decimal Close,TradeEntry[] Entries)
 {
     internal static Candle[] Build(IEnumerable<TradeEntry> history,string currency,TimeZoneInfo zone,
-        DateOnly start,int count,int days)
+        DateOnly start,int count,int days,bool hourly=false)
     {
         // A later confirmation keeps the original movement's order among equal timestamps.
-        var entries=history.Where(e=>e.Movement && e.Price.Unit==currency).GroupBy(e=>e.Id)
-            .Select(g=>g.MaxBy(e=>e.Revision)! with { Sequence=g.Min(e=>e.Sequence) })
-            .Select(e=>(Offset:DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(e.At,zone).DateTime).DayNumber-start.DayNumber,Entry:e))
-            .Where(x=>x.Offset>=0).ToLookup(x=>x.Offset/days,x=>x.Entry);
+        // A single order carries both legs. Confirmation or reversal always affects both.
+        var entries=TradeEntry.LatestMovements(history).Where(e=>e.AmountIn(currency)!=0)
+            .Select(e=>(Local:TimeZoneInfo.ConvertTime(e.At,zone),Entry:e))
+            .Select(x=>(Offset:DateOnly.FromDateTime(x.Local.DateTime).DayNumber-start.DayNumber,x.Local.Hour,x.Entry))
+            .Where(x=>hourly ? x.Offset==0 : x.Offset>=0).ToLookup(x=>hourly ? x.Hour : x.Offset/days,x=>x.Entry);
         var result=new List<Candle>();
         decimal balance=0;
         for (int i=0;i<count;i++)
@@ -59,11 +70,11 @@ internal sealed record Candle(DateOnly Start,decimal Open,decimal High,decimal L
             var group=entries[i].OrderBy(e=>e.At).ThenBy(e=>e.Sequence).ToArray();
             foreach (var e in group.Where(e=>e.Status==FlowStatus.Confirmed))
             {
-                balance+=e.Signed;
+                balance+=e.AmountIn(currency);
                 high=Math.Max(high,balance);
                 low=Math.Min(low,balance);
             }
-            result.Add(new(start.AddDays(i*days),open,high,low,balance,group));
+            result.Add(new(hourly ? start : start.AddDays(i*days),open,high,low,balance,group));
         }
         return result.ToArray();
     }
@@ -119,17 +130,27 @@ internal sealed class TradeLedger(string path)
         while (reader.Read())
         {
             var row=JsonSerializer.Deserialize<TradeEntry>(reader.GetString(1)) ?? throw new InvalidDataException();
-            if (row.Price==null || !row.Price.Valid) throw new InvalidDataException();
+            if (row.Price==null || !row.Price.Valid || !ValidDetails(row)) throw new InvalidDataException();
             entries.Add(row with {Sequence=reader.GetInt64(0)});
         }
         return entries.ToArray();
+    }
+
+    private static bool ValidDetails(TradeEntry e)
+    {
+        if (e.Kind==EntryKind.Exchange)
+            return e.Paid is {Valid:true,Lot:1} paid && e.Price.Lot==1 && paid.Unit!=e.Price.Unit &&
+                decimal.Truncate(paid.Amount)==paid.Amount && decimal.Truncate(e.Price.Amount)==e.Price.Amount &&
+                e.Receipt is null or { Length:<=1000000 };
+        return e.Paid==null && e.Receipt==null && (e.Kind is EntryKind.Received or EntryKind.Spent ||
+            !string.IsNullOrWhiteSpace(e.Name));
     }
 
     internal bool Append(TradeScope scope,TradeEntry entry,Guid operation)
     {
         if (scope.Profile==Guid.Empty || string.IsNullOrWhiteSpace(scope.League) || entry.Id==Guid.Empty ||
             operation==Guid.Empty || !entry.Price.Valid || entry.Listed>entry.At || entry.Revision<1 ||
-            !entry.Movement && string.IsNullOrWhiteSpace(entry.Name)) throw new ArgumentException("Invalid entry.");
+            !ValidDetails(entry)) throw new ArgumentException("Invalid entry.");
         using var db=Open();
         using var tx=db.BeginTransaction();
         using var cmd=db.CreateCommand();
@@ -150,7 +171,7 @@ internal sealed class TradeLedger(string path)
         if (prior==null)
         {
             valid=entry.Revision==1 && (entry.Kind==EntryKind.Start && entry.Previous==null ||
-                entry.Movement && entry.Status is FlowStatus.Confirmed or FlowStatus.Pending ||
+                entry.Movement && entry.Kind!=EntryKind.Sale && entry.Status is FlowStatus.Confirmed or FlowStatus.Pending ||
                 entry.Kind==EntryKind.Relist && entry.Previous is Guid parent &&
                 Latest(parent) is {Kind:EntryKind.Stop} stopped && stopped.Fingerprint==entry.Fingerprint);
             if (valid && entry.Kind==EntryKind.Relist)
@@ -161,7 +182,8 @@ internal sealed class TradeLedger(string path)
         }
         else if (prior.Movement)
         {
-            valid=prior.Revision+1==entry.Revision && entry.Price==prior.Price && entry.Kind==prior.Kind && entry.At==prior.At &&
+            valid=prior.Revision+1==entry.Revision &&
+                (entry with {Status=prior.Status,Revision=prior.Revision,Sequence=0})==prior &&
                 (prior.Status==FlowStatus.Confirmed && entry.Status==FlowStatus.Corrected ||
                  prior.Status==FlowStatus.Pending && entry.Status is FlowStatus.Confirmed or FlowStatus.Canceled);
         }
@@ -170,7 +192,8 @@ internal sealed class TradeLedger(string path)
             valid=prior.Kind!=EntryKind.Stop && entry.Revision==prior.Revision+1 && entry.At>=prior.At &&
                 entry.Name==prior.Name && entry.Fingerprint==prior.Fingerprint && entry.Previous==prior.Previous &&
                 entry.Listed==prior.Listed && (entry.Kind==EntryKind.Change && entry.Price!=prior.Price ||
-                entry.Kind is EntryKind.Seen or EntryKind.Stop && entry.Price==prior.Price);
+                entry.Kind is EntryKind.Seen or EntryKind.Stop && entry.Price==prior.Price ||
+                entry.Kind==EntryKind.Sale && entry.Status==FlowStatus.Confirmed && entry.Price.Lot==prior.Price.Lot);
         }
         if (!valid) throw new InvalidOperationException("This record changed. Reopen it before saving.");
         cmd.CommandText="INSERT INTO TradeEvents(scope,stream,rev,op,utc,payload,relistedFrom) VALUES ($scope,$stream,$rev,$op,$utc,$entry,$parent)";

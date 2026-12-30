@@ -1,0 +1,134 @@
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Windows.Interop;
+using Poe2BuildSync.Services;
+using Poe2BuildSync.Trading;
+using Forms=System.Windows.Forms;
+
+namespace Poe2BuildSync;
+
+public partial class MainWindow
+{
+    private void SetTradingKeys(TradingView trading)
+    {
+        trading.PanelKey=Shortcut(OverlayAction.TradePanel);
+        trading.ItemKey=Shortcut(OverlayAction.TradeItem);
+        trading.CompanionTab.ToolTip=$"Press {trading.PanelKey} in PoE2 to open the trading sidebar.";
+    }
+    private void ConnectTrading(ItemAnalysisOverlay overlay)
+    {
+        var trading=overlay.Trading;
+        SetTradingKeys(trading);
+        trading.Resized+=overlay.ReflowTrading;
+        trading.ForgetMarks+=()=>
+        {
+            var game=overlay.ResolveGameWindow();
+            if (game==IntPtr.Zero) {trading.PanelMessage("Open PoE2 to reset checks for its window size.");return;}
+            try
+            {
+                var size=ItemAnalysisOverlay.ClientArea(game).Size;
+                if (TradePanels.Local.Configured(size)) TradePanels.Local.Reset(size);
+                trading.PanelMessage("Screen checks removed for this window size.");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {trading.PanelMessage("Could not remove the saved screen checks.");}
+        };
+        trading.SendToGame+=async paste=>
+        {
+            if (_exiting || !overlay.IsVisible || !trading.IsVisible || !trading.InGame || !trading.Compact) return;
+            var game=overlay.DashboardAnchor;
+            var source=new WindowInteropHelper(overlay).Handle;
+            try
+            {
+                if (ItemAnalysisHotkey.IsGameWindow(game) &&
+                    (ItemAnalysisHotkey.IsForeground(game) ||
+                     await ItemAnalysisHotkey.FocusGameAsync(source,game,_overlayLifetime.Token)) &&
+                    overlay.IsVisible && trading.IsVisible && trading.Compact && overlay.DashboardAnchor==game &&
+                    ItemAnalysisHotkey.SendTradeKey(game,paste)) return;
+                trading.PanelMessage("Copied only. Focus PoE2 and paste manually.");
+            }
+            catch (OperationCanceledException) { }
+        };
+    }
+
+    private async void OpenTradeShortcut(IntPtr foreground,bool item,bool held)
+    {
+        if (_capturingItem || _exiting || _changingProfile || !ItemAnalysisHotkey.IsForeground(foreground)) return;
+        var overlay=GetOverlay();
+        bool own=overlay.OwnsWindow(foreground);
+        var game=own ? overlay.ResolveGameWindow() : foreground;
+        if (!ItemAnalysisHotkey.IsGameWindow(game)) return;
+        var trading=overlay.Trading;
+        var profile=ActiveProfile;
+        var league=_settings.EffectiveLeague;
+        var request=trading.TakeRequest();
+        var mode=trading.Mode;
+        bool current=trading.IsVisible && trading.Compact;
+        _capturingItem=true;
+        _scan.Cancel();
+        try
+        {
+            var token=_overlayLifetime.Token;
+            if (own && !await ItemAnalysisHotkey.FocusGameAsync(foreground,game,token)) return;
+            if (overlay.IsVisible)
+            {
+                overlay.Guide.Stop();
+                overlay.Dismiss();
+                await Task.Delay(60,token);
+            }
+            bool Ready()=>!_exiting && !_changingProfile && _analysisOverlay==overlay && !overlay.IsVisible &&
+                profile.Id==_settings.ActiveProfileId && league==_settings.EffectiveLeague &&
+                ItemAnalysisHotkey.IsForeground(game) && ItemAnalysisHotkey.IsGameWindow(game);
+            if (!Ready()) return;
+            Action show;
+            if (item)
+            {
+                var raw=await ItemAnalysisHotkey.CopyItemTextAsync(game,token);
+                show=()=>trading.Hover(raw,held);
+            }
+            else
+            {
+                try {show=CheckTradePanel(trading,game,mode,request);}
+                catch (Exception ex) when (ex is IOException or InvalidOperationException or JsonException or
+                    UnauthorizedAccessException or ExternalException or ArgumentException)
+                {
+                    var error=ex is InvalidOperationException ? ex.Message : "Screen check unavailable. Choose the tab manually.";
+                    show=()=>trading.OpenSide(mode,error);
+                }
+            }
+            if (!Ready()) return;
+            overlay.PresentTrading(profile.Id,profile.Name,league,game,show,
+                tour:!item && request==TradeRead.Open && !current);
+        }
+        catch (OperationCanceledException) { }
+        finally { _capturingItem=false; }
+    }
+
+    private static Action CheckTradePanel(TradingView trading,IntPtr game,TradePanel mode,TradeRead request)
+    {
+        var bounds=ItemAnalysisOverlay.ClientArea(game);
+        var checks=TradePanels.Local;
+        if (request==TradeRead.Open && !checks.Configured(bounds.Size))
+            return ()=>trading.OpenSide(mode,"Choose a tab or use Screen setup to recognize it next time.");
+        var point=Forms.Cursor.Position;
+        point.Offset(-bounds.Left,-bounds.Top);
+        if (!ItemAnalysisHotkey.IsForeground(game)) throw new InvalidOperationException("Focus PoE2 and try again.");
+        using var frame=TradePanels.Capture(bounds);
+        if (!ItemAnalysisHotkey.IsForeground(game) || bounds!=ItemAnalysisOverlay.ClientArea(game))
+            throw new InvalidOperationException("The game window moved. Try again.");
+        if (request==TradeRead.Learn)
+        {
+            checks.Register(mode,frame,point);
+            return ()=>trading.OpenSide(mode,$"{mode} title saved. Press {trading.PanelKey} to check the panel.");
+        }
+        if (request==TradeRead.Receipt)
+        {
+            var receipt=TradePanels.Receipt(frame,point);
+            return ()=>trading.ReviewReceipt(receipt);
+        }
+        return checks.Check(frame) is {} match
+            ? ()=>trading.OpenSide(match)
+            : ()=>trading.OpenSide(mode,"No unique screen match. Check the selected tab or learn the heading again.");
+    }
+}
