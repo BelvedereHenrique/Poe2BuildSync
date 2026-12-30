@@ -807,15 +807,16 @@
       <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="540">
         <StackPanel>
           <DockPanel>
-            <Button DockPanel.Dock="Right" Content="Close" Click="CloseRules_Click"/>
+            <Button DockPanel.Dock="Right" x:Name="CloseRules" Content="Close" Click="CloseRules_Click"/>
+            <Button DockPanel.Dock="Right" x:Name="RulesTour" Content="Replay tour"/>
             <TextBlock Text="Crafting rules" Style="{StaticResource Heading}"/>
           </DockPanel>
           <TextBlock x:Name="RuleSummary" Margin="0,10"/>
           <TextBlock x:Name="BundleHint" Text="Signed updates apply across characters. Existing projects pause until reviewed. The original items and spending history stay available." Style="{StaticResource Hint}"/>
           <WrapPanel x:Name="BundleActions" Margin="0,10">
             <Button Content="Check for update" Click="DownloadRules_Click" x:Name="CheckRules"/>
-            <Button Content="Open bundle" Click="ImportRules_Click"/>
-            <Button Content="Roll back" Click="RollbackRules_Click"/>
+            <Button x:Name="OpenRulesBundle" Content="Open bundle" Click="ImportRules_Click"/>
+            <Button x:Name="RollBackRules" Content="Roll back" Click="RollbackRules_Click"/>
           </WrapPanel>
           <TextBlock x:Name="RuleStatus" Foreground="{StaticResource PendingBrush}" Margin="0,8"/>
           <WrapPanel>

@@ -15,6 +15,46 @@ internal static class ToolGuides
     private static GuideStep Tip(FrameworkElement target, string title, string body, bool interactive=false) =>
         new(() => target,title,body,interactive);
 
+    internal static GuideStep[] UpdateSettings(FrameworkElement checks, FrameworkElement resync,
+        FrameworkElement version, FrameworkElement checkApp, bool installed) =>
+    [
+        Tip(checks, "Follow Mobalytics builds", "Waymark can check your saved builds every five minutes. Leave automatic resync off if you want to review changes first."),
+        Tip(resync, "Choose when to resync", "Enable build checks to use this option. Automatic resync downloads changed builds for you. Restart the in-game planner to see the changes."),
+        Tip(version, "Find your Waymark version", installed
+            ? "This is the installed app version. Waymark checks for new releases separately from your saved builds."
+            : "You’re running a local test build. Only an installed copy of Waymark can update itself."),
+        Tip(checkApp, "Check for a release", installed
+            ? "Check for updates downloads a newer release when available. Choose Later in the banner to keep working, or restart when your work is saved."
+            : "In the installed app, this button checks for a release. When one is ready, you can restart or choose Later. This tour leaves your installation alone.")
+    ];
+
+    internal static GuideStep[] UpdateBanner(FrameworkElement message, FrameworkElement restart, FrameworkElement later) =>
+    [
+        Tip(message, "Review the download", "This banner shows the Waymark version ready to install. You can keep using the current version until you restart."),
+        Tip(restart, "Restart when ready", "Save your work and pause any active scans or timers first. Restart to update closes Waymark and applies the download."),
+        Tip(later, "Keep working", "Later hides the banner. Open Settings and choose Check for updates to bring it back. Finishing the tour leaves the choice to you.")
+    ];
+
+    private static GuideStep[] Rules(CraftingView craft)
+    {
+        var steps = new List<GuideStep>
+        {
+            Tip(craft.RuleSummary, "Check your crafting rules", "Review the source and version for this armour slot. The live game patch may differ.")
+        };
+        if (craft.BundleActions.IsVisible)
+        {
+            steps.Add(Tip(craft.CheckRules, "Check for boot rules", "Look for a signed boot rules bundle on the latest release. You can review it before applying it across characters."));
+            steps.Add(Tip(craft.OpenRulesBundle, "Review a local bundle", "Choose a saved .rules.json file. Waymark checks the signature before showing the changes."));
+            if (craft.ApplyRules.IsVisible)
+                steps.Add(Tip(craft.ApplyRules, "Apply reviewed rules", "This switches boot rules across characters. Projects using older rules will need review."));
+            steps.Add(Tip(craft.RollBackRules, "Return to previous rules", "Roll back switches to the previous boot rules if available. It keeps your original items and spending history."));
+        }
+        if (craft.Revalidate.IsVisible)
+            steps.Add(Tip(craft.Revalidate, "Review the project again", "Revalidate updates this project to the active rules and recalculates its plan. Review the new route before crafting."));
+        steps.Add(Tip(craft.CloseRules, "Return to crafting", "Close discards any unapplied bundle. You can reopen Rules and replay this tour at any time."));
+        return steps.ToArray();
+    }
+
     internal static GuideStep[] Gear(GearDashboardView gear) =>
     [
         Tip(gear.Profiles,"Choose your character","Equipment, build and optional league belong to this character."),
@@ -25,6 +65,7 @@ internal static class ToolGuides
 
     internal static GuideStep[] Crafting(CraftingView craft)
     {
+        if (craft.RulesPanel.IsVisible) return Rules(craft);
         if (craft.Tablets.IsVisible) return Tablets(craft.Tablets);
         if (craft.Review.IsVisible) return
         [

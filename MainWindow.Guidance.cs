@@ -126,6 +126,19 @@ public partial class MainWindow
     }
 
     private void Guide_Click(object sender,RoutedEventArgs e)=>VisitDesktop(true);
+    private GuideStep[] UpdateBannerSteps() => ToolGuides.UpdateBanner(AppUpdateBannerText, RestartUpdate, LaterUpdate);
+    private GuideStep[] UpdateSteps() =>
+    [
+        ..ToolGuides.UpdateSettings(CheckUpdatesCheck, AutoResyncCheck, VersionTextBlock, CheckAppUpdateButton, AppUpdater.IsInstalled),
+        ..(AppUpdateBanner.IsVisible ? UpdateBannerSteps() : Array.Empty<GuideStep>())
+    ];
+
+    private void UpdatesTour_Click(object sender, RoutedEventArgs e) =>
+        Guide.Start(UpdateSteps(), _settings.ReduceMotion, SettingsPage);
+
+    private void UpdateBannerTour_Click(object sender, RoutedEventArgs e) =>
+        Guide.Start(UpdateBannerSteps(), _settings.ReduceMotion, AppUpdateBanner);
+
     private void TryPrice_Click(object sender,RoutedEventArgs e)
     {
         _returningTool=true;
@@ -192,7 +205,8 @@ public partial class MainWindow
             Tip(LauncherEditor,"Arrange your tools","Swap positions in Arrange tools. Preview opens a practice launcher, so you can test it without leaving Settings."),
             Tip(DisplaySample,"Preview the display","Try an accent, spacing or contrast setting. Apply display and launcher saves your changes. Undo edits restores the saved choices."),
             Tip(ShortcutEditors,"Set your shortcuts","Press a combination in a shortcut box. Save after checking for conflicts."),
-            Tip(PriceLeaguePicker,"Set the trade league","Keep a shared league or choose a separate one for the active character.")
+            Tip(PriceLeaguePicker,"Set the trade league","Keep a shared league or choose a separate one for the active character."),
+            ..UpdateSteps()
         ] : NavBuilds.IsChecked==true ?
         [
             Tip(BuildNameTextBox,"Name your build","Use a label you will recognize when selecting a character’s build."),
@@ -325,6 +339,17 @@ public partial class MainWindow
             if (_settings.ToursDisabled || !overlay.Trading.IsVisible || overlay.Trading.Touring) return;
             GuideTrading(DesktopHost.Children.Contains(overlay.Trading) ? Guide : overlay.Guide,overlay.Trading);
         };
+        // A refresh can reopen Rules after a bundle change. Only a deliberate
+        // visit or explicit replay should start a tour.
+        var craft = overlay.Crafting;
+        void RulesGuide(bool replay)
+        {
+            if ((!replay && _settings.ToursDisabled) || !craft.RulesPanel.IsVisible) return;
+            var host = DesktopHost.Children.Contains(craft) ? Guide : overlay.Guide;
+            host.Start(ToolGuides.Crafting(craft), _settings.ReduceMotion, craft.RulesPanel);
+        }
+        craft.RulesButton.Click += (_, _) => RulesGuide(false);
+        craft.RulesTour.Click += (_, _) => RulesGuide(true);
         var pages=ToolGuides.Pages(overlay.Crafting);
         foreach (var page in pages)
             page.IsVisibleChanged+=(_,_) =>
@@ -350,7 +375,7 @@ public partial class MainWindow
         var gear = overlay.Dashboard;
         var craft = overlay.Crafting;
         var page = gear.IsVisible ? (FrameworkElement)gear :
-            ToolGuides.Pages(craft).FirstOrDefault(p => p.IsVisible);
+            craft.RulesPanel.IsVisible ? craft.RulesPanel : ToolGuides.Pages(craft).FirstOrDefault(p => p.IsVisible);
         var steps = gear.IsVisible ? ToolGuides.Gear(gear) : ToolGuides.Crafting(craft);
         guide.Start(steps.Where(s=>s.Find()?.IsVisible==true).ToArray(),_settings.ReduceMotion,page);
     }

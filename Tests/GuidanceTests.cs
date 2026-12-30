@@ -147,6 +147,44 @@ public class GuidanceTests
         Assert.Equal(new System.Drawing.Point(-578,430),ItemAnalysisOverlay.NearPointer(bounds,544,650,new(-10,1050)));
     }
 
+    private static void CheckUpdateGuides(Grid shell, Spotlight guide, Action pump)
+    {
+        var checks = new CheckBox();
+        var sync = new CheckBox { IsEnabled = false };
+        var version = new TextBlock { Text = "Waymark" };
+        var check = new Button { Content = "Check" };
+        var message = new TextBlock { Text = "Ready" };
+        var restart = new Button { Content = "Restart" };
+        var later = new Button { Content = "Later" };
+        var panel = new StackPanel { Children = { checks, sync, version, check, message, restart, later } };
+        int clicks = 0;
+        panel.AddHandler(Button.ClickEvent, new RoutedEventHandler((_, _) => clicks++));
+        shell.Children.Insert(0, panel);
+        pump();
+        var local = ToolGuides.UpdateSettings(checks, sync, version, check, false);
+        Assert.Contains("local test build", local[2].Body);
+        var installed = ToolGuides.UpdateSettings(checks, sync, version, check, true);
+        Assert.Contains("installed app", installed[2].Body);
+        var banner = ToolGuides.UpdateBanner(message, restart, later);
+        foreach (var steps in new[] { local, installed.Concat(banner).ToArray(), banner })
+        {
+            guide.Start(steps, true);
+            pump();
+            foreach (var step in steps)
+            {
+                Assert.False(step.Interactive);
+                Assert.Equal(step.Title, guide.Title.Text);
+                guide.Advance();
+                pump();
+            }
+            Assert.False(guide.Active);
+        }
+        Assert.Equal(0, clicks);
+        Assert.False(checks.IsChecked);
+        Assert.False(sync.IsChecked);
+        shell.Children.Remove(panel);
+    }
+
     internal static void CheckWorkflow(App app)
     {
         var mode=app.ShutdownMode;
@@ -202,6 +240,7 @@ public class GuidanceTests
             Assert.Equal(1,calls);
             layer.Stop();
             Assert.False(layer.IsVisible);
+            CheckUpdateGuides(shell,layer,Pump);
             wheel.Open(false); Pump(); Shot("wheel");
             CheckWheelSpacing(wheel);
             wheel.Hide();
@@ -359,6 +398,32 @@ public class GuidanceTests
                 Assert.Null(layer.Page);
                 Assert.Equal(0,scans);
                 Assert.Empty(store.List(character.Id));
+                craft.RulesButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Pump();
+                var rules = ToolGuides.Crafting(craft);
+                Assert.Same(craft.RuleSummary, rules.First().Find());
+                Assert.Same(craft.CloseRules, rules.Last().Find());
+                Assert.Contains(rules, s => s.Find() == craft.CheckRules);
+                Assert.DoesNotContain(rules, s => s.Find() == craft.ApplyRules);
+                Assert.All(rules, s => Assert.False(s.Interactive));
+                var revision = store.ActiveRevision();
+                layer.Start(rules, true, craft.RulesPanel);
+                Pump();
+                layer.Advance(); Pump();
+                Shot("boot-rules-tour");
+                layer.Back.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); Pump();
+                Assert.Equal(rules[0].Title, layer.Title.Text);
+                foreach (var step in rules) { layer.Advance(); Pump(); }
+                Assert.False(layer.Active);
+                Assert.True(craft.RulesPanel.IsVisible);
+                Assert.Equal(revision, store.ActiveRevision());
+                craft.BundleActions.Visibility = Visibility.Collapsed;
+                craft.Revalidate.Visibility = Visibility.Visible;
+                var review = ToolGuides.Crafting(craft);
+                Assert.DoesNotContain(review, s => s.Find() == craft.CheckRules);
+                Assert.Contains(review, s => s.Find() == craft.Revalidate);
+                craft.CloseRules.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Pump();
                 craft.ReviewScan(reviewRaw);
                 Pump();
                 Assert.Contains(ToolGuides.Crafting(craft),s=>s.Find()==craft.Accept);
