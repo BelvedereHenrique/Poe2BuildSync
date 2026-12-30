@@ -1,6 +1,6 @@
 namespace Poe2BuildSync.Services;
 
-internal enum OverlayAction { Analyze, PriceCheck, CraftOfExile, Crafting, Gear, Launcher, Dismiss, Inspect, TradePanel, TradeItem, Stash, Rewards, TrialRelic, TrialMap }
+internal enum OverlayAction { Analyze, PriceCheck, CraftOfExile, Crafting, Gear, Launcher, Dismiss, Inspect, TradePanel, TradeItem, Stash, Rewards, TrialRelic, TrialMap, Campaign }
 
 [Flags]
 internal enum ShortcutModifiers { None = 0, Ctrl = 1, Shift = 2, Alt = 4, Win = 8 }
@@ -19,6 +19,7 @@ internal readonly record struct OverlayShortcut(int Key, ShortcutModifiers Modif
         [OverlayAction.Inspect] = "F8",
         [OverlayAction.TrialRelic] = "F2",
         [OverlayAction.TrialMap] = "F3",
+        [OverlayAction.Campaign] = "F1",
         [OverlayAction.Stash] = "F4",
         [OverlayAction.Rewards] = "F5",
         [OverlayAction.TradePanel] = "F6",

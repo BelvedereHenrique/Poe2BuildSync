@@ -31,6 +31,7 @@
           <RadioButton x:Name="NavTrading" Style="{StaticResource WaymarkNav}" Content="Trading" Tag="&#xE8FD;" GroupName="Nav" Checked="Nav_Checked"/>
           <RadioButton x:Name="NavLoot" Style="{StaticResource WaymarkNav}" Content="Stash &amp; rewards" Tag="&#xE7B8;" GroupName="Nav" Checked="Nav_Checked"/>
           <RadioButton x:Name="NavTrials" Style="{StaticResource WaymarkNav}" Content="Sekhemas" Tag="&#xE8F0;" GroupName="Nav" Checked="Nav_Checked"/>
+          <RadioButton x:Name="NavCampaign" Style="{StaticResource WaymarkNav}" Content="Campaign" Tag="&#xE707;" GroupName="Nav" Checked="Nav_Checked"/>
           <RadioButton x:Name="NavAnalysis" Style="{StaticResource WaymarkNav}" Content="Compare" Tag="&#xE8AB;" GroupName="Nav" Checked="Nav_Checked"/>
           <RadioButton x:Name="NavGear" Style="{StaticResource WaymarkNav}" Content="Gear" Tag="&#xEA18;" GroupName="Nav" Checked="Nav_Checked"/>
           <TextBlock Text="Planning" Margin="20,22,0,8" FontSize="13" FontFamily="{StaticResource SerifFont}" Foreground="{StaticResource GoldBrush}"/>
@@ -129,6 +130,7 @@
     <local:InspectView x:Name="DesktopInspect" Grid.Row="1" Visibility="Collapsed" Margin="24,16"/>
     <local:LootView x:Name="DesktopLoot" Grid.Row="1" Visibility="Collapsed" Margin="24,16"/>
     <local:TrialsView x:Name="DesktopTrials" Grid.Row="1" Visibility="Collapsed" Margin="24,16"/>
+    <local:CampaignView x:Name="DesktopCampaign" Grid.Row="1" Visibility="Collapsed" Margin="24,16"/>
     <!-- Builds page -->
     <Grid x:Name="BuildsPage" Visibility="Collapsed" Grid.Row="1" Margin="28,22,28,12">
       <Grid.RowDefinitions>

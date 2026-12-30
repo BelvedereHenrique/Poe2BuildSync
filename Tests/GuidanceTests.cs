@@ -339,6 +339,7 @@ public class GuidanceTests
             {
                 TradingTests.CheckControls(shell,folder.FullName,Pump,Shot);
                 TrialTests.CheckControls(shell,Pump,Shot);
+                CampaignTests.CheckControls(shell,folder.FullName,Pump,Shot);
                 LootTests.CheckControls(shell,Pump,Shot);
                 var store=new Crafting.ProjectStore(Path.Combine(folder.FullName,"guide.db"));
                 var craft=new CraftingView(store);

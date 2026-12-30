@@ -18,6 +18,8 @@ public partial class MainWindow
         DesktopLoot.TabChanged+=()=>VisitDesktop();
         DesktopTrials.ReplayRequested+=()=>VisitDesktop(true);
         DesktopTrials.PageChanged+=()=>VisitDesktop();
+        DesktopCampaign.ReplayRequested += () => VisitDesktop(true);
+        DesktopCampaign.PageChanged += () => VisitDesktop();
         InitializeLauncherEditor();
         Tour.SkipAll += DisableGuidance;
         Wheel.Selected += page =>
@@ -139,6 +141,11 @@ public partial class MainWindow
         Guide.Stop();
         if (!replay && _settings.ToursDisabled || Tour.IsVisible || _loadingSettings) return;
         _analysisOverlay?.Guide.Stop();
+        if (NavCampaign.IsChecked == true)
+        {
+            DesktopCampaign.StartTour(Guide, _settings.ReduceMotion);
+            return;
+        }
         if (NavTrials.IsChecked==true)
         {
             DesktopTrials.StartTour(Guide,_settings.ReduceMotion);

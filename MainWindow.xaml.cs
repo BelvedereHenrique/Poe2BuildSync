@@ -107,7 +107,7 @@ public partial class MainWindow : Window
     private void UpdateScrolling(double scale)
     {
         var scrollsInternally = PricePage?.Visibility == Visibility.Visible || DesktopInspect?.Visibility == Visibility.Visible ||
-            NavTrading?.IsChecked==true || NavLoot?.IsChecked==true || NavTrials?.IsChecked==true;
+            NavTrading?.IsChecked==true || NavLoot?.IsChecked==true || NavTrials?.IsChecked==true || NavCampaign?.IsChecked==true;
         FrameContent.MinHeight = scrollsInternally ? 0 : 635;
         Shell.HorizontalScrollBarVisibility = Shell.ActualWidth < 1110 * scale
             ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
@@ -504,12 +504,18 @@ public partial class MainWindow : Window
             DesktopLoot.End();
             CloseTrials();
             DesktopTrials.End();
+            ResetCampaign();
             _overlayLifetime.Cancel();
             _analysisOverlay?.Close();
             return;
         }
         // The close button only hides the window; the app keeps running (and checking for updates) in the tray.
         e.Cancel = true;
+        if (NavCampaign.IsChecked == true && _campaign is { Held: true })
+        {
+            Guide.Stop();
+            OpenDesktopCampaign();
+        }
         Hide();
         if (_trayHintShown) return;
         _trayHintShown = true;
@@ -767,6 +773,7 @@ public partial class MainWindow : Window
         CloseLoot();
         DesktopLoot.End();
         ResetTrials();
+        ResetCampaign();
         overlay.Trading.Forget();
         _inspection.Priorities.Use(ActiveProfile.Priorities ??= new());
         _desktopItem = _desktopLeague = null;
@@ -838,11 +845,11 @@ public partial class MainWindow : Window
             _analysisHotkey=new ItemAnalysisHotkey(Dispatcher,IsOverlayShortcutTarget,HandleOverlayShortcut);
             _analysisHotkey.LauncherReleased+=()=>_analysisOverlay?.Wheel.ReleaseSelection();
             _analysisHotkey.StashReleased+=()=>{if(_openingStash || _loot?.View.IsRewards==false) CloseLoot();};
-            _analysisHotkey.TradeReleased+=(target,held)=>{ CloseTrials();CloseLoot();OpenTradeShortcut(target,true,held); };
+            _analysisHotkey.TradeReleased+=(target,held)=>{ _campaignWindow?.Close();CloseTrials();CloseLoot();OpenTradeShortcut(target,true,held); };
             _analysisHotkey.TradePeek+=held=>_analysisOverlay?.PeekTrading(held);
         }
         var entries = OverlayShortcut.Defaults.Keys.ToDictionary(action => action, Shortcut);
-        foreach (var action in new[]{ OverlayAction.Launcher,OverlayAction.Inspect,OverlayAction.TradePanel,OverlayAction.TradeItem,OverlayAction.Stash,OverlayAction.Rewards,OverlayAction.TrialRelic,OverlayAction.TrialMap })
+        foreach (var action in new[]{ OverlayAction.Launcher,OverlayAction.Inspect,OverlayAction.TradePanel,OverlayAction.TradeItem,OverlayAction.Stash,OverlayAction.Rewards,OverlayAction.TrialRelic,OverlayAction.TrialMap,OverlayAction.Campaign })
         {
             if (_settings.OverlayShortcuts.ContainsKey(action.ToString())) continue;
             // Migrate old bindings without taking over a key the player already uses.
@@ -863,6 +870,7 @@ public partial class MainWindow : Window
         _analysisOverlay?.Inspector.SetKey(Shortcut(OverlayAction.Inspect));
         NavInspect.ToolTip=$"Inspect a drop in game with {Shortcut(OverlayAction.Inspect)}";
         NavTrials.ToolTip=$"Hover a relic and press {Shortcut(OverlayAction.TrialRelic)} or open the floor map and press {Shortcut(OverlayAction.TrialMap)}.";
+        NavCampaign.ToolTip = $"Toggle the campaign guide in game with {Shortcut(OverlayAction.Campaign)}.";
         var shortcut = Shortcut(OverlayAction.Analyze);
         var crafting = Shortcut(OverlayAction.Crafting);
         var dashboardShortcut = Shortcut(OverlayAction.Gear);
@@ -874,9 +882,10 @@ public partial class MainWindow : Window
     }
 
     private bool IsOverlayShortcutTarget(OverlayAction action, IntPtr foreground) =>
-        !_exiting && !_changingProfile && (action != OverlayAction.Dismiss || _analysisOverlay?.IsVisible == true || _loot!=null || _trialWindow!=null) &&
+        !_exiting && !_changingProfile && (action != OverlayAction.Dismiss || _analysisOverlay?.IsVisible == true || _loot!=null || _trialWindow!=null || _campaignWindow!=null) &&
         (_analysisOverlay?.OwnsWindow(foreground) == true || ItemAnalysisHotkey.IsGameWindow(foreground) ||
             (action is OverlayAction.Dismiss or OverlayAction.TrialRelic or OverlayAction.TrialMap && _trialWindow?.Owns(foreground)==true) ||
+            (action is OverlayAction.Dismiss or OverlayAction.Campaign && _campaignWindow?.Owns(foreground)==true) ||
             (action is OverlayAction.Dismiss or OverlayAction.Stash or OverlayAction.Rewards && _loot?.Owns(foreground)==true));
 
     private void OpenFromShortcut(IntPtr foreground, bool crafting)

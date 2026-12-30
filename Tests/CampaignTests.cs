@@ -8,6 +8,107 @@ namespace Poe2BuildSync.Tests;
 
 public class CampaignTests : IDisposable
 {
+    internal static void CheckControls(System.Windows.Controls.Grid shell, string path, Action pump, Action<string> shot)
+    {
+        using var session = new CampaignSession(Guid.NewGuid(), "Test league", Path.Combine(path, "campaign"));
+        var view = new CampaignView { Margin = new System.Windows.Thickness(16) };
+        var tour = new Spotlight();
+        shell.Children.Insert(0, view);
+        shell.Children.Add(tour);
+        void Click(System.Windows.Controls.Primitives.ButtonBase control)
+        {
+            Assert.True(control.IsVisible && control.IsEnabled, control.Content?.ToString());
+            control.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            pump();
+        }
+        try
+        {
+            view.Open(session, "Monk", "F1");
+            pump();
+            shot("campaign");
+            view.StartTour(tour, true);
+            pump();
+            Assert.True(tour.Active && session.Touring);
+            tour.Stop();
+            Assert.False(session.Touring);
+            Click(view.Next);
+            Click(view.Back);
+            Assert.Equal(1, session.Run.Position);
+            Click(view.Next);
+            Click(view.Next);
+            Click(view.Sync);
+            view.SyncArea.SelectedItem = CampaignGuide.Areas["g1_town"];
+            pump();
+            Assert.True(view.Candidates.Children.Count > 1);
+            Click((System.Windows.Controls.Button)view.Candidates.Children[0]);
+            Click(view.Confirm);
+            Assert.True(session.Run.Position > 2);
+            Click(view.Undo);
+            Assert.Equal(2, session.Run.Position);
+            session.Assign("WaymarkTest", true);
+            var log = Path.Combine(path, "Client.txt");
+            File.WriteAllText(log, "");
+            session.Connect(log);
+            Click(view.Sync);
+            view.SyncArea.SelectedItem = CampaignGuide.Areas["g1_town"];
+            pump();
+            Click((System.Windows.Controls.Button)view.Candidates.Children[0]);
+            session.Observe(new AreaGenerated("g1_4", 4, "11"));
+            Click(view.Confirm);
+            Assert.Equal(2, session.Run.Position);
+            Assert.Contains("area changed", view.Feedback.Text);
+            Click(view.Next);
+            session.Disconnect(true);
+            Click(view.TrackingTab);
+            view.Level.Text = "2";
+            Click(view.SetLevel);
+            Assert.Equal(2, session.Data.Level);
+            Click(view.Repeat);
+            Assert.Contains(ObjectiveKind.Loot, session.Data.Hidden);
+            shot("campaign-tracking");
+            Click(view.GuideTab);
+            Assert.NotNull(session.Data.Draft);
+            view.StartTour(tour, true);
+            pump();
+            for (int i = 0; i < 4; i++) { tour.Advance(); pump(); }
+            Assert.False(tour.Active);
+            Click(view.Add);
+            view.EditTitle.Text = "Test the draft";
+            Click(view.AddTask);
+            Assert.Equal("Test the draft", session.Data.Draft!.Steps[3].Title);
+            Assert.NotEqual("Test the draft", session.Run.Guide.Steps[3].Title);
+            shot("campaign-editor");
+            Click(view.Activate);
+            Click(view.Confirm);
+            Assert.Equal(2, session.Run.Position);
+            Assert.Single(session.Data.History);
+            Click(view.TimerButton);
+            Click(view.SplitsTab);
+            Click(view.RunButton);
+            Assert.Equal(ClockMode.Paused, session.Run.Mode);
+            shot("campaign-splits");
+            view.Open(session, "Monk", "F1", true);
+            view.Width = 378;
+            view.Height = 402;
+            pump();
+            shot("campaign-compact");
+            Assert.True(view.Next.IsVisible);
+            Assert.True(view.CompactXp.IsVisible);
+            view.StartTour(tour, true);
+            pump();
+            Assert.True(tour.Active);
+            for (int i = 0; i < 4; i++) { tour.Advance(); pump(); }
+            Assert.False(tour.Active);
+        }
+        finally
+        {
+            tour.Stop();
+            view.End();
+            shell.Children.Remove(view);
+            shell.Children.Remove(tour);
+        }
+    }
+
     private readonly string _directory = Directory.CreateTempSubdirectory().FullName;
     private readonly Guid _profile = Guid.NewGuid();
     private const string Prefix = "2026/12/30 13:15:00 1557664 cff94598 [INFO Client 6132] ";
@@ -15,6 +116,61 @@ public class CampaignTests : IDisposable
     private long _time;
     private CampaignSession Open(string league = "Test") => new(_profile, league, _directory, () => _time);
     public void Dispose() => Directory.Delete(_directory, true);
+
+    [Fact]
+    public void TimerArmsOnFirstAreaAndWillNotOverrideManualPause()
+    {
+        using var session = Open();
+        File.WriteAllText(Log, "");
+        session.Assign("Test", true);
+        session.Connect(Log);
+        session.Run.Mode = ClockMode.Armed;
+        session.Run.HideoutPause = true;
+        session.Observe(new AreaGenerated("g1_1", 1, "1"));
+        Assert.Equal(ClockMode.Running, session.Run.Mode);
+        _time = 3000;
+        session.Observe(new AreaGenerated("hideout", 60, "2"));
+        Assert.Equal(ClockMode.Away, session.Run.Mode);
+        _time = 6000;
+        session.Observe(new AreaGenerated("g1_1", 1, "3"));
+        Assert.Equal(ClockMode.Running, session.Run.Mode);
+        session.Run.Pause(_time);
+        session.Observe(new AreaGenerated("hideout", 60, "4"));
+        session.Observe(new AreaGenerated("g1_1", 1, "5"));
+        Assert.Equal(ClockMode.Paused, session.Run.Mode);
+        Assert.Equal(3000, session.Run.Time(_time));
+        session.Pulse();
+        session.Run.Start(_time);
+        _time += 40000;
+        session.Pulse();
+        Assert.Equal(ClockMode.Paused, session.Run.Mode);
+        Assert.Equal(3000, session.Run.Time(_time));
+        session.Run.Correct(1000);
+        Assert.Equal(4000, session.Run.Time(_time));
+    }
+
+    [Fact]
+    public void ManualStepsAndLevelConflictsNeedConfirmation()
+    {
+        using var session = Open();
+        File.WriteAllText(Log, "");
+        session.Assign("Test", true);
+        session.Connect(Log);
+        var guide = CampaignGuide.Default.Draft();
+        guide.Steps[0].Manual = true;
+        session.NewRun(guide, 0);
+        session.SetLevel(32);
+        session.Observe(new LevelChanged("Test", 4));
+        Assert.Equal(32, session.Data.Level);
+        Assert.Equal(4, session.SuggestedLevel);
+        session.SetLevel(4);
+        Assert.Null(session.SuggestedLevel);
+        session.Observe(new AreaGenerated("g1_town", 1, "1"));
+        Assert.Equal(0, session.Run.Position);
+        Assert.True(session.Run.Advance(0));
+        session.Observe(new AreaGenerated("g1_town", 1, "2"));
+        Assert.Equal(1, session.Run.Position);
+    }
 
     [Fact]
     public void RouteIsLinearAndOnlyGuideDataIsPortable()

@@ -25,6 +25,7 @@ public partial class MainWindow
                 OverlayAction.Inspect => "Inspect item or refresh pinned copy",
                 OverlayAction.TrialRelic => "Inspect a relic at the Sekhemas altar",
                 OverlayAction.TrialMap => "Open the Sekhemas floor planner",
+                OverlayAction.Campaign => "Show or hide the campaign guide",
                 OverlayAction.Stash => "Show stash prices or hold to peek",
                 OverlayAction.Rewards => "Read visible Runic Remnant rewards",
                 OverlayAction.TradePanel => "Trading sidebar or calibrated screen check",
@@ -92,6 +93,18 @@ public partial class MainWindow
 
     private void HandleOverlayShortcut(OverlayAction action, IntPtr foreground)
     {
+        if (action == OverlayAction.Campaign)
+        {
+            ToggleCampaign(foreground);
+            return;
+        }
+        if (action == OverlayAction.Dismiss && _campaignWindow is { } campaign)
+        {
+            if (campaign.Guide.Active) campaign.Guide.Stop();
+            else if (!campaign.View.Escape()) campaign.Close();
+            return;
+        }
+        _campaignWindow?.Close();
         if (action is OverlayAction.TrialRelic or OverlayAction.TrialMap)
         {
             ShowTrials(foreground,action==OverlayAction.TrialRelic);

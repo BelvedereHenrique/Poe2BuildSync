@@ -35,6 +35,8 @@ internal sealed class CampaignSession : IDisposable
     private bool _identified;
     private bool _pending;
     private bool _dirty;
+    private long? _draftDue;
+    internal long AreaVersion { get; private set; }
     internal CampaignCharacter Data { get; private set; }
     internal CampaignRun Run => Data.Run;
     internal long Now => _clock();
@@ -119,7 +121,8 @@ internal sealed class CampaignSession : IDisposable
     }
 
     internal string Scope => Data.Group.Length > 0 && Data.League.Length > 0 ? Data.Group : Data.Profile.ToString("N");
-    private string Claim(Objective obj) => JsonSerializer.Serialize(new[] { "PC", Data.League, Scope, Run.Guide.Id, obj.Id });
+    private string Claim(Objective obj) => JsonSerializer.Serialize(new[] { "PC", Data.League,
+        Data.Group.Length > 0 && Data.League.Length > 0 ? "group" : "profile", Scope, Run.Guide.Id, obj.Id });
     internal bool Done(Objective obj) => obj.Kind == ObjectiveKind.League ? _book.Claims.Contains(Claim(obj)) : Run.Checked.Contains(obj.Id);
     internal void Toggle(Objective obj)
     {
@@ -155,6 +158,7 @@ internal sealed class CampaignSession : IDisposable
 
     private void ClearArea()
     {
+        AreaVersion++;
         Zone = "";
         ZoneLevel = null;
         SuggestedLevel = null;
@@ -209,6 +213,7 @@ internal sealed class CampaignSession : IDisposable
                 return;
             case AreaGenerated area when _identified:
                 bool moved = area.Area != Zone;
+                if (moved) AreaVersion++;
                 Zone = area.Area;
                 ZoneLevel = area.Level;
                 if (area.Area.Contains("hideout", StringComparison.OrdinalIgnoreCase) && Run.HideoutPause)
@@ -268,12 +273,15 @@ internal sealed class CampaignSession : IDisposable
             }
         }
         if (redraw) Save();
-        else if (now - _lastSave >= 15000 && (_dirty || Run.Mode == ClockMode.Running)) Save(false);
+        else if (_draftDue <= now || now - _lastSave >= 15000 && (_dirty || Run.Mode == ClockMode.Running)) Save(false);
         Tick?.Invoke();
     }
 
+    internal void DraftChanged() => _draftDue = Now + 400;
+
     internal void Save(bool redraw = true)
     {
+        _draftDue = null;
         Run.Checkpoint(Now);
         try
         {

@@ -115,6 +115,9 @@ public partial class MainWindow
         if (DesktopTrials.Visibility==Visibility.Visible && sender!=NavTrials) DesktopTrials.End();
         DesktopTrials.Visibility=sender==NavTrials ? Visibility.Visible : Visibility.Collapsed;
         if (sender==NavTrials) OpenDesktopTrials();
+        if (DesktopCampaign.Visibility == Visibility.Visible && sender != NavCampaign) DesktopCampaign.End();
+        DesktopCampaign.Visibility = sender == NavCampaign ? Visibility.Visible : Visibility.Collapsed;
+        if (sender == NavCampaign) OpenDesktopCampaign();
         UpdateScrolling(_settings.InterfaceSize / 100d);
         DesktopHost.Visibility = gear || crafting || trading ? Visibility.Visible : Visibility.Collapsed;
         if (sender == NavHome) UpdateHome();

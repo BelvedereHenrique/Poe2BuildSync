@@ -86,6 +86,7 @@ public partial class MainWindow
             CloseLoot();
             DesktopLoot.End();
             ResetTrials();
+            ResetCampaign();
         }
         if (_analysisOverlay is { } overlay) await RefreshCraftingLeagueAsync(overlay);
     }
