@@ -122,3 +122,12 @@ The chance that the resale value after crafting, less the consumables spent, fal
 
 **Proposed spend**\
 The materials and quantities suggested for the most recent attempt, awaiting the player's confirmation or correction. Only **confirmed spend** counts toward the **crafting budget**.
+
+**Crafting sandbox**\
+A virtual copy of the item for trying currencies and comparing results. Its rolls and costs stay separate from the player's actual item and **confirmed spend**.
+
+**Branch**\
+An alternative sequence of actions and outcomes from an earlier state of the same item. Returning to that state leaves the other branches available.
+
+**Trial**\
+One attempt to follow a chosen strategy from the starting item. An attempt that cannot complete a required step still counts toward the total.

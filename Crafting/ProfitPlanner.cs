@@ -4,7 +4,10 @@ internal sealed record SaleScenario(SaleFamily Target, int Minimum, decimal Sell
     decimal Salvage, decimal Budget, IReadOnlyDictionary<string,decimal> Costs,bool Cautious=false);
 internal sealed record SaleOutcome(double Hit, double Spend, double Net, double Loss, double Worst, double Score);
 internal sealed record SaleBranch(string Roll, string Next, double Chance);
-internal sealed record SalePlan(string Action, decimal FirstCost, SaleOutcome Outcome, SaleBranch[] Branches);
+internal sealed record SalePlan(string Action, decimal FirstCost, SaleOutcome Outcome, SaleBranch[] Branches)
+{
+    internal required Func<ForgeItem,CraftMethod?> FollowUp { get; init; }
+}
 internal sealed record SaleReport(SalePlan[] Plans, string[] Missing, int OverBudget)
 {
     internal SalePlan? Best => Plans.FirstOrDefault(p=>p.Outcome.Score>1e-8);
@@ -29,6 +32,7 @@ internal sealed class ProfitPlanner
     private readonly HashSet<string> _missing=[];
     private readonly Dictionary<(State,string,decimal),(string Action,SaleOutcome Value)> _memo=[];
     private readonly ulong _target;
+    private readonly Dictionary<string,ulong> _blocked;
     private int _overBudget;
 
     internal static IEnumerable<CraftMethod> Methods(SalePool pool)
@@ -73,6 +77,7 @@ internal sealed class ProfitPlanner
         _target=1UL<<index;
         var masks=pool.Families.Select(f=>pool.Families.Select((g,i)=>
             f.Groups.Intersect(g.Groups).Any() ? 1UL<<i : 0UL).Aggregate((x,y)=>x|y)).ToArray();
+        _blocked=pool.Families.Select((f,i)=>(f.Id,Mask:masks[i])).ToDictionary(x=>x.Id,x=>x.Mask);
         foreach (var method in Methods(pool))
         {
             if (method.From==pool.Rarity && (method.Side=="prefix" && pool.Prefixes>=pool.Limit ||
@@ -116,10 +121,23 @@ internal sealed class ProfitPlanner
             var branches=new Dictionary<(string Roll,string Next),double>();
             if (Evaluate(initial,action,_sale.Budget,true,branches) is not {} result || result.Hit==0) continue;
             plans.Add(new(action.Name,action.Cost,result,branches
-                .Select(b=>new SaleBranch(b.Key.Roll,b.Key.Next,b.Value)).OrderByDescending(b=>b.Chance).ToArray()));
+                .Select(b=>new SaleBranch(b.Key.Roll,b.Key.Next,b.Value)).OrderByDescending(b=>b.Chance).ToArray())
+                {FollowUp=item=>Follow(action,item)});
         }
         return new(plans.OrderByDescending(p=>p.Outcome.Score).ThenBy(p=>p.Outcome.Loss)
             .ThenBy(p=>p.Outcome.Spend).ToArray(),_missing.Order().ToArray(),_overBudget);
+    }
+
+    // Reuse the exact decision made after observing the first roll, including
+    // all blocked groups. The displayed branch names alone can be ambiguous.
+    private CraftMethod? Follow(Choice first,ForgeItem item)
+    {
+        if (first.Method.Draws>=4 || first.Method.To!=item.Rarity) return null;
+        ulong blocked=0;
+        foreach (var mod in item.Mods) blocked|=_blocked.GetValueOrDefault(mod.Id);
+        var state=new State(blocked,item.Count(true),item.Count(false),item.Hits(_sale.Target.Id,_sale.Minimum));
+        if (!_memo.TryGetValue((state,item.Rarity,_sale.Budget-first.Cost),out var decision)) return null;
+        return _actions.GetValueOrDefault(item.Rarity)?.FirstOrDefault(a=>a.Name==decision.Item1)?.Method;
     }
 
     private SaleOutcome Stop(bool hit,decimal left)

@@ -706,6 +706,7 @@ public partial class MainWindow : Window
         {
             if (DesktopHost.Children.Contains(overlay.Dashboard)) NavCrafting.IsChecked = true;
             else OpenCrafting(overlay.DashboardAnchor);
+            overlay.Crafting.ShowPlanner();
             overlay.Crafting.Import(guide);
         };
         overlay.Crafting.Profit.LastCheck=()=>_recent.FirstOrDefault()?.Raw ?? DesktopPrice.ItemCopy;

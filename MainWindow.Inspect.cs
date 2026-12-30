@@ -32,6 +32,7 @@ public partial class MainWindow
         {
             if (overlay!=null) OpenCrafting(overlay.DashboardAnchor);
             else NavCrafting.IsChecked=true;
+            GetOverlay().Crafting.ShowPlanner();
             GetOverlay().Crafting.ReviewScan(item.Raw);
         };
         view.ProfitRequested+=item=>

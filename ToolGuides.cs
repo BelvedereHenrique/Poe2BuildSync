@@ -9,7 +9,8 @@ internal static class ToolGuides
     internal static FrameworkElement[] Pages(CraftingView craft) =>
     [
         craft.StartPage, craft.Workbench, craft.Lab, craft.ActionPage, craft.RoutePage,
-        craft.MethodPage, craft.Review, craft.Profit, craft.Tablets.Gallery, craft.Tablets.Report
+        craft.MethodPage, craft.Review, craft.Profit.Intro, craft.Profit.Bench, craft.Profit.Workspace,
+        craft.Tablets.Gallery, craft.Tablets.Report
     ];
 
     private static GuideStep Tip(FrameworkElement target, string title, string body, bool interactive=false) =>
@@ -72,10 +73,19 @@ internal static class ToolGuides
             var p=craft.Profit;
             return [
                 Tip(p.ImportBar,"Start with a base","Paste an advanced item copy or reuse your last inspection or price check. Scanning uses your configured shortcut."),
-                Tip(p.Example,"Try the numbers","Choose Try a sample craft for an offline example. Read the expected gain and loss risk before spending.",true),
+                Tip(p.MagicExample,"Try an essence","Start with an example magic amulet and try a virtual upgrade. Both examples work offline.",true),
+                Tip(p.Example,"Improve a rare","Try a multi-step plan, or explore a replacement. Importing your own supported item saves a draft and checks comparable listings.",true),
+                Tip(p.Saved,"Pick up a craft","Resume restores the saved rolls and checks fresh asking prices for the original item.",true),
+                Tip(p.AffixList,"Follow the item","Green shows new rolls. Crossed out modifiers were removed. See before compares the last two states.",true),
+                Tip(p.Suggestion,"Check the forecast","Average gain compares crafting with selling now. Loss risk measures the chance of doing worse. Unknown means the evidence is incomplete.",true),
+                Tip(p.Method,"Choose a currency","Choose a currency or an omen combination. A red warning means a modifier will be lost.",true),
+                Tip(p.TryRoll,"Simulate a step","Roll once to update the virtual item. No game items or currency are changed.",true),
+                Tip(p.Repeat,"Test your path","Test plan adapts to the first roll. Test sequence repeats your steps and selected currency. Blocked attempts count as misses.",true),
+                Tip(p.Timeline,"Branch from a step","Undo and roll again. The arrow links keep earlier branches available.",true),
+                Tip(p.SwitchMode,"Tune the forecast","Advanced lets you change the target, optional budget, asking prices and sale filters for the original item.",true),
                 Tip(p.TargetGroup,"Pick a sale target","Choose one new affix and the weakest roll you would accept. The pool excludes blocked groups.",true),
                 Tip(p.Scope,"Match the market","Adjust the item levels, seller count and existing rolls. Check market compares the current item with a finished rare."),
-                Tip(p.Values,"Account for misses","Set a resale estimate for a miss and a hard limit on currency spending. Blank currency costs exclude actions.",true),
+                Tip(p.Values,"Account for misses","Set a resale estimate for a miss. Leave the budget blank for no cap. Missing costs keep a method out of the ranking.",true),
                 Tip(p.Rolls,"Check the odds","Explore the eligible rolls and compare currency grades before spending. Checking odds does not contact trade.",true),
                 Tip(p.Solve,"Compare your options","Recalculate locally to see the best first action and what to do after each outcome. Selling now costs nothing.",true),
                 Tip(p.Back,"Return to your projects","The profit calculator leaves your saved armour projects unchanged.")

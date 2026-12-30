@@ -17,8 +17,10 @@
   <DockPanel Background="{StaticResource ContentBrush}">
     <Border DockPanel.Dock="Top" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Background="{StaticResource HeaderBrush}" Padding="14,9,10,9">
       <DockPanel>
-        <Button Content="‹  Planner" Click="Back_Click" x:Name="Back" ToolTip="Return to your armour projects"/>
-        <TextBlock Text="Craft for profit" Style="{StaticResource Title}" VerticalAlignment="Center" Margin="9,0"/>
+        <TextBlock Text="Craft for profit" Style="{StaticResource Title}" VerticalAlignment="Center" Margin="0,0,18,0"/>
+        <Button Content="Armour planner" Click="Back_Click" x:Name="Back" ToolTip="Open armour projects or start from scratch"/>
+        <Button Content="New item" x:Name="NewItem" Click="NewItem_Click" Visibility="Collapsed"/>
+        <Button Content="Advanced" x:Name="SwitchMode" Click="Mode_Click" Visibility="Collapsed"/>
         <TextBlock x:Name="LeagueName" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" HorizontalAlignment="Right"
                    VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
       </DockPanel>
@@ -34,38 +36,138 @@
       </DockPanel>
     </Border>
     <WrapPanel x:Name="ImportBar" DockPanel.Dock="Top" Margin="14,10,8,10">
+      <Button x:Name="Scan" Content="Scan in game" Style="{DynamicResource PrimaryButton}" Click="Scan_Click"/>
       <Button x:Name="Paste" Content="Paste item" Click="Paste_Click" ToolTip="Paste advanced item text from your clipboard"/>
-      <Button x:Name="Scan" Content="Scan in game" Click="Scan_Click"/>
       <Button x:Name="Inspected" Content="Last inspection" Click="Inspected_Click"/>
       <Button x:Name="CheckedItem" Content="Last price check" Click="Checked_Click"/>
     </WrapPanel>
     <Grid>
       <ScrollViewer x:Name="Intro" VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="16,4,16,16" MaxWidth="880">
+        <StackPanel Margin="16,8,16,16" MaxWidth="900">
           <Border Background="{StaticResource FeatureBrush}" BorderBrush="{StaticResource GoldDimBrush}" BorderThickness="1" ClipToBounds="True">
             <Grid>
               <Control Template="{DynamicResource CompassArtwork}" IsHitTestVisible="False" Focusable="False"/>
-              <StackPanel Margin="24,22,195,22" HorizontalAlignment="Left">
-                <TextBlock Text="Sell now or roll again?" Style="{StaticResource Title}" FontSize="27"/>
-                <TextBlock Text="Start with an item you own. Compare its asking price with the value of a finished rare, including what you could lose on a miss." Margin="0,9,0,16" MaxWidth="450" TextWrapping="Wrap"/>
-                <Button x:Name="Example" Content="Try a sample craft" Click="Example_Click" HorizontalAlignment="Left" Style="{DynamicResource PrimaryButton}"/>
+              <StackPanel Margin="24,22,190,22" HorizontalAlignment="Left">
+                <TextBlock Text="Try a craft before you spend" Style="{StaticResource Title}" FontSize="26"/>
+                <TextBlock Text="Roll a virtual item, undo a miss and compare paths." Margin="0,9,0,16" MaxWidth="400"/>
+                <WrapPanel>
+                  <Button x:Name="MagicExample" Content="Magic  →  Rare" Click="MagicExample_Click" Style="{DynamicResource PrimaryButton}" Margin="0,0,8,4"/>
+                  <Button x:Name="Example" Content="Improve a rare" Click="Example_Click" Margin="0,0,0,4"/>
+                </WrapPanel>
               </StackPanel>
             </Grid>
           </Border>
-          <Grid Margin="6,24,6,6">
-            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="26"/><ColumnDefinition/></Grid.ColumnDefinitions>
-            <StackPanel>
-              <TextBlock Style="{StaticResource Title}" FontSize="18" Text="Choose a sale target"/>
-              <TextBlock Style="{StaticResource Note}" Text="Pick one extra modifier and its minimum tier. Match existing rolls and item levels to narrow the trade searches."/>
-            </StackPanel>
-            <StackPanel Grid.Column="2">
-              <TextBlock Style="{StaticResource Title}" FontSize="18" Text="See when to stop"/>
-              <TextBlock Style="{StaticResource Note}" Text="Compare up to two currency actions. Check the expected gain, loss risk and next move for each outcome."/>
-            </StackPanel>
-          </Grid>
-          <TextBlock Style="{StaticResource Note}" Margin="6,12,6,0" Text="Importing gear loads community weights from Craft of Exile. Only Check market sends filters to trade. No currency is spent in game."/>
+          <StackPanel x:Name="Saved" Margin="4,20,4,0" Visibility="Collapsed">
+            <TextBlock Text="Resume craft" Style="{StaticResource Title}" FontSize="18" Margin="0,0,0,8"/>
+            <DockPanel>
+              <Button Content="Resume" DockPanel.Dock="Right" x:Name="Resume" Click="Resume_Click" Margin="8,0,0,0"/>
+              <ComboBox x:Name="DraftPicker" Style="{DynamicResource Picker}" AutomationProperties.Name="Saved crafts"/>
+            </DockPanel>
+          </StackPanel>
+          <TextBlock Text="Start from scratch" Style="{StaticResource Title}" Margin="4,22,4,5" FontSize="18"/>
+          <Button Content="Plan armour" Click="Back_Click" Margin="4,4,4,12" HorizontalAlignment="Left"/>
+          <TextBlock Style="{StaticResource Note}" Margin="4,10,4,0" Text="Importing saves a local draft and checks trade for comparable items. The sandbox example runs offline."/>
         </StackPanel>
       </ScrollViewer>
+      <Grid x:Name="Bench" Visibility="Collapsed">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="46*"/><ColumnDefinition Width="54*"/></Grid.ColumnDefinitions>
+        <Border Background="{StaticResource PanelBrush}" BorderThickness="0,0,1,0" BorderBrush="{StaticResource LineBrush}">
+          <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="16,14,16,12">
+              <DockPanel>
+                <Button x:Name="Before" DockPanel.Dock="Right" Content="See before" Click="Before_Click" Padding="10,4" Margin="4,0,0,0"/>
+                <TextBlock x:Name="PreviewName" Style="{StaticResource Note}" VerticalAlignment="Center"/>
+              </DockPanel>
+              <Border Margin="0,10,0,10" Background="#171614" BorderBrush="#806240" BorderThickness="1">
+                <StackPanel>
+                  <Border BorderBrush="#654E34" BorderThickness="0,0,0,1" Padding="8,9">
+                    <Border.Background>
+                      <LinearGradientBrush EndPoint="1,0">
+                        <GradientStop Color="#423422"/><GradientStop Color="#211F1B" Offset="1"/>
+                      </LinearGradientBrush>
+                    </Border.Background>
+                    <DockPanel>
+                      <Grid Width="76" Height="76" Margin="0,0,8,0">
+                        <Ellipse Fill="#161413" Stroke="#977952" Margin="3"/>
+                        <Ellipse Stroke="#725532" StrokeDashArray="1 3"/>
+                        <Viewbox x:Name="Gem" Margin="9">
+                          <Canvas Width="62" Height="62">
+                            <Path Data="M5 10 Q28 0 42 13 Q56 24 46 37 M6 10 Q28 15 31 25" Stroke="#E8C994" StrokeThickness="2" StrokeDashArray="2 1"/>
+                            <Path Data="M23 18 L28 12 35 12 41 18 37 26 25 26 Z M11 34 L18 22 31 18 45 22 51 35 47 49 31 60 15 49 Z" Fill="#695035" Stroke="#EDC787" StrokeThickness="2"/>
+                            <Path Data="M14 35 L20 25 31 21 43 26 48 36 44 47 31 55 18 47 Z" Stroke="#FFE2AC" StrokeThickness="1.5">
+                              <Path.Fill>
+                                <RadialGradientBrush GradientOrigin=".32,.26" RadiusX=".68" RadiusY=".7">
+                                  <GradientStop Color="White"/><GradientStop Color="#84DBFF" Offset=".12"/><GradientStop Color="#2763C1" Offset=".5"/><GradientStop Color="#0E183D" Offset=".86"/><GradientStop Color="#6086DC" Offset="1"/>
+                                </RadialGradientBrush>
+                              </Path.Fill>
+                            </Path>
+                            <Path Data="M14 35 L23 32 31 21 40 33 48 36 38 44 31 55 23 43 Z M23 32 L40 33 38 44 23 43 Z" Stroke="#77DAFFFF" StrokeThickness=".8"/>
+                            <Path Data="M23 24 L25 30 31 32 25 33 23 39 22 33 16 32 22 30Z" Fill="#FEFFF4"/>
+                          </Canvas>
+                        </Viewbox>
+                        <TextBlock x:Name="Fallback" Text="◇" Foreground="{StaticResource GoldBrush}" VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="32"/>
+                        <Image x:Name="BaseArt" Stretch="Uniform" Margin="9" RenderOptions.BitmapScalingMode="HighQuality"/>
+                      </Grid>
+                      <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="ForgeName" Style="{StaticResource Title}"/>
+                        <TextBlock x:Name="ForgeBase" Style="{StaticResource Note}" Margin="0,3,0,0"/>
+                      </StackPanel>
+                    </DockPanel>
+                  </Border>
+                  <StackPanel x:Name="AffixList" Margin="14,8,12,12"/>
+                </StackPanel>
+              </Border>
+              <DockPanel Margin="0,2,0,7">
+                <Button x:Name="UndoRoll" DockPanel.Dock="Right" Content="↶  Undo" Click="Undo_Click" Padding="10,5" Margin="6,0,0,0" ToolTip="Return to the previous item. Your other rolls are kept."/>
+                <TextBlock x:Name="VirtualCost" VerticalAlignment="Center"/>
+              </DockPanel>
+              <WrapPanel x:Name="Timeline"/>
+              <TextBlock x:Name="HistoryHint" Style="{StaticResource Note}"/>
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="20,16,18,14">
+            <TextBlock Text="Crafting sandbox" Style="{StaticResource Title}" FontSize="24"/>
+            <TextBlock x:Name="Origin" Style="{StaticResource Note}"/>
+            <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="0,8,0,14">
+              <StackPanel>
+                <TextBlock x:Name="Aim" Foreground="{StaticResource GoldBrush}" FontWeight="SemiBold"/>
+                <TextBlock x:Name="Suggestion" FontSize="18" FontWeight="SemiBold" Margin="0,8,0,4"/>
+                <TextBlock x:Name="Reason" Style="{StaticResource Note}"/>
+                <UniformGrid x:Name="Figures" Columns="3" Margin="0,6,0,0">
+                  <StackPanel><TextBlock Text="Avg. cost" Style="{StaticResource Note}"/><TextBlock x:Name="AvgCost" FontSize="18"/></StackPanel>
+                  <StackPanel><TextBlock Text="Avg. gain" Style="{StaticResource Note}"/><TextBlock x:Name="AvgGain" FontSize="18"/></StackPanel>
+                  <StackPanel><TextBlock Text="Loss risk" Style="{StaticResource Note}"/><TextBlock x:Name="Risk" FontSize="18"/></StackPanel>
+                </UniformGrid>
+                <Grid x:Name="RiskBar" Background="{StaticResource LineBrush}" Height="4" Margin="0,10,0,0">
+                  <Grid.ColumnDefinitions><ColumnDefinition x:Name="RiskFill"/><ColumnDefinition x:Name="RiskRest"/></Grid.ColumnDefinitions>
+                  <Border Background="{Binding Foreground,ElementName=Risk}"/>
+                </Grid>
+              </StackPanel>
+            </Border>
+            <TextBlock Text="Try a currency" FontWeight="SemiBold" Margin="0,14,0,5"/>
+            <DockPanel>
+              <Grid Width="50" Height="50" Margin="0,0,10,0">
+                <Ellipse Stroke="{StaticResource GoldDimBrush}" Fill="#272019"/>
+                <Path x:Name="Sigil" Data="M20 0L26 14 40 20 26 26 20 40 14 26 0 20 14 14Z M20 9L25 20 20 31 15 20Z" Stroke="#EFC484" Fill="#795F3F" Stretch="Uniform" Margin="7"/>
+                <Image x:Name="CurrencyArt" Margin="3" RenderOptions.BitmapScalingMode="HighQuality"/>
+              </Grid>
+              <ComboBox x:Name="Method" VerticalAlignment="Center" Style="{DynamicResource Picker}" SelectionChanged="Method_Changed"
+                        AutomationProperties.Name="Sandbox currency" DisplayMemberPath="Label" ToolTip="{Binding SelectedItem.Label,RelativeSource={RelativeSource Self}}"/>
+            </DockPanel>
+            <TextBlock x:Name="ActionEffect" Style="{StaticResource Note}" Margin="0,8,0,12"/>
+            <WrapPanel>
+              <Button x:Name="TryRoll" Content="Simulate roll" Click="TryRoll_Click" Style="{DynamicResource PrimaryButton}" Margin="0,0,6,5"/>
+              <Button x:Name="Repeat" Content="Run 1,000 trials" Click="Repeat_Click" Margin="0,0,0,5"/>
+            </WrapPanel>
+            <StackPanel x:Name="Trials" Margin="0,4,0,2"/>
+            <Expander x:Name="OtherPaths" Header="Alternatives and unknowns" Margin="0,7,0,0">
+              <StackPanel x:Name="Alternatives"/>
+            </Expander>
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
       <Grid x:Name="Workspace" Visibility="Collapsed">
         <Grid.ColumnDefinitions><ColumnDefinition Width="39*" MinWidth="280" MaxWidth="438"/><ColumnDefinition Width="61*"/></Grid.ColumnDefinitions>
         <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,1,0">
@@ -106,10 +208,9 @@
                 <StackPanel Margin="0,0,6,0"><TextBlock Text="Sell now" FontSize="13"/><TextBox x:Name="Sell" Tag="Auto" AutomationProperties.Name="Sell now in Ex"/></StackPanel>
                 <StackPanel Margin="0,0,6,0"><TextBlock Text="On hit" FontSize="13"/><TextBox x:Name="Hit" Tag="Auto" AutomationProperties.Name="Finished value in Ex"/></StackPanel>
                 <StackPanel Margin="0,0,6,0"><TextBlock Text="On miss" FontSize="13"/><TextBox x:Name="Miss" Text="0" AutomationProperties.Name="Resale after a miss in Ex"/></StackPanel>
-                <StackPanel><TextBlock Text="Spend cap" FontSize="13"/><TextBox x:Name="Budget" Text="20" AutomationProperties.Name="Maximum spend in Ex"/></StackPanel>
+                <StackPanel><TextBlock Text="Budget" FontSize="13"/><TextBox x:Name="Budget" Tag="No cap" AutomationProperties.Name="Optional maximum spend in Ex"/></StackPanel>
               </UniformGrid>
               <TextBlock x:Name="PriceHint" Style="{StaticResource Note}"/>
-              <CheckBox x:Name="Cautious" Checked="RiskChanged" Unchecked="RiskChanged" Content="Cautious   ·   Count losses twice when ranking paths"/>
             </StackPanel>
             <StackPanel x:Name="Decision" Margin="0,8,0,0"/>
             <Expander x:Name="Rolls" Header="Explore roll odds" Margin="0,8,0,0" Expanded="Rolls_Expanded">

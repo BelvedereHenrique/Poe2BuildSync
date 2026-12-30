@@ -18,6 +18,12 @@ internal sealed record ForgeTrial(int Hits,int Blocked,int Count);
 internal sealed class ForgeRules(ForgeItem initial,SaleFamily[] families,SaleGrant[] grants)
 {
     internal ForgeItem Initial => initial;
+    internal SaleFamily[] OpenFamilies()=>Available(initial,BootActions.Exalt).ToArray();
+    internal bool Blocked(ForgeItem item,SaleFamily goal)=>item.Count(goal.Prefix)>=3 ||
+        item.Mods.Any(m=>_byId[m.Id].Groups.Intersect(goal.Groups).Any());
+    internal IEnumerable<string> Materials()=>_actions
+        .Where(m=>initial.Rarity=="Normal" || m.From==initial.Rarity || m.From=="Rare")
+        .SelectMany(m=>m.Materials).Distinct();
     private readonly Dictionary<string,SaleFamily> _byId=families.ToDictionary(x=>x.Id);
     private readonly CraftMethod[] _actions=BootActions.All.Where(m=>
         m.Grants==null && !m.Reveals && !(m.Draws==4 && m.Side!=null) &&
@@ -108,7 +114,8 @@ internal sealed class ForgeRules(ForgeItem initial,SaleFamily[] families,SaleGra
 
     // Repeat the sequence from the original item. An illegal later step counts
     // against the sequence, never as a free retry or a discarded trial.
-    internal ForgeTrial Repeat(CraftMethod[] path,string family,int minimum,int count,int seed,CancellationToken cancel)
+    internal ForgeTrial Repeat(CraftMethod[] path,string family,int minimum,int count,int seed,CancellationToken cancel,
+        Func<ForgeItem,CraftMethod?>? follow=null)
     {
         var rng=new Random(seed);
         int hit=0,blocked=0;
@@ -121,6 +128,8 @@ internal sealed class ForgeRules(ForgeItem initial,SaleFamily[] families,SaleGra
                 current=Apply(current,method,rng);
                 if (current==null) break;
             }
+            if (current!=null && follow?.Invoke(current) is {} next)
+                current=Apply(current,next,rng);
             if (current==null) blocked++;
             else if (current.Rarity=="Rare" && current.Hits(family,minimum)) hit++;
         }

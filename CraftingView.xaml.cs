@@ -34,7 +34,7 @@ public partial class CraftingView : System.Windows.Controls.UserControl
         _catalog = _boots;
         _store = store;
         InitializeComponent();
-        Profit.ReturnRequested+=()=>ShowCraftingSection(false);
+        Profit.ReturnRequested+=ShowPlanner;
         Profit.ScanRequested+=()=>ScanRequested?.Invoke();
         RoutePage.IsVisibleChanged += (_, _) =>
         {
@@ -57,6 +57,8 @@ public partial class CraftingView : System.Windows.Controls.UserControl
     internal event Action<bool>? SectionChanged;
 
     private void OpenProfit_Click(object sender,RoutedEventArgs e) => ShowProfit();
+
+    internal void ShowPlanner() => ShowCraftingSection(false);
 
     internal void ShowProfit()
     {

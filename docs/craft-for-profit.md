@@ -4,12 +4,13 @@ Waymark compares the item you own with a bounded set of crafting decisions. The 
 
 ## Try it locally
 
-1. Open **Crafting → Craft for profit → Try a sample craft**. This uses a small synthetic pool and illustrative Ex prices. Change **On hit** from 70 to 20 and recalculate. The preferred decision should switch from crafting to selling.
-2. Open **Explore roll odds**. Compare the regular, Greater and Perfect grades. Each percentage is unconditional for that first draw, given the item's existing groups and open sides.
-3. For real equipment, choose **Profit** in Inspect, use **Last price check**, scan with your configured shortcut, or copy with Ctrl+Alt+C and paste. Check the detected base, rarity, item level and open slots.
-4. Choose one additional modifier and the weakest acceptable tier. Adjust the item level band, seller count and existing modifiers that make a comparable valuable. Unchecked modifiers still block their groups when crafting.
-5. **Check market** requests current asking prices and, for a supported target, asking prices for the finished rare. It also refreshes material costs. Check the matching listings and change estimates to reflect what you actually expect to receive.
-6. Set **On miss** to your conservative recovery value and choose a spend cap. **Recalculate** evaluates locally. **Cautious** gives losing outcomes twice their normal weight when ranking choices. Review the first action, chance of loss, downside and response to each roll. Reimport the actual item after crafting.
+1. Open **Crafting → Magic → Rare** to try an essence upgrade or **Improve a rare** for a branching plan. Both examples use illustrative prices and roll weights. Neither contacts trade or spends game currency.
+2. Select a currency or an omen combination. **Simulate roll** shows additions in green and strikes through losses. **See before** compares the previous item. **Undo** and roll again to create a branch. The ↗ links restore other branches.
+3. **Test plan × 1,000** tries the selected start and follows the exact solver's next decision for each random outcome. **Test sequence × 1,000** repeats a manual path plus the selected next currency from the original item. Each trial counts once. A blocked follow-up counts as a miss. A sample can differ from exact odds.
+4. Use **Advanced** to change the target, budget, filters, prices or currency costs for the original item. A blank budget has no cap. Change **On hit** from 70 to 20 and recalculate to compare selling with crafting. **Explore roll odds** shows the natural first roll.
+5. For your own equipment, choose **Profit** in Inspect, use **Last price check**, scan or paste a Ctrl+Alt+C copy. Import starts a sell-now search and, where supported, a target search. Identical queries can reuse the last five minutes of listings in this session. **Cancel** stops research. **Check market** bypasses the cache.
+6. **New item → Resume craft** restores a supported item's saved branches, selected step, target and budget for this character and league. It refreshes asking prices. Manual quotes and comparison filters are session inputs. Virtual spend never enters the armour ledger. Reimporting a real item starts a separate comparison.
+7. **Armour planner** retains the dedicated armour projects, guided real crafts and simulator.
 
 ## What is priced
 
@@ -23,13 +24,14 @@ Let S be the opportunity cost of selling now, H the finished rare value, M the v
 
 The solver enumerates weighted transitions and uses finite-horizon dynamic programming. For each choice it computes the probability-weighted value of the best continuation in each resulting state. The state includes blocked modifier groups, prefix and suffix counts, rarity, remaining budget and whether the target tier was reached. It merges equivalent roll orders and memoizes continuation values. A multi-roll currency is atomic. The next decision comes after all its draws. The value of stopping after a roll includes money already spent. The initial comparison always includes selling immediately.
 
-The default objective is expected net gain. In cautious mode, a branch worth −5 contributes −10 to the score while a branch worth +5 still contributes +5. The displayed average net, probability of a loss and worst outcome remain in ordinary units. A positive expected gain can coexist with a very high chance of loss. For a fixed policy with hit probability p, the break-even sale price is (S + E[C] − (1 − p) M) / p. Changing H can also change the preferred policy.
+The objective is expected net gain. Risk changes the warning colour only. A positive expected gain can coexist with a very high chance of loss. For a fixed policy with hit probability p, the break-even sale price is (S + E[C] − (1 − p) M) / p. Changing H can also change the preferred policy.
 
 Example with one prefix open, a 25% chance of success, 1 Ex spend, a 10 Ex current sale, 70 Ex on success and 2 Ex on failure gives +59 Ex on a hit and −9 Ex on a miss. The average advantage is 8 Ex, with a 75% loss chance.
 
 ## Coverage and limits
 
-- Normal, magic and rare standard six-affix equipment can use the downloaded modifier data when the base and copied groups resolve unambiguously. This includes weapons, jewellery and armour. Unique, full, locked and unsupported items can still be priced when a market identity is available. Special pools, jewels, tablets and classes with other slot rules need dedicated mechanics.
+- Normal, magic and rare standard six-affix equipment can use the downloaded modifier data when the base and copied groups resolve unambiguously. This includes weapons, jewellery and armour. Unique, locked and unsupported items can still be priced when a market identity is available. Special pools, jewels, tablets and classes with other slot rules need dedicated mechanics.
+- Full standard rares can enter the sandbox. The simulation includes random Annulment and Chaos, selected grades and omens, then reopens eligible groups after each removal. These actions have no automated resale forecast. Complex values with unknown increments display ranges. A simulated outcome is never used as evidence for a sale.
 - Profit currently optimizes one additional positive single-number modifier with a whole-tier minimum. Existing stats are retained. The model covers at most two currency actions and four individual draws. It includes Transmutation, Augmentation, Regal, Exalted, grade variants, basic Alchemy, supported side and double-add omens, and eligible graded essences with an unambiguous single grant. It omits unverified draws and paths that cannot hit. The roll explorer shows the natural first roll, with multi-stat families contributing weight.
 - This is an exact enumeration of a limited model, subject to the supplied weights, eligibility rules and two resale assumptions. Community data can differ from the live patch. Trade thresholds can include aggregate stats and other valuable rolls. Unselected stats, extra affixes, sale delays, liquidity and fees are not separately valued. The output is a scenario comparison, not a guaranteed sale or a global optimum across all crafting mechanics.
 
@@ -84,10 +86,14 @@ Reconsider selling after every accepted step. Previous spending belongs in the c
 
 Use Craft of Exile as a primary source of inputs and comparison cases. Use exact calculations where tractable, adaptive search for larger decisions and simulations to check uncertain results. Separate uncertainty in the weights, the search and the market prices. A large number of simulated rolls cannot correct a missing mechanic.
 
-### Open decisions
+### Agreed behaviour for uncertainty and continuity
 
-- **Partial evidence** — How should the player see a promising route whose odds or prices cannot be verified?
-- **Following the item** — How should the guide recover an interrupted craft, resolve an ambiguous rescan and present a newly discovered route during an active step?
+- Keep promising paths with incomplete prices or probabilities among the alternatives. Explain what is missing. Never present an invented rate, zero risk or a guaranteed return.
+- Save each ongoing craft automatically. Resume should restore the item, plan and confirmed spend, refresh market estimates and flag material changes. An ambiguous rescan needs confirmation before changing the tracked item.
+- After each confirmed real step, recompute the recommendation. When the best destination changes, explain why in one line and keep the previous direction available.
+- Give the player a visual sandbox with a virtual item, individual currency actions, before and after comparisons, undo, branching, and complete strategy trials. Keep simulated spend and results separate from the real craft.
+
+The local prototype implements persistent virtual branches, fixed-sequence trials and adaptive trials within the current forecast horizon. Automatic linking of real rescans with spending across all item classes remains open.
 
 ## Further implementation
 

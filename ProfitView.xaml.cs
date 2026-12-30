@@ -59,11 +59,16 @@ public partial class ProfitView : UserControl
             _item=null;
             _base=null;
             _sample=false;
+            _tree=null;
+            _quotes.Clear();
+            Bench.Visibility=SwitchMode.Visibility=NewItem.Visibility=Visibility.Collapsed;
+            ImportBar.Visibility=Visibility.Visible;
             Workspace.Visibility=Visibility.Collapsed;
             Intro.Visibility=Visibility.Visible;
             Status.Text="Copy an item in PoE2 with Ctrl+Alt+C, then paste it here.";
         }
         LeagueName.Text=league.Length>0 ? league : "Choose a trade league";
+        if (_base==null) LoadDrafts();
         RefreshControls();
     }
 
@@ -71,12 +76,14 @@ public partial class ProfitView : UserControl
     {
         bool busy=_work!=null;
         Cancel.Visibility=busy ? Visibility.Visible : Visibility.Collapsed;
-        Solve.Visibility=_base?.Pool!=null && !busy ? Visibility.Visible : Visibility.Collapsed;
+        Solve.Visibility=_base?.Pool!=null && !busy && Workspace.Visibility==Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
         Check.Visibility=!busy && _base?.Name.Length>0 && !_sample ? Visibility.Visible : Visibility.Collapsed;
         Check.Content=_base?.Pool==null ? "Price item" : "Check market";
         Inspected.IsEnabled=LastInspection?.Invoke()!=null;
         CheckedItem.IsEnabled=LastCheck?.Invoke()!=null;
-        Example.IsEnabled=ImportBar.IsEnabled=Inputs.IsEnabled=Values.IsEnabled=!busy;
+        MagicExample.IsEnabled=Example.IsEnabled=Resume.IsEnabled=ImportBar.IsEnabled=Inputs.IsEnabled=Values.IsEnabled=!busy;
+        NewItem.IsEnabled=!busy;
+        Repeat.IsEnabled=TryRoll.IsEnabled=!busy && Method.SelectedItem!=null;
     }
 
     private void Abort()
@@ -122,9 +129,11 @@ public partial class ProfitView : UserControl
         { e.Handled=true; Paste_Click(sender,e); }
         else if (e.Key==Key.Enter && e.OriginalSource is TextBox && Solve.IsVisible)
         { e.Handled=true; Solve_Click(sender,e); }
+        else if (e.Key==Key.Z && Keyboard.Modifiers==ModifierKeys.Control && UndoRoll.IsVisible && UndoRoll.IsEnabled)
+        { e.Handled=true; Undo_Click(sender,e); }
     }
 
-    internal Task Import(string? raw) => Run(async token=>
+    internal Task Import(string? raw,ForgeDraft? draft=null) => Run(async token=>
     {
         if (ItemSnapshot.Parse(raw) is not {} item || item.Rarity is not ("Rare" or "Magic" or "Normal" or "Unique"))
             throw new ArgumentException("Copy an English item with Ctrl+Alt+C, then try Paste item.");
@@ -152,35 +161,56 @@ public partial class ProfitView : UserControl
         token.ThrowIfCancellationRequested();
         if (basis.Pool is {} pool && (pool.Targets.Length==0 || pool.Families.Length>64))
             basis=basis with {Pool=null,Note="No supported numeric targets on the available sides."};
-        Bind(item,basis,false);
+        if (draft!=null && basis.Sandbox==null && draft.Steps.Length>0)
+            throw new InvalidOperationException("Could not restore the sandbox. "+basis.Note);
+        Bind(item,basis,false,draft);
+        if (_league.Length>0 && basis.Name.Length>0 && !_sample) await Research(token,reuse:draft==null);
     });
 
     private async void Example_Click(object sender,RoutedEventArgs e) => await ExampleCraft();
 
-    internal Task ExampleCraft() => Run(async token=>
+    private async void MagicExample_Click(object sender,RoutedEventArgs e) => await ExampleCraft(true);
+
+    internal Task ExampleCraft(bool magic=false) => Run(async token=>
     {
         // Deliberately small, auditable teaching example. It cannot reach the trade service.
         var life=new SaleFamily("life","+# to maximum Life",true,["life"],[new(1,2,10,19),new(60,1,140,159)]);
         var mana=new SaleFamily("mana","+# to maximum Mana",true,["mana"],[new(1,1,10,19)]);
         var cold=new SaleFamily("cold","+#% to Cold Resistance",false,["cold"],[new(1,2,10,19)]);
-        Bind(null,new("Azure Amulet",new("Azure Amulet","Rare",1,2,3,[life,mana,cold],[]),""),true);
+        var existing=new ForgeMod[] {new("acc",true,"+209 to Accuracy Rating",209),
+            new("melee",false,"+2 to Level of all Melee Skills",2),new("str",false,"+29 to Strength",29)};
+        var rarity=magic ? "Magic" : "Rare";
+        SaleGrant[] grants=magic ? [new("Greater Essence of the Body","life",60)] : [];
+        var rules=new ForgeRules(new(rarity,magic ? [existing[2]] : existing),[life,mana,cold,
+            new("acc","+# to Accuracy Rating",true,["acc"],[new(1,1,160,230)]),
+            new("melee","+# to Level of all Melee Skills",false,["melee"],[new(1,1,1,3)]),
+            new("str","+# to Strength",false,["str"],[new(1,1,20,30)])],grants);
+        var pool=new SalePool("Azure Amulet",rarity,rules.Initial.Count(true),rules.Initial.Count(false),3,
+            rules.OpenFamilies(),grants);
+        Bind(null,new("Azure Amulet",pool,""){Sandbox=rules},true);
         await Calculate(token);
     });
 
-    private void Bind(ItemSnapshot? item,SaleBase basis,bool sample)
+    private void Bind(ItemSnapshot? item,SaleBase basis,bool sample,ForgeDraft? draft=null)
     {
+        var tree=basis.Sandbox is not {} rules ? null : draft==null ? new ForgeHistory(rules) : ForgeHistory.Restore(rules,draft);
         _binding=true;
         try
         {
             _item=item;
             _base=basis;
+            _tree=tree;
+            _draftId=draft?.Id ?? Guid.NewGuid();
+            _forecast=null;
+            _scenario=null;
+            _before=false;
             _sample=sample;
             Intro.Visibility=Visibility.Collapsed;
             Workspace.Visibility=Visibility.Visible;
             Evidence.Children.Clear();
             Decision.Children.Clear();
             ItemName.Text=sample ? "Example amulet" : item!.Name;
-            BaseName.Text=sample ? "Azure Amulet   ·   Rare   ·   iLvl 81" :
+            BaseName.Text=sample ? $"Azure Amulet   ·   {basis.Pool!.Rarity}   ·   iLvl 81" :
                 $"{basis.Name}   ·   {item!.Rarity}   ·   iLvl {item.Level?.ToString() ?? "?"}";
             var pool=basis.Pool;
             Slots.Text=pool==null ? "Price comparison only" :
@@ -192,6 +222,12 @@ public partial class ProfitView : UserControl
             Scope.Visibility=ScopeLabel.Visibility=sample ? Visibility.Collapsed : Visibility.Visible;
             Target.ItemsSource=pool?.Targets;
             Target.SelectedIndex=pool!=null ? 0 : -1;
+            if (draft?.Target is {} target && pool?.Targets.FirstOrDefault(t=>t.Id==target) is {} saved)
+            {
+                Target.SelectedItem=saved;
+                if (Tier.Items.OfType<Threshold>().FirstOrDefault(t=>t.Row.Low==draft.Minimum) is {} threshold)
+                    Tier.SelectedItem=threshold;
+            }
             MinLevel.Text=item?.Level is int n ? Math.Max(1,n-10).ToString() : "1";
             MaxLevel.Text="100"; Sellers.Text="5";
             Rolls.IsExpanded=false;
@@ -201,9 +237,9 @@ public partial class ProfitView : UserControl
             Sell.Text=sample ? "10" : "";
             Hit.Text=sample ? "70" : "";
             Miss.Text=sample ? "2" : "0";
-            Budget.Text="20";
-            Coverage.Text=sample ? "This example has four possible rolls. Life has two tiers with weights 2 and 1. Mana has weight 1 and Cold Resistance has weight 2. Try lowering On hit to 20 Ex, then recalculate." : Model;
-            Limits.IsExpanded=true;
+            Budget.Text=draft?.Budget ?? "";
+            Coverage.Text=sample ? "Illustrative pool. Try lowering On hit to 20 Ex, then recalculate." : Model;
+            Limits.IsExpanded=false;
             _filters.Clear();
             Anchors.Children.Clear();
             if (item!=null)
@@ -219,13 +255,18 @@ public partial class ProfitView : UserControl
                 Grade.ItemsSource=new[]{currency,"Greater "+currency,"Perfect "+currency};
                 Grade.SelectedIndex=0;
                 foreach (var key in ProfitPlanner.Materials(pool)) AddPrice(key);
-                SetCosts(null);
             }
+            if (basis.Sandbox is {} sandbox)
+                foreach (var key in sandbox.Materials())
+                    if (!_prices.ContainsKey(key)) AddPrice(key);
+            Materials.Visibility=_prices.Count>0 ? Visibility.Visible : Visibility.Collapsed;
+            SetCosts(null);
             ReportScroll.ScrollToTop();
             Status.Text=pool!=null ? "Choose a target, then check both markets or enter your own prices." :
                 basis.Name.Length>0 ? "Check current asking prices for this item." : "A verified base is required for trade.";
         }
         finally { _binding=false; }
+        StartBench();
     }
 
     private void AddAnchor(PriceFilter filter)
@@ -282,7 +323,8 @@ public partial class ProfitView : UserControl
             {
                 "Exalted Orb"=>1, "Greater Exalted Orb"=>2, "Perfect Exalted Orb"=>4,
                 "Omen of Sinistral Exaltation"=>2, "Omen of Dextral Exaltation"=>3,
-                "Omen of Greater Exaltation"=>3, _=>null
+                "Omen of Greater Exaltation"=>3, "Chaos Orb"=>6, "Orb of Annulment"=>8,
+                "Greater Essence of the Body"=>18, "Regal Orb"=>1, "Orb of Augmentation"=>0.2m, _=>null
             } : Quote.Rate(rates,_league,key,"Exalted Orb");
             box.Text=value is >0 ? Format(value.Value) : "";
         }
@@ -297,22 +339,26 @@ public partial class ProfitView : UserControl
         if (!_binding && Rolls.IsExpanded) ShowRolls();
         FilterChanged(sender,e);
     }
-    private void RiskChanged(object sender,RoutedEventArgs e)
-    {
-        Decision.Children.Clear();
-        Status.Text="Recalculate to apply your risk preference.";
-    }
     private void FilterChanged(object sender,RoutedEventArgs e)
     {
         if (_binding || _base==null) return;
         Decision.Children.Clear();
         Evidence.Children.Clear();
+        _forecast=null;
+        _scenario=null;
+        Trials.Children.Clear();
+        SaveDraft();
         if (!_sample) { Sell.Clear(); Hit.Clear(); }
         Status.Text=_sample ? "Recalculate with the new target." : "Filters changed. Check market again or enter your estimates.";
     }
     private void PriceChanged(object sender,TextChangedEventArgs e)
     {
         if (_binding || _base==null || _work!=null) return;
+        _forecast=null;
+        _scenario=null;
+        Trials.Children.Clear();
+        if (!_sample) Origin.Text="Virtual rolls only   ·   Check your price assumptions";
+        if (sender==Budget) SaveDraft();
         Decision.Children.Clear();
         Status.Text="Values changed. Recalculate to compare the paths.";
     }

@@ -6,7 +6,7 @@ This review describes gaps in the first local profit calculator at `d7cc2a3`. It
 
 ## Why the current advice is narrow
 
-- [ProfitCatalog](../Crafting/ProfitCatalog.cs) admits standard six-affix items with identifiable groups, rejects full or special items, and restricts sale targets to one positive, single-number modifier. It selects a target before checking prices.
+- [ProfitCatalog](../Crafting/ProfitCatalog.cs) admits standard six-affix items with identifiable groups. Full rares can enter the [sandbox](../Crafting/ForgeRules.cs) for removal and replacement. The profit forecast still needs an open slot and one positive single-number modifier selected before checking prices.
 - [ProfitPlanner](../Crafting/ProfitPlanner.cs) starts from a subset of the boots action list. It drops removals, reveals and most granted modifiers before valuation. It can choose one follow-up to rare, with no follow-up after Alchemy. Every outcome that fails the selected target shares a single resale assumption.
 - [BootMechanics](../Crafting/BootMechanics.cs), [CraftOdds](../Crafting/CraftOdds.cs) and [OddsModel](../Crafting/OddsModel.cs) cover additional operations for armour. Their existing objective is meeting exact affix targets. A route that fails that objective may leave a valuable item for sale.
 - [Mechanics.json](../Crafting/Mechanics.json) contains 1,253 inventory entries in the bundled 1.0.0.5.3 snapshot. Many are unrelated to crafting. Counting currency names or finding an icon cannot establish a supported crafting transition.
@@ -16,7 +16,7 @@ This review describes gaps in the first local profit calculator at `d7cc2a3`. It
 | Operation to check at each state | Profit today | What the next model must account for |
 | --- | --- | --- |
 | Transmutation, Augmentation, Regal, Exalted, Alchemy and grades | Partial | Item level, current rarity, side capacity, excluded groups, multi-roll order and later actions |
-| Removal and replacement, including Annulment, Chaos and Whittling | Excluded | Which affix can be lost, ties, any protected properties, new pool, replacement outcomes and recovery |
+| Removal and replacement, including Annulment, Chaos and Whittling | Annulment and Chaos in simulation only | Price lost affixes and recovery. Verify Whittling, ties and protected properties. |
 | Essences and alloys | Some single-result magic upgrades | All applicable grades, special grants, multi-result grants and effects that replace an existing affix |
 | Omens and other modifiers of a craft | Some sided or double additions | Every compatible combination, conflicts, consumption conditions, altered probabilities and total cost |
 | Desecration, Well of Souls and reveal choices | Excluded | Item-specific bones, omens, existing special modifiers, reveal sets, choosing among the actual offers and reroll options |

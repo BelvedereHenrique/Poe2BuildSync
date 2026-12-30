@@ -160,7 +160,11 @@ public partial class MainWindow
                     if (league.Length == 0) _ = RefreshCraftingLeagueAsync(overlay);
                 }
             }
-            if (crafting) overlay.Crafting.SelectSection(sender == NavTablets);
+            if (crafting)
+            {
+                overlay.Crafting.SelectSection(sender == NavTablets);
+                if (sender==NavCrafting) overlay.Crafting.ShowProfit();
+            }
         }
         finally { _changingSection = false; }
     }

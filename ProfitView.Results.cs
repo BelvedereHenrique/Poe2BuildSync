@@ -23,7 +23,17 @@ public partial class ProfitView
 
     private async void Check_Click(object sender,RoutedEventArgs e) => await CheckMarket();
 
-    internal Task CheckMarket() => Run(async token=>
+    // Keep only successful observations in this profile. A manual check or
+    // resuming a saved path always fetches a new observation.
+    private readonly List<(PriceFilter[] Query,MarketCheck Result)> _quotes=[];
+    private static bool SameQuery(PriceFilter[] a,PriceFilter[] b) =>
+        a.Length==b.Length && a.Zip(b).All(pair=>
+            (pair.First with {ModifierLines=null})==(pair.Second with {ModifierLines=null}) &&
+            (pair.First.ModifierLines ?? []).SequenceEqual(pair.Second.ModifierLines ?? []));
+
+    internal Task CheckMarket() => Run(token=>Research(token,false));
+
+    private async Task Research(CancellationToken token,bool reuse)
     {
         if (_item==null || _base==null || _sample) return;
         if (_league.Length==0) throw new ArgumentException("Set your trade league in Settings first.");
@@ -36,8 +46,13 @@ public partial class ProfitView
         var current=market.Filters(false);
         var goal=market.Target==null ? null : market.Filters(true);
         var league=_league;
+        _forecast=null;
+        _scenario=null;
+        Origin.Text="Virtual rolls only   ·   Your item stays unchanged";
+        UpdateForecast();
         Decision.Children.Clear();
         Evidence.Children.Clear();
+        Trials.Children.Clear();
         ReportScroll.ScrollToTop();
         Sell.Clear(); Hit.Clear();
         Status.Text="Checking exchange rates…";
@@ -58,16 +73,28 @@ public partial class ProfitView
         }
         token.ThrowIfCancellationRequested();
         SetCosts(rates);
+        var oldest=DateTimeOffset.MaxValue;
         async Task Get(PriceFilter[] query,bool finished,TextBox box)
         {
             string label=finished ? "Finished rare" : "Sell now";
             Status.Text="Searching trade   ·   "+label;
-            var check=await Search(league,query,token,until=>Dispatcher.InvokeAsync(()=>
+            var now=DateTimeOffset.UtcNow;
+            _quotes.RemoveAll(x=>x.Result.League!=league || x.Result.Checked>now ||
+                now-x.Result.Checked>=TimeSpan.FromMinutes(5));
+            var cached=reuse ? _quotes.LastOrDefault(x=>SameQuery(query,x.Query)).Result : null;
+            var check=cached ?? await Search(league,query,token,until=>Dispatcher.InvokeAsync(()=>
             {
                 if (!token.IsCancellationRequested && _work?.Token==token)
                     Status.Text=$"{label}   ·   Trade cooldown until {until.LocalDateTime:HH:mm:ss}";
             }));
             token.ThrowIfCancellationRequested();
+            if (cached==null)
+            {
+                _quotes.RemoveAll(x=>SameQuery(query,x.Query));
+                if (_quotes.Count>=32) _quotes.RemoveAt(0);
+                _quotes.Add((query,check));
+            }
+            if (check.Checked<oldest) oldest=check.Checked;
             var sample=market.Summarize(check,finished,rates,count);
             if (sample.Estimate is decimal amount) box.Text=Format(amount);
             ShowSample(label,sample);
@@ -75,6 +102,7 @@ public partial class ProfitView
         await Get(current,false,Sell);
         if (goal==null)
         {
+            if (_tree!=null && Sell.Text.Length>0) Origin.Text=$"Virtual rolls only   ·   Current ask {Sell.Text} Ex at {oldest.LocalDateTime:HH:mm}";
             Status.Text="Sale comparison only. No craft evaluated.";
             return;
         }
@@ -85,7 +113,8 @@ public partial class ProfitView
             return;
         }
         await Calculate(token);
-    });
+        Origin.Text=$"Virtual rolls only   ·   Asking prices as of {oldest.LocalDateTime:HH:mm}";
+    }
 
     private async void Solve_Click(object sender,RoutedEventArgs e) => await Run(Calculate);
 
@@ -97,7 +126,7 @@ public partial class ProfitView
         var costs=_prices.Where(p=>!string.IsNullOrWhiteSpace(p.Value.Text))
             .ToDictionary(p=>p.Key,p=>Read(p.Value,p.Key+" cost"));
         var scenario=new SaleScenario(target,tier.Row.Low!.Value,Read(Sell,"sell now value"),Read(Hit,"hit price"),
-            Read(Miss,"miss price"),Read(Budget,"spend cap"),costs,Cautious.IsChecked==true);
+            Read(Miss,"miss price"),string.IsNullOrWhiteSpace(Budget.Text) ? 10_000_000_000m : Read(Budget,"spend cap"),costs);
         if (scenario.Salvage>scenario.Sell) throw new ArgumentException("On miss cannot exceed Sell now in this model.");
         if (scenario.Hit<=0) throw new ArgumentException("Enter a positive price for a successful craft.");
         Status.Text="Comparing paths and outcomes…";
@@ -139,6 +168,12 @@ public partial class ProfitView
 
     private void Display(SaleReport report,SaleScenario scenario)
     {
+        _forecast=report;
+        _scenario=scenario;
+        if (_tree?.Cursor<0 && report.Plans.FirstOrDefault() is {} lead &&
+            Method.Items.OfType<CraftMethod>().FirstOrDefault(m=>m.Label==lead.Action) is {} bestMethod)
+            Method.SelectedItem=bestMethod;
+        UpdateForecast();
         Limits.IsExpanded=report.Plans.Length==0;
         var best=report.Best;
         var first=report.Plans.FirstOrDefault();
@@ -153,7 +188,6 @@ public partial class ProfitView
             if (best==null) summary.Children.Add(Line($"Best craft tested   ·   {first.Action}","TextBrush"));
             summary.Children.Add(Line($"Average {Money(result.Net)} Ex vs selling   ·   {Percent(result.Hit)} hit   ·   {Percent(result.Loss)} loss risk",
                 result.Net<0 ? "DangerBrush" : accent,15));
-            if (scenario.Cautious) summary.Children.Add(Line($"Cautious score {Money(result.Score)}   ·   Selling now scores 0.","MutedBrush"));
             if (best!=null && result.Loss>=.5)
                 summary.Children.Add(Line("High risk. At least half the outcomes lose money compared with selling now.","PendingBrush"));
             summary.Children.Add(Line($"First spend {first.FirstCost:0.####} Ex   ·   Average spend {result.Spend:0.####} Ex   ·   Worst result {Money(result.Worst)} Ex","MutedBrush"));

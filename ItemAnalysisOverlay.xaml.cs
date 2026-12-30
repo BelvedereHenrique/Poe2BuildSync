@@ -189,6 +189,7 @@ public partial class ItemAnalysisOverlay : Window
     {
         Opening?.Invoke();
         Crafting.Open(profile, league);
+        Crafting.ShowProfit();
         PresentExpanded(anchor, true);
     }
 
@@ -282,7 +283,7 @@ public partial class ItemAnalysisOverlay : Window
     private void Home_Click(object sender, RoutedEventArgs e) => HomeRequested?.Invoke();
     private void Crafting_Click(object sender, RoutedEventArgs e)
     {
-        if (CraftingOpen) Crafting.SelectSection(false);
+        if (CraftingOpen) { Crafting.SelectSection(false); Crafting.ShowProfit(); }
         else CraftingRequested?.Invoke();
     }
     private void Back_Click(object sender, RoutedEventArgs e)
