@@ -52,7 +52,11 @@ internal sealed class ForgeHistory(ForgeRules rules)
             var method=rules.Choices(result.Item).SingleOrDefault(m=>m.Label==step.Action);
             if (method==null) throw Changed();
             result.Roll(method,step.Seed,step.Cost);
-            if (result.Item.Rarity!=step.Item.Rarity || !result.Item.Mods.SequenceEqual(step.Item.Mods)) throw Changed();
+            // Drafts from local.29 predate tier labels. Reconstruct their tiers
+            // from the item copy and seeded rolls, checking every previous field.
+            if (result.Item.Rarity!=step.Item.Rarity || result.Item.Mods.Length!=step.Item.Mods.Length ||
+                result.Item.Mods.Zip(step.Item.Mods).Any(pair=>
+                    pair.First != (pair.Second with {Tier=pair.Second.Tier ?? pair.First.Tier}))) throw Changed();
         }
         result.Go(draft.Cursor);
         return result;

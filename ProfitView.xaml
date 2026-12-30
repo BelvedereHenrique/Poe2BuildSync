@@ -13,6 +13,53 @@
       <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
       <Setter Property="Margin" Value="0,3,0,6"/>
     </Style>
+    <Style x:Key="CraftCategory" TargetType="RadioButton">
+      <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Border x:Name="Underline" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,2" Padding="4,8" Background="Transparent">
+              <TextBlock Text="{TemplateBinding Content}" TextAlignment="Center" FontSize="13" Foreground="{TemplateBinding Foreground}" FontWeight="SemiBold"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Underline" Property="Background" Value="{StaticResource PanelBrush}"/></Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Underline" Property="BorderBrush" Value="{StaticResource GoldBrush}"/>
+                <Setter Property="Foreground" Value="{StaticResource GoldBrush}"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Underline" Property="Background" Value="{StaticResource NavActiveBrush}"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".55"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="ListBoxItem" x:Key="CraftChoice">
+      <Setter Property="Margin" Value="2"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="AutomationProperties.Name" Value="{Binding Label}"/>
+      <Setter Property="ToolTip" Value="{Binding Label}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ListBoxItem">
+            <Border x:Name="Face" BorderThickness="1" CornerRadius="3" Padding="6,4"
+                    Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource LineBrush}">
+              <ContentPresenter VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="BorderBrush" Value="{StaticResource GoldDimBrush}"/></Trigger>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter TargetName="Face" Property="Background" Value="{StaticResource NavActiveBrush}"/>
+                <Setter TargetName="Face" Property="BorderBrush" Value="{StaticResource GoldBrush}"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Face" Property="BorderBrush" Value="{StaticResource TextBrush}"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
   </UserControl.Resources>
   <DockPanel Background="{StaticResource ContentBrush}">
     <Border DockPanel.Dock="Top" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Background="{StaticResource HeaderBrush}" Padding="14,9,10,9">
@@ -126,8 +173,18 @@
             </StackPanel>
           </ScrollViewer>
         </Border>
-        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
-          <StackPanel Margin="20,16,18,14">
+        <DockPanel Grid.Column="1">
+          <Border DockPanel.Dock="Bottom" BorderThickness="0,1,0,0" BorderBrush="{StaticResource LineBrush}" Padding="18,2,12,8">
+            <StackPanel>
+              <TextBlock x:Name="ActionEffect" Style="{StaticResource Note}" Margin="0,8,0,12"/>
+              <WrapPanel>
+                <Button x:Name="TryRoll" Content="Simulate roll" Click="TryRoll_Click" Style="{DynamicResource PrimaryButton}" Margin="0,0,6,5"/>
+                <Button x:Name="Repeat" Content="Run 1,000 trials" Click="Repeat_Click" Margin="0,0,0,5"/>
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+          <ScrollViewer x:Name="BenchScroll" VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="20,14,18,10">
             <TextBlock Text="Crafting sandbox" Style="{StaticResource Title}" FontSize="24"/>
             <TextBlock x:Name="Origin" Style="{StaticResource Note}"/>
             <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="0,8,0,14">
@@ -146,27 +203,43 @@
                 </Grid>
               </StackPanel>
             </Border>
-            <TextBlock Text="Try a currency" FontWeight="SemiBold" Margin="0,14,0,5"/>
-            <DockPanel>
-              <Grid Width="50" Height="50" Margin="0,0,10,0">
-                <Ellipse Stroke="{StaticResource GoldDimBrush}" Fill="#272019"/>
-                <Path x:Name="Sigil" Data="M20 0L26 14 40 20 26 26 20 40 14 26 0 20 14 14Z M20 9L25 20 20 31 15 20Z" Stroke="#EFC484" Fill="#795F3F" Stretch="Uniform" Margin="7"/>
-                <Image x:Name="CurrencyArt" Margin="3" RenderOptions.BitmapScalingMode="HighQuality"/>
-              </Grid>
-              <ComboBox x:Name="Method" VerticalAlignment="Center" Style="{DynamicResource Picker}" SelectionChanged="Method_Changed"
-                        AutomationProperties.Name="Sandbox currency" DisplayMemberPath="Label" ToolTip="{Binding SelectedItem.Label,RelativeSource={RelativeSource Self}}"/>
-            </DockPanel>
-            <TextBlock x:Name="ActionEffect" Style="{StaticResource Note}" Margin="0,8,0,12"/>
-            <WrapPanel>
-              <Button x:Name="TryRoll" Content="Simulate roll" Click="TryRoll_Click" Style="{DynamicResource PrimaryButton}" Margin="0,0,6,5"/>
-              <Button x:Name="Repeat" Content="Run 1,000 trials" Click="Repeat_Click" Margin="0,0,0,5"/>
-            </WrapPanel>
+            <UniformGrid Columns="3" Margin="0,6,0,7" x:Name="Categories">
+              <RadioButton x:Name="Orbs" Style="{StaticResource CraftCategory}" Checked="Category_Changed" ToolTipService.ShowOnDisabled="True"/>
+              <RadioButton x:Name="Essences" Style="{StaticResource CraftCategory}" Checked="Category_Changed" ToolTipService.ShowOnDisabled="True"/>
+              <RadioButton x:Name="Omens" Style="{StaticResource CraftCategory}" Checked="Category_Changed" ToolTipService.ShowOnDisabled="True"/>
+            </UniformGrid>
+            <ListBox x:Name="Method" BorderThickness="0" Background="Transparent" Margin="-2,0" Padding="0"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                     SelectedValuePath="Action" SelectionChanged="Method_Changed" ItemContainerStyle="{StaticResource CraftChoice}"
+                     AutomationProperties.Name="Sandbox crafting materials" KeyboardNavigation.DirectionalNavigation="Contained">
+              <ListBox.ItemsPanel>
+                <ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate>
+              </ListBox.ItemsPanel>
+              <ListBox.ItemTemplate>
+                <DataTemplate>
+                  <DockPanel>
+                    <Grid Width="43" Height="40" Margin="0,0,6,0">
+                      <Image Source="{Binding Artwork}" Loaded="MaterialArt_Loaded" Tag="{Binding Primary}" Margin="0,1,5,1" RenderOptions.BitmapScalingMode="HighQuality"/>
+                      <Border Visibility="{Binding Paired}" Background="#141310" CornerRadius="11" Width="22" Height="22"
+                              VerticalAlignment="Bottom" HorizontalAlignment="Right" BorderThickness="1" BorderBrush="{StaticResource GoldDimBrush}">
+                        <Image Source="{Binding SecondArtwork}" Loaded="MaterialArt_Loaded" Tag="{Binding Secondary}" RenderOptions.BitmapScalingMode="HighQuality"/>
+                      </Border>
+                    </Grid>
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap"/>
+                      <TextBlock Text="{Binding Detail}" Foreground="{Binding Tone}" FontSize="12" TextWrapping="Wrap"/>
+                    </StackPanel>
+                  </DockPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
             <StackPanel x:Name="Trials" Margin="0,4,0,2"/>
             <Expander x:Name="OtherPaths" Header="Alternatives and unknowns" Margin="0,7,0,0">
               <StackPanel x:Name="Alternatives"/>
             </Expander>
           </StackPanel>
-        </ScrollViewer>
+          </ScrollViewer>
+        </DockPanel>
       </Grid>
       <Grid x:Name="Workspace" Visibility="Collapsed">
         <Grid.ColumnDefinitions><ColumnDefinition Width="39*" MinWidth="280" MaxWidth="438"/><ColumnDefinition Width="61*"/></Grid.ColumnDefinitions>

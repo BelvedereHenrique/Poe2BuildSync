@@ -83,7 +83,7 @@ public partial class ProfitView : UserControl
         CheckedItem.IsEnabled=LastCheck?.Invoke()!=null;
         MagicExample.IsEnabled=Example.IsEnabled=Resume.IsEnabled=ImportBar.IsEnabled=Inputs.IsEnabled=Values.IsEnabled=!busy;
         NewItem.IsEnabled=!busy;
-        Repeat.IsEnabled=TryRoll.IsEnabled=!busy && Method.SelectedItem!=null;
+        Repeat.IsEnabled=TryRoll.IsEnabled=!busy && Method.SelectedValue!=null;
     }
 
     private void Abort()
@@ -174,17 +174,26 @@ public partial class ProfitView : UserControl
     internal Task ExampleCraft(bool magic=false) => Run(async token=>
     {
         // Deliberately small, auditable teaching example. It cannot reach the trade service.
-        var life=new SaleFamily("life","+# to maximum Life",true,["life"],[new(1,2,10,19),new(60,1,140,159)]);
-        var mana=new SaleFamily("mana","+# to maximum Mana",true,["mana"],[new(1,1,10,19)]);
-        var cold=new SaleFamily("cold","+#% to Cold Resistance",false,["cold"],[new(1,2,10,19)]);
-        var existing=new ForgeMod[] {new("acc",true,"+209 to Accuracy Rating",209),
-            new("melee",false,"+2 to Level of all Melee Skills",2),new("str",false,"+29 to Strength",29)};
+        var life=new SaleFamily("life","+# to maximum Life",true,["life"],[new(1,2,10,19,9),new(60,1,140,159,1)]);
+        var mana=new SaleFamily("mana","+# to maximum Mana",true,["mana"],[new(6,1,15,24,12)]);
+        var cold=new SaleFamily("cold","+#% to Cold Resistance",false,["cold"],[new(14,2,11,15,7)]);
+        var existing=new ForgeMod[] {new("acc",true,"+209 to Accuracy Rating",209,3),
+            new("melee",false,"+2 to Level of all Melee Skills",2,2),new("str",false,"+29 to Strength",29,2)};
         var rarity=magic ? "Magic" : "Rare";
-        SaleGrant[] grants=magic ? [new("Greater Essence of the Body","life",60)] : [];
+        SaleGrant[] grants=[];
+        if (magic)
+        {
+            // Same amulet tier numbers as the catalogue. Keep example weights and prices isolated.
+            life=life with {Tiers=[new(6,2,20,29,8),new(38,1,80,99,4),new(46,1,100,119,3)]};
+            mana=mana with {Tiers=[new(16,1,25,34,11),new(46,1,80,89,7),new(54,1,90,104,6)]};
+            grants=[new("Lesser Essence of the Body","life",6),new("Lesser Essence of the Mind","mana",16),
+                new("Essence of the Body","life",38),new("Essence of the Mind","mana",46),
+                new("Greater Essence of the Body","life",46),new("Greater Essence of the Mind","mana",54)];
+        }
         var rules=new ForgeRules(new(rarity,magic ? [existing[2]] : existing),[life,mana,cold,
-            new("acc","+# to Accuracy Rating",true,["acc"],[new(1,1,160,230)]),
-            new("melee","+# to Level of all Melee Skills",false,["melee"],[new(1,1,1,3)]),
-            new("str","+# to Strength",false,["str"],[new(1,1,20,30)])],grants);
+            new("acc","+# to Accuracy Rating",true,["acc"],[new(48,1,168,236,3)]),
+            new("melee","+# to Level of all Melee Skills",false,["melee"],[new(41,1,2,2,2)]),
+            new("str","+# to Strength",false,["str"],[new(66,1,28,30,2)])],grants);
         var pool=new SalePool("Azure Amulet",rarity,rules.Initial.Count(true),rules.Initial.Count(false),3,
             rules.OpenFamilies(),grants);
         Bind(null,new("Azure Amulet",pool,""){Sandbox=rules},true);
@@ -324,12 +333,16 @@ public partial class ProfitView : UserControl
                 "Exalted Orb"=>1, "Greater Exalted Orb"=>2, "Perfect Exalted Orb"=>4,
                 "Omen of Sinistral Exaltation"=>2, "Omen of Dextral Exaltation"=>3,
                 "Omen of Greater Exaltation"=>3, "Chaos Orb"=>6, "Orb of Annulment"=>8,
-                "Greater Essence of the Body"=>18, "Regal Orb"=>1, "Orb of Augmentation"=>0.2m, _=>null
+                "Greater Essence of the Body"=>18, "Greater Essence of the Mind"=>14,
+                "Essence of the Body"=>6, "Essence of the Mind"=>5,
+                "Lesser Essence of the Body" or "Lesser Essence of the Mind"=>2,
+                "Regal Orb"=>1, "Orb of Augmentation"=>0.2m, _=>null
             } : Quote.Rate(rates,_league,key,"Exalted Orb");
             box.Text=value is >0 ? Format(value.Value) : "";
         }
         RateNote.Text=(_sample ? "Example rates." : rates==null ? "Enter costs or check market for rates." : rates.Stamp)+
             " Blank costs exclude that method. Check market replaces manual costs.";
+        if (!_binding) RefreshMaterials();
     }
 
     private void Target_Changed(object sender,SelectionChangedEventArgs e)

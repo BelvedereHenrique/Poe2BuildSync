@@ -170,9 +170,7 @@ public partial class ProfitView
     {
         _forecast=report;
         _scenario=scenario;
-        if (_tree?.Cursor<0 && report.Plans.FirstOrDefault() is {} lead &&
-            Method.Items.OfType<CraftMethod>().FirstOrDefault(m=>m.Label==lead.Action) is {} bestMethod)
-            Method.SelectedItem=bestMethod;
+        if (_tree?.Cursor<0 && report.Plans.FirstOrDefault() is {} lead) SelectMaterial(lead.Action);
         UpdateForecast();
         Limits.IsExpanded=report.Plans.Length==0;
         var best=report.Best;

@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace Poe2BuildSync.Crafting;
 
-internal sealed record ForgeMod(string Id,bool Prefix,string Text,int? Value);
+internal sealed record ForgeMod(string Id,bool Prefix,string Text,int? Value,int? Tier=null);
 internal sealed record ForgeItem(string Rarity,ForgeMod[] Mods)
 {
     internal int Count(bool prefix) => Mods.Count(m=>m.Prefix==prefix);
@@ -67,11 +67,19 @@ internal sealed class ForgeRules(ForgeItem initial,SaleFamily[] families,SaleGra
         }
     }
 
-    private static string Render(SaleFamily family,SaleTier row,Random rng,out int? value)
+    internal (SaleTier Tier,string Text)? PreviewGrant(CraftMethod method)
+    {
+        if (method.Grants is not {} id || !_byId.TryGetValue(id,out var family) ||
+            family.Tiers.SingleOrDefault(t=>t.Level==method.Floor) is not {} row) return null;
+        return (row,Render(family,row,null,out _));
+    }
+
+    private static string Render(SaleFamily family,SaleTier row,Random? rng,out int? value)
     {
         value=null;
         if (row.Low is int low && row.High is int high)
         {
+            if (rng==null) return family.Text.Replace("#",row.Interval);
             value=(int)rng.NextInt64(low,(long)high+1);
             return family.Text.Replace("#",value.Value.ToString(CultureInfo.InvariantCulture));
         }
@@ -107,7 +115,7 @@ internal sealed class ForgeRules(ForgeItem initial,SaleFamily[] families,SaleGra
             long pick=random.NextInt64(rows.Sum(x=>(long)x.Row.Weight));
             var (family,row)=rows.First(x=>(pick-=x.Row.Weight)<0);
             string text=Render(family,row,random,out var number);
-            result=result with {Mods=[..result.Mods,new(family.Id,family.Prefix,text,number)]};
+            result=result with {Mods=[..result.Mods,new(family.Id,family.Prefix,text,number,row.Rank)]};
         }
         return result;
     }

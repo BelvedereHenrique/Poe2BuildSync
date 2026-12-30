@@ -6,9 +6,11 @@ namespace Poe2BuildSync.Crafting;
 
 // A family can have multiple tiers, but rolling any tier blocks every family
 // sharing one of its groups. Non-targetable hybrids still contribute their full weight.
-internal sealed record SaleTier(int Level, int Weight, int? Low, int? High)
+internal sealed record SaleTier(int Level, int Weight, int? Low, int? High, int? Rank=null)
 {
     internal string? Ranges { get; init; }
+    internal string? Interval => Low is int low && High is int high ?
+        (low==high ? low.ToString(CultureInfo.InvariantCulture) : $"{low}–{high}") : null;
 }
 internal sealed record SaleFamily(string Id, string Text, bool Prefix, string[] Groups, SaleTier[] Tiers)
 {
@@ -82,7 +84,12 @@ internal static class ProfitCatalog
             if (Field(m,"id_mgroup")!="1" || Field(m,"affix") is not ("prefix" or "suffix") ||
                 !byMod.TryGetProperty(key,out var perBase) || perBase.ValueKind!=JsonValueKind.Object ||
                 !perBase.TryGetProperty(id,out var tiers)) continue;
-            var rows=tiers.EnumerateArray().Where(t=>Number(t,"ilvl")<=item.Level).Select(ReadTier).ToArray();
+            // The catalogue is ordered weakest to strongest. Rank before filtering:
+            // an item one level short of T1 still rolls T2 as its best tier.
+            int count=tiers.GetArrayLength();
+            var rows=tiers.EnumerateArray().Select((t,i)=>(Tier:t,Rank:count-i))
+                .Where(x=>Number(x.Tier,"ilvl")<=item.Level)
+                .Select(x=>ReadTier(x.Tier) with {Rank=x.Rank}).ToArray();
             if (rows.Length==0) continue;
             var groups=JsonSerializer.Deserialize<string[]>(Field(m,"modgroups"));
             if (groups is not {Length:>0} || rows.Any(t=>t.Weight<=0))
@@ -101,7 +108,7 @@ internal static class ProfitCatalog
             if (matches is not [var matched] || matched.Groups.Any(existing.Contains))
                 return Unavailable($"Cannot safely resolve the group for {a.Text}.");
             existing.UnionWith(matched.Groups);
-            initial.Add(new(matched.Id,matched.Prefix,a.Text,null));
+            initial.Add(new(matched.Id,matched.Prefix,a.Text,null,a.Tier));
             if (matched.Prefix) prefixes++; else suffixes++;
         }
         if (item.Rarity=="Normal" && prefixes+suffixes!=0 ||

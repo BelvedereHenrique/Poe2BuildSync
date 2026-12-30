@@ -8,6 +8,7 @@ using System.Windows.Media;
 using Button=System.Windows.Controls.Button;
 using Color=System.Windows.Media.Color;
 using Brush=System.Windows.Media.Brush;
+using Brushes=System.Windows.Media.Brushes;
 
 namespace Poe2BuildSync;
 
@@ -22,7 +23,7 @@ public partial class ProfitView
     private string? _draftError;
     private SaleFamily? Goal => Target.SelectedItem as SaleFamily;
     private int? Minimum => (Tier.SelectedItem as Threshold)?.Row.Low;
-    private SalePlan? SelectedPlan => _tree?.Cursor<0 && Method.SelectedItem is CraftMethod m ?
+    private SalePlan? SelectedPlan => _tree?.Cursor<0 && Method.SelectedValue is CraftMethod m ?
         _forecast?.Plans.FirstOrDefault(p=>p.Action==m.Label) : null;
     private SalePlan? FirstRollPlan => _tree is {Cursor:>=0} tree && tree.Steps[tree.Cursor].Parent<0 ?
         _forecast?.Plans.FirstOrDefault(p=>p.Action==tree.Steps[tree.Cursor].Action) : null;
@@ -92,7 +93,7 @@ public partial class ProfitView
         Workspace.Visibility=Show(!sandbox);
         Bench.Visibility=Show(sandbox);
         SwitchMode.Content=sandbox ? "Advanced" : "Sandbox";
-        if (sandbox) UpdateForecast();
+        if (sandbox) {RefreshMaterials();UpdateForecast();}
         RefreshControls();
     }
 
@@ -128,7 +129,6 @@ public partial class ProfitView
         SaveDraft();
         DrawItem();
         var choices=rules.Choices(_tree.Item).ToArray();
-        Method.ItemsSource=choices;
         var preferred=_tree.Cursor<0 ? _forecast?.Plans.FirstOrDefault()?.Action : FirstRollPlan?.FollowUp(_tree.Item)?.Label;
         var choice=choices.FirstOrDefault(c=>c.Label==preferred) ?? choices.FirstOrDefault();
         if (_tree.Cursor>=0 && Goal is {} goal && Minimum is int minimum && preferred==null)
@@ -138,7 +138,7 @@ public partial class ProfitView
             else if (rules.Blocked(_tree.Item,goal) && _tree.Item.Rarity=="Rare")
                 choice=choices.FirstOrDefault(c=>c.Currency=="Chaos Orb" && c.Side==(goal.Prefix ? "prefix" : "suffix"));
         }
-        Method.SelectedItem=choice;
+        ShowChoices(choices,choice);
         UndoRoll.IsEnabled=_tree.Cursor>=0;
         VirtualCost.Text=_tree.Cursor<0 ? "Starting item" :
             _tree.Spend is {} spent ? $"Virtual spend   ·   {Format(spent)} Ex" : "Virtual spend   ·   Missing price";
@@ -174,6 +174,26 @@ public partial class ProfitView
         DrawItem();
     }
 
+    private DockPanel AffixRow(ForgeMod mod,bool gained=false,bool lost=false)
+    {
+        var panel=new DockPanel();
+        var rank=new TextBlock
+        {
+            Text=mod.Tier is int tier ? $"T{tier}" : "—",
+            Width=32, FontSize=12, Margin=new(0,5,0,0), FontWeight=FontWeights.SemiBold,
+            VerticalAlignment=VerticalAlignment.Top, TextWrapping=TextWrapping.NoWrap,
+            Foreground=mod.Tier switch {1=>Ink("GoldBrush"),2=>Ink("SuccessBrush"),3=>Brushes.LightSkyBlue,_=>Ink("MutedBrush")},
+            ToolTip=mod.Tier is int n ? $"Tier {n}   ·   T1 is the highest tier" : "Tier unavailable"
+        };
+        panel.Children.Add(rank);
+        var text=Line((gained ? "＋  " : lost ? "−  " : "")+mod.Text,
+            gained ? "SuccessBrush" : lost ? "DangerBrush" : "TextBrush",lost ? 13 : 14);
+        if (lost) text.TextDecorations=TextDecorations.Strikethrough;
+        if (gained) panel.Background=new SolidColorBrush(Color.FromRgb(31,53,43));
+        panel.Children.Add(text);
+        return panel;
+    }
+
     private void DrawItem()
     {
         if (_tree==null) return;
@@ -203,17 +223,11 @@ public partial class ProfitView
             foreach (var mod in item.Mods.Where(m=>m.Prefix==prefix))
             {
                 bool gained=!_before && !_tree.Before.Mods.Any(x=>ReferenceEquals(x,mod));
-                var row=Line((gained ? "＋  " : "")+mod.Text,gained ? "SuccessBrush" : "TextBrush",14);
-                if (gained) rows.Add(new Border {Background=new SolidColorBrush(Color.FromRgb(31,53,43)),Child=row,Padding=new(4,1,1,1)});
-                else rows.Add(row);
+                rows.Add(AffixRow(mod,gained:gained));
             }
             if (!_before)
                 foreach (var lost in _tree.Before.Mods.Where(m=>m.Prefix==prefix && !item.Mods.Any(x=>ReferenceEquals(x,m))))
-                {
-                    var lostLine=Line("−  "+lost.Text,"DangerBrush",13);
-                    lostLine.TextDecorations=TextDecorations.Strikethrough;
-                    rows.Add(lostLine);
-                }
+                    rows.Add(AffixRow(lost,lost:true));
             int open=(item.Rarity=="Magic"?1:3)-item.Count(prefix);
             if (open>0) rows.Add(Line($"◇   {open} open","MutedBrush",13));
         }
@@ -232,22 +246,16 @@ public partial class ProfitView
         return price;
     }
 
-    private async void Method_Changed(object sender,SelectionChangedEventArgs e)
+    private void Method_Changed(object sender,SelectionChangedEventArgs e)
     {
+        if (_changingChoices) return;
         Trials.Children.Clear();
-        CurrencyArt.Source=null;
-        Sigil.Visibility=Visibility.Visible;
         UpdateForecast();
-        if (Method.SelectedItem is not CraftMethod choice || _sample) return;
-        var art=await _icons.GetAsync(choice.Currency,null,CancellationToken.None);
-        if (!ReferenceEquals(Method.SelectedItem,choice) || art==null) return;
-        Sigil.Visibility=Visibility.Collapsed;
-        CurrencyArt.Source=art;
     }
 
     private void UpdateEffect()
     {
-        var method=Method.SelectedItem as CraftMethod;
+        var method=Method.SelectedValue as CraftMethod;
         TryRoll.IsEnabled=Repeat.IsEnabled=method!=null && _work==null;
         Repeat.Visibility=Show(Goal!=null);
         if (method==null)
@@ -263,7 +271,8 @@ public partial class ProfitView
             method.Draws>1 ? $"Adds {method.Draws} modifiers in one step." :
             $"Adds a {side}"+(method.From==method.To ? "." : $" and makes the item {method.To.ToLowerInvariant()}.");
         ActionEffect.Foreground=Ink(method.Removes ? "DangerBrush" : "MutedBrush");
-        ActionEffect.Text=(Cost(method) is {} price ? Format(price)+" Ex" : "Price unknown")+"   ·   "+effect;
+        ActionEffect.Text=Method.SelectedItem is MaterialOption {Grant:{} grant} ? "Magic → Rare   ·   "+grant :
+            (Cost(method) is {} price ? Format(price)+" Ex" : "Price unknown")+"   ·   "+effect;
         Repeat.Content=SelectedPlan!=null ? "Test plan × 1,000" : "Test sequence × 1,000";
         Repeat.ToolTip=SelectedPlan!=null ? "Try the selected start and its recommended follow-up, stopping when appropriate." :
             "Repeat the selected path plus this currency from the original item. Blocked attempts count as misses.";
@@ -349,13 +358,13 @@ public partial class ProfitView
             {
                 var button=new Button{Content=plan.Action+"   ·   "+Money(plan.Outcome.Net)+" Ex"+
                     (plan==roi && plan.Outcome.Net>0 ? "   ·   Best ROI" : ""),Margin=new(0,0,0,4)};
-                button.Click+=(_,_)=>Method.SelectedItem=Method.Items.OfType<CraftMethod>().FirstOrDefault(m=>m.Label==plan.Action);
+                button.Click+=(_,_)=>SelectMaterial(plan.Action);
                 Alternatives.Children.Add(button);
             }
         }
         if (original)
         {
-            var missing=Method.Items.OfType<CraftMethod>().Where(m=>Cost(m)==null).Select(m=>m.Label).ToArray();
+            var missing=_choices.Where(m=>Cost(m)==null).Select(m=>m.Label).ToArray();
             if (missing.Length>0) Alternatives.Children.Add(Line("Unpriced   ·   "+string.Join(", ",missing),"PendingBrush",13));
         }
         Alternatives.Children.Add(Line("Removal and replacement can lose valuable rolls. Their resale impact is unknown.","PendingBrush",13));
@@ -364,7 +373,7 @@ public partial class ProfitView
 
     private void TryRoll_Click(object sender,RoutedEventArgs e)
     {
-        if (_tree==null || Method.SelectedItem is not CraftMethod method) return;
+        if (_tree==null || Method.SelectedValue is not CraftMethod method) return;
         try
         {
             _tree.Roll(method,Random.Shared.Next(),Cost(method));
@@ -383,14 +392,14 @@ public partial class ProfitView
 
     internal async Task RepeatPath(CancellationToken token)
     {
-        if (_tree==null || _base?.Sandbox is not {} rules || Method.SelectedItem is not CraftMethod method ||
+        if (_tree==null || _base?.Sandbox is not {} rules || Method.SelectedValue is not CraftMethod method ||
             Goal is not {} goal || Minimum is not int minimum) return;
         var path=_tree.Sequence().Append(method).ToArray();
         var cursor=_tree.Cursor;
         var plan=SelectedPlan;
         var trial=await Task.Run(()=>rules.Repeat(path,goal.Id,minimum,1000,Random.Shared.Next(),token,plan?.FollowUp),token);
         token.ThrowIfCancellationRequested();
-        if (_tree.Cursor!=cursor || !ReferenceEquals(Method.SelectedItem,method) || Goal!=goal || Minimum!=minimum) return;
+        if (_tree.Cursor!=cursor || !ReferenceEquals(Method.SelectedValue,method) || Goal!=goal || Minimum!=minimum) return;
         Trials.Children.Clear();
         Trials.Children.Add(Line($"{trial.Hits:N0} / {trial.Count:N0} reached the rare target","SuccessBrush",15));
         var bar=new Grid {Height=7,Margin=new(0,4,0,5),Background=Ink("LineBrush")};
@@ -405,5 +414,6 @@ public partial class ProfitView
         Trials.Children.Add(bar);
         var description=plan!=null ? "Plan with recommended follow-ups" : "From the original   ·   "+string.Join(" → ",path.Select(x=>ShortName(x.Label)));
         Trials.Children.Add(Line($"{description}   ·   {trial.Blocked} blocked","MutedBrush",13));
+        Trials.BringIntoView();
     }
 }

@@ -103,10 +103,15 @@ public class ForgeTests
         var data=File.ReadAllText(path);
         var raw=ItemSnapshotTests.Amulet;
         var rules=ProfitCatalog.Read(ItemSnapshot.Parse(raw)!,data).Sandbox!;
+        Assert.Equal(new int?[]{6,3,4,2,2},rules.Initial.Mods.Select(m=>m.Tier));
         var tree=new ForgeHistory(rules);
         tree.Roll(BootActions.Exalt,41,1);
         Assert.Equal(6,tree.Item.Mods.Length);
         Assert.True(tree.Item.Mods.Last().Prefix);
+        Assert.True(tree.Item.Mods.Last().Tier>0);
+        var old=tree.Steps[0] with {Item=tree.Item with {Mods=tree.Item.Mods.Select(m=>m with {Tier=null}).ToArray()}};
+        var restored=ForgeHistory.Restore(rules,new(Guid.NewGuid(),raw,[old],0,null,null,""));
+        Assert.Equal(tree.Item.Mods,restored.Item.Mods);
         tree.Roll(rules.Choices(tree.Item).First(m=>m.Currency=="Chaos Orb"),77,2);
         Assert.Equal(6,tree.Item.Mods.Length);
         var full=ProfitCatalog.Read(ItemSnapshot.Parse(raw+"\n{ Prefix Modifier \"Healthy\" (Tier: 1) }\n+150 to maximum Life")!,data);
@@ -114,5 +119,24 @@ public class ForgeTests
         Assert.Null(full.Pool);
         Assert.Contains(BootActions.Annul,full.Sandbox.Choices(full.Sandbox.Initial));
         Assert.Null(ProfitCatalog.Read(ItemSnapshot.Parse(raw+"\n--------\nCorrupted")!,data).Sandbox);
+    }
+
+    [Fact]
+    public void RanksDoNotShiftWhenHighTiersAreUnavailableOrAnEssenceForcesARoll()
+    {
+        if (Environment.GetEnvironmentVariable("WAYMARK_PROFIT_CATALOG") is not {} path) return;
+        var data=File.ReadAllText(path);
+        const string raw="Item Class: Amulets\nRarity: Normal\nAzure Amulet\n--------\nItem Level: 81";
+        var basis=ProfitCatalog.Read(ItemSnapshot.Parse(raw)!,data);
+        var mana=basis.Pool!.Families.Single(f=>f.Text=="+# to maximum Mana");
+        Assert.Equal(2,mana.Tiers.Last().Rank);
+        Assert.Equal(6,mana.Tiers.Single(t=>t.Low==90).Rank);
+        var magic=ItemSnapshot.Parse("Item Class: Amulets\nRarity: Magic\nGentian Azure Amulet\n--------\nItem Level: 80\n--------\n{ Prefix Modifier \"Gentian\" (Tier: 6) }\n+97(90-104) to maximum Mana")!;
+        var rules=ProfitCatalog.Read(magic,data).Sandbox!;
+        var essence=rules.Choices(rules.Initial).Single(x=>x.Currency=="Greater Essence of the Body");
+        Assert.Null(rules.PreviewGrant(BootActions.Regal));
+        Assert.Equal("+100–119 to maximum Life",rules.PreviewGrant(essence)?.Text);
+        var upgraded=rules.Apply(rules.Initial,essence,new(7))!;
+        Assert.Equal(new int?[]{6,3},upgraded.Mods.Select(m=>m.Tier));
     }
 }

@@ -5,7 +5,7 @@ Waymark compares the item you own with a bounded set of crafting decisions. The 
 ## Try it locally
 
 1. Open **Crafting → Magic → Rare** to try an essence upgrade or **Improve a rare** for a branching plan. Both examples use illustrative prices and roll weights. Neither contacts trade or spends game currency.
-2. Select a currency or an omen combination. **Simulate roll** shows additions in green and strikes through losses. **See before** compares the previous item. **Undo** and roll again to create a branch. The ↗ links restore other branches.
+2. Choose **Orbs**, **Essences** or **Omen pairs**, then select a material. Essence cards show the tier and single-value range before you roll. Select one to see the full modifier. A pair shows the combined cost. Red marks actions that can remove a modifier. **Simulate roll** shows additions in green and strikes through losses. **See before** compares the previous item. **Undo** and roll again to create a branch. The ↗ links restore other branches.
 3. **Test plan × 1,000** tries the selected start and follows the exact solver's next decision for each random outcome. **Test sequence × 1,000** repeats a manual path plus the selected next currency from the original item. Each trial counts once. A blocked follow-up counts as a miss. A sample can differ from exact odds.
 4. Use **Advanced** to change the target, budget, filters, prices or currency costs for the original item. A blank budget has no cap. Change **On hit** from 70 to 20 and recalculate to compare selling with crafting. **Explore roll odds** shows the natural first roll.
 5. For your own equipment, choose **Profit** in Inspect, use **Last price check**, scan or paste a Ctrl+Alt+C copy. Import starts a sell-now search and, where supported, a target search. Identical queries can reuse the last five minutes of listings in this session. **Cancel** stops research. **Check market** bypasses the cache.
@@ -19,6 +19,8 @@ The comparison uses the same base type, level range, selected modifiers and rele
 Prices are in Exalted Orbs. Other currencies use the most recent completed exchange hour for the selected league. Currency and omen costs are added together. Missing or zero material values exclude that method. Checking the market replaces manual prices. Recalculation with manual prices is available without a trade request. The filters are sent to trade only when requested. Loading the roll data uses the same public [Craft of Exile PoE2 dataset](https://www.craftofexile.com/json/poe2/main/poec_data.json) as the armour planner. The file stays in memory for up to twelve hours and is excluded from distribution.
 
 ## How to read the decision
+
+The small T number next to a modifier is its tier. T1 is gold, T2 green and T3 blue. A dash means the copy did not specify a tier. Generated rolls keep their tier across the entire family, even when the item level excludes the strongest tier. The offline examples use a shortened roll pool and original symbols. Real items request the available game artwork.
 
 Let S be the opportunity cost of selling now, H the finished rare value, M the value after a miss and C the actual spend along a branch. Net relative to selling immediately is H − S − C on a hit or M − S − C on a miss. Selling immediately has net zero. The spend cap applies to each path, including any follow-up and omen.
 
