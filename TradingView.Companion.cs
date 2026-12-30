@@ -2,8 +2,8 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using Poe2BuildSync.Trading;
+using Poe2BuildSync.Services;
 using Listing=Poe2BuildSync.Trading.Listing;
-using Clipboard=System.Windows.Clipboard;
 using Button=System.Windows.Controls.Button;
 using TextBox=System.Windows.Controls.TextBox;
 
@@ -12,7 +12,7 @@ namespace Poe2BuildSync;
 public partial class TradingView
 {
     internal event Action? Resized;
-    internal event Action<bool>? SendToGame;
+    internal event Action<TradeInput>? SendToGame;
     internal event Action? ForgetMarks;
     internal bool Compact=>Companion.Visibility==Visibility.Visible;
     internal bool PointerCard=>Compact && Card.Visibility==Visibility.Visible;
@@ -111,7 +111,8 @@ public partial class TradingView
                 ? Ink("Gold") : System.Windows.Media.Brushes.Transparent;
         SideTips.Text=mode switch
         {
-            TradePanel.Sell=>$"Hover a listing. Tap {ItemKey} for prices or hold to track. Click an item name to find it in PoE2.",
+            TradePanel.Sell=>$"Hover a listing. Tap {ItemKey} for prices or hold to track. "+
+                (InGame ? "Click a name to fill merchant search." : "Click a name to copy it."),
             TradePanel.Buy=>$"Hover an offer and tap {ItemKey}. Confirm the amount only after you buy it.",
             _=>$"Select a number in PoE2. Tap {ItemKey} for I pay or hold for I receive."
         };
@@ -206,7 +207,7 @@ public partial class TradingView
             row.Children.Add(price);
             var find=ActionButton("",()=>FindItem(last.Name));
             find.Content=Label(last.Name,"Text",15);
-            find.ToolTip="Copy the item name and focus PoE2 search. Press Ctrl+V to highlight matches.";
+            find.ToolTip=InGame ? "Copy the name and replace the search in your open PoE2 merchant tab." : "Copy this item name.";
             find.HorizontalContentAlignment=System.Windows.HorizontalAlignment.Left;
             find.Padding=new Thickness(0,4,0,4);
             find.Margin=new Thickness(0);
@@ -255,19 +256,20 @@ public partial class TradingView
     private void FindItem(string name)
     {
         if (!CopyValue(name)) return;
-        Notice("Name copied. Press Ctrl+V in the merchant search field to highlight matching items.");
-        if (InGame) SendToGame?.Invoke(false);
+        if (!InGame) { Notice("Name copied. Paste it in the merchant search field."); return; }
+        Notice();
+        SendToGame?.Invoke(TradeInput.FindItem);
     }
     private bool CopyValue(string text)
     {
-        try { Clipboard.SetText(text); return true; }
+        try { _copyText(text); return true; }
         catch (ExternalException) { Notice("Clipboard busy. Try again."); return false; }
     }
     private void Transfer(string value,string label,bool paste)
     {
         if (!CopyValue(value)) return;
         Notice($"Copied {label}. Check the currency and confirm in PoE2.");
-        if (paste && InGame) SendToGame?.Invoke(true);
+        if (paste && InGame) SendToGame?.Invoke(TradeInput.PasteAmount);
     }
 
     internal void Hover(string? raw,bool held)
@@ -450,8 +452,7 @@ public partial class TradingView
         else {QuickSource.Text="Enter a positive rate or leave the field blank.";return;}
         QuickSource.Text=_quickQuote==null ? "Refresh Rates or enter a rate for other currencies." :
             $"1 {price.Unit} ≈ {_quickQuote.Rate:0.######} {other}   ·   {_quickQuote.Evidence.Split('\n')[0]}";
-        var options=Suggestion.Ladder(price,(QuickCut.SelectedIndex+1)*5,floor,_quickQuote)
-            .OrderBy(o=>o.Distorted).ThenBy(o=>o.Target).ToArray();
+        var options=Suggestion.Ladder(price,(QuickCut.SelectedIndex+1)*5,floor,_quickQuote);
         if (options.Length==0) QuickSource.Text+=" No lower whole price available.";
         foreach (var s in options)
         {

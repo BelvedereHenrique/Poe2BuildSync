@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using Poe2BuildSync.Crafting;
+using Poe2BuildSync.Services;
 using Poe2BuildSync.Trading;
 using Listing=Poe2BuildSync.Trading.Listing;
 using Xunit;
@@ -18,7 +19,10 @@ public class TradingTests : IDisposable
     internal static void CheckControls(Grid shell,string folder,Action pump,Action<string> shot)
     {
         var db=new TradeLedger(Path.Combine(folder,"merchant.db"));
-        var desk=new TradingView(db){Margin=new Thickness(16)};
+        var copies=new List<string>();
+        var commands=new List<TradeInput>();
+        var desk=new TradingView(db,copies.Add){Margin=new Thickness(16)};
+        desk.SendToGame+=commands.Add;
         shell.Children.Insert(0,desk);
         void Click(Button b) { b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); pump(); }
         var id=Guid.NewGuid();
@@ -106,6 +110,22 @@ public class TradingTests : IDisposable
         Click(desk.BackToList);
         Assert.Equal(2,desk.SideRows.Children.Count);
         shot("merchant-side");
+        Button ListingName()
+        {
+            var panel=(StackPanel)((Border)desk.SideRows.Children[0]).Child;
+            return ((DockPanel)panel.Children[0]).Children.OfType<Button>().Single(b=>b.Content is TextBlock);
+        }
+        Click(ListingName());
+        Assert.Equal("Quill Rain",Assert.Single(copies));
+        Assert.Empty(commands);
+        desk.InGame=true;
+        desk.OpenSide(TradePanel.Sell);
+        Click(ListingName());
+        Assert.Equal(2,copies.Count);
+        Assert.Equal("Quill Rain",copies.Last());
+        Assert.Equal(TradeInput.FindItem,Assert.Single(commands));
+        Assert.Equal(8,desk.Events.Length);
+        desk.InGame=false;
         Click(desk.BuyMode);
         desk.Hover(offer,false);
         pump();
@@ -234,6 +254,46 @@ public class TradingTests : IDisposable
         Assert.Equal("1.50",b.Price!.AmountText);
         Assert.Null(MerchantItem.Parse(InspectDataTests.Quill+"\n~price 1 chaos\n~price 2 chaos")!.Price);
         foreach (var s in new[]{"0","-1","1/0","1.5/2","1.2.3"}) Assert.Null(Ask.ParseNote($"~price {s} chaos"));
+    }
+
+    [Fact]
+    public async Task MerchantNameClickOpensAndReplacesSearchButAmountOnlyPastes()
+    {
+        var sent=new List<string>();
+        bool Send(string keys){sent.Add(keys);return true;}
+        Assert.True(await ItemAnalysisHotkey.FillTradeFieldAsync(TradeInput.FindItem,()=>true,Send,default));
+        Assert.Equal(new[]{"F","AV"},sent);
+        sent.Clear();
+        Assert.True(await ItemAnalysisHotkey.FillTradeFieldAsync(TradeInput.PasteAmount,()=>true,Send,default));
+        Assert.Equal(new[]{"V"},sent);
+    }
+
+    [Fact]
+    public async Task MerchantCancelsStaleOrFailedSearchBeforePasting()
+    {
+        var sent=new List<string>();
+        bool Send(string keys){sent.Add(keys);return true;}
+        Assert.False(await ItemAnalysisHotkey.FillTradeFieldAsync(TradeInput.FindItem,()=>false,Send,default));
+        Assert.Empty(sent);
+        Assert.False(await ItemAnalysisHotkey.FillTradeFieldAsync(TradeInput.FindItem,()=>sent.Count==0,Send,default));
+        Assert.Equal(new[]{"F"},sent);
+        sent.Clear();
+        Assert.False(await ItemAnalysisHotkey.FillTradeFieldAsync(TradeInput.FindItem,()=>true,keys=>{sent.Add(keys);return false;},default));
+        Assert.Equal(new[]{"F"},sent);
+    }
+
+    [Fact]
+    public void FirstSuggestionFollowsRequestedDiscountEvenIfWholePricesRoundPoorly()
+    {
+        var suggestions=Suggestion.Ladder(new Ask(5,"Chaos"),10,0);
+        Assert.Equal(new decimal[]{4,3},suggestions.Select(s=>s.Price.Amount));
+        Assert.True(suggestions[0].Distorted);
+        Assert.Equal(20m,suggestions[0].Cut);
+        var rate=new RateQuote("Div","Ex",100m,"Test",1,null);
+        var mixed=Suggestion.Ladder(new Ask(2,"Div"),10,0,rate);
+        Assert.Equal(new Ask(180,"Ex"),mixed[0].Price);
+        Assert.Equal(new Ask(170,"Ex"),mixed[1].Price);
+        Assert.Equal(50m,mixed[^1].Cut);
     }
 
     [Fact]

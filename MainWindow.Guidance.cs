@@ -218,7 +218,10 @@ public partial class MainWindow
             else if (view.Mode==Trading.TradePanel.Sell)
             {
                 steps.Add(new(()=>view.SideTips,"Check a listing",$"Hover a priced item in your merchant tab. Hold {view.ItemKey} for half a second to track it or tap for quick prices. Waymark reads the copied item once.",true));
-                steps.Add(new(()=>view.SideList,"Find a listing","Click an item name and paste into PoE2 search. Click its price for cuts and history. Sold records proceeds. Stop keeps the history without adding income.",true));
+                steps.Add(new(()=>view.SideList,"Find a listing", (view.InGame
+                    ? "With your merchant tab open, click a name to replace the search in PoE2."
+                    : "Click a name to copy it. In the game sidebar, the same click fills merchant search.")+
+                    " Click the price for discounts and history. Sold records proceeds. Stop keeps the history without adding income.",true));
             }
             else steps.Add(new(()=>view.SideTips,"Log a purchase",$"Hover a merchant offer and tap {view.ItemKey}. Check the price, then confirm after buying. Waymark never buys for you.",true));
             steps.Add(new(()=>view.SideSetup,"Recognize this panel","Teach Waymark a fixed heading from each game panel. You can always select the tab yourself.",true));

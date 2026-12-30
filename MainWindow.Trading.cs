@@ -34,19 +34,29 @@ public partial class MainWindow
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {trading.PanelMessage("Could not remove the saved screen checks.");}
         };
-        trading.SendToGame+=async paste=>
+        int transfer=0;
+        trading.IsVisibleChanged+=(_,_)=>transfer++;
+        trading.SendToGame+=async action=>
         {
             if (_exiting || !overlay.IsVisible || !trading.IsVisible || !trading.InGame || !trading.Compact) return;
+            int request=++transfer;
+            var clipboard=ItemAnalysisHotkey.ClipboardVersion;
             var game=overlay.DashboardAnchor;
+            var mode=trading.Mode;
             var source=new WindowInteropHelper(overlay).Handle;
+            bool Current()=>request==transfer && !_exiting && !_changingProfile && overlay==_analysisOverlay &&
+                overlay.IsVisible && trading.IsVisible && trading.InGame && trading.Compact && trading.Mode==mode &&
+                overlay.DashboardAnchor==game && clipboard!=0 && clipboard==ItemAnalysisHotkey.ClipboardVersion;
             try
             {
-                if (ItemAnalysisHotkey.IsGameWindow(game) &&
+                if (Current() && ItemAnalysisHotkey.IsGameWindow(game) &&
                     (ItemAnalysisHotkey.IsForeground(game) ||
                      await ItemAnalysisHotkey.FocusGameAsync(source,game,_overlayLifetime.Token)) &&
-                    overlay.IsVisible && trading.IsVisible && trading.Compact && overlay.DashboardAnchor==game &&
-                    ItemAnalysisHotkey.SendTradeKey(game,paste)) return;
-                trading.PanelMessage("Copied only. Focus PoE2 and paste manually.");
+                    await ItemAnalysisHotkey.SendTradeInputAsync(game,action,Current,_overlayLifetime.Token)) return;
+                if (request==transfer && trading.Mode==mode)
+                    trading.PanelMessage(clipboard!=ItemAnalysisHotkey.ClipboardVersion
+                        ? "Clipboard changed. Click the item or amount again."
+                        : "Copied only. Focus PoE2 and paste manually.");
             }
             catch (OperationCanceledException) { }
         };

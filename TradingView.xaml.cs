@@ -20,6 +20,7 @@ namespace Poe2BuildSync;
 public partial class TradingView : UserControl
 {
     private readonly TradeLedger _ledger;
+    private readonly Action<string> _copyText;
     private readonly DispatcherTimer _tick=new(){Interval=TimeSpan.FromSeconds(30)};
     private TradeScope? _scope;
     private Guid _profile;
@@ -40,9 +41,10 @@ public partial class TradingView : UserControl
     internal TradeEntry[] Events=>_history;
 
     public TradingView():this(TradeLedger.Local) { }
-    internal TradingView(TradeLedger ledger)
+    internal TradingView(TradeLedger ledger,Action<string>? copyText=null)
     {
         _ledger=ledger;
+        _copyText=copyText ?? Clipboard.SetText;
         InitializeComponent();
         InitialUnit.ItemsSource=Unit.ItemsSource=Currency.ItemsSource=Ask.Units.Keys.ToArray();
         InitialUnit.SelectedIndex=Currency.SelectedIndex=0;

@@ -6,6 +6,8 @@ using Microsoft.Win32.SafeHandles;
 
 namespace Poe2BuildSync.Services;
 
+internal enum TradeInput { FindItem, PasteAmount }
+
 internal sealed class ItemAnalysisHotkey(Dispatcher dispatcher,
     Func<OverlayAction, IntPtr, bool> acceptsShortcut, Action<OverlayAction, IntPtr> invoke) : IDisposable
 {
@@ -223,14 +225,36 @@ internal sealed class ItemAnalysisHotkey(Dispatcher dispatcher,
         return IsForeground(game);
     }
 
-    // Exactly one explicit operation. No automatic focus-search-paste or confirmation chain.
-    internal static bool SendTradeKey(IntPtr game,bool paste)
+    internal static uint ClipboardVersion=>GetClipboardSequenceNumber();
+
+    internal static Task<bool> SendTradeInputAsync(IntPtr game,TradeInput action,Func<bool> current,CancellationToken token)
     {
-        if (IsDown(Control) || IsDown(Shift) || IsDown(Alt) || IsDown(0x5B) || IsDown(0x5C) ||
-            !IsGameWindow(game) || !IsForeground(game)) return false;
-        char key=paste ? 'V' : 'F';
-        Input[] keys=[KeyInput(Control),KeyInput(key),KeyInput(key,up:true),KeyInput(Control,up:true)];
-        return SendInput((uint)keys.Length,keys,Marshal.SizeOf<Input>())==keys.Length;
+        bool Ready()=>current() && !IsDown(Control) && !IsDown(Shift) && !IsDown(Alt) &&
+            !IsDown(0x5B) && !IsDown(0x5C) && IsGameWindow(game) && IsForeground(game);
+        bool SendControlKeys(string letters)
+        {
+            var keys=new List<Input>{KeyInput(Control)};
+            foreach (char key in letters)
+            {
+                keys.Add(KeyInput(key));
+                keys.Add(KeyInput(key,up:true));
+            }
+            keys.Add(KeyInput(Control,up:true));
+            return SendInput((uint)keys.Count,keys.ToArray(),Marshal.SizeOf<Input>())==keys.Count;
+        }
+        return FillTradeFieldAsync(action,Ready,SendControlKeys,token);
+    }
+
+    internal static async Task<bool> FillTradeFieldAsync(TradeInput action,Func<bool> ready,
+        Func<string,bool> sendControlKeys,CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (!ready()) return false;
+        if (action==TradeInput.PasteAmount) return sendControlKeys("V");
+        if (action!=TradeInput.FindItem || !sendControlKeys("F")) return false;
+        // Give the merchant search field time to open. Never submit the search or a trade.
+        await Task.Delay(100,token);
+        return ready() && sendControlKeys("AV");
     }
 
     public static async Task<string?> CopyItemTextAsync(IntPtr window, CancellationToken cancellationToken, bool advanced = false)

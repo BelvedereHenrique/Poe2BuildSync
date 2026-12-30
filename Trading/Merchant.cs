@@ -82,16 +82,16 @@ internal sealed record RateQuote(string From,string To,decimal Rate,string Evide
 internal sealed record Suggestion(Ask Price,decimal Equivalent,decimal Cut,int Target,RateQuote? Quote)
 {
     internal bool Distorted=>Math.Abs(Cut-Target)>5;
-    internal static IEnumerable<Suggestion> Ladder(Ask current,int first,decimal floor,RateQuote? quote=null)
+    internal static Suggestion[] Ladder(Ask current,int first,decimal floor,RateQuote? quote=null)
     {
-        if (!current.Valid || first is <5 or >50 || floor<0) yield break;
+        if (!current.Valid || first is <5 or >50 || floor<0) return [];
         var rates=new List<RateQuote?> { null };
         if (quote is { Current:true,Rate:>=0.000000001m and <=1000000000m } && quote.From==current.Unit &&
             quote.To!=current.Unit && Ask.Units.ContainsKey(quote.To)) rates.Add(quote);
         var seen=new HashSet<Ask>();
+        var options=new List<Suggestion>();
         for (int target=first;target<=50;target+=5)
         {
-            var options=new List<Suggestion>();
             foreach (var path in rates)
             {
                 decimal ratio=path?.Rate ?? 1m;
@@ -106,8 +106,9 @@ internal sealed record Suggestion(Ask Price,decimal Equivalent,decimal Cut,int T
                 if (equivalent>=current.Amount || equivalent<floor || !seen.Add(price)) continue;
                 options.Add(new(price,equivalent,100*(current.Amount-equivalent)/current.Amount,target,path));
             }
-            foreach (var option in options.OrderBy(o=>Math.Abs(o.Cut-target)).ThenBy(o=>o.Quote?.Legs ?? 0).ThenBy(o=>o.Cut))
-                yield return option;
         }
+        // Compare actual reductions against the user's first cut. Later targets can
+        // round more cleanly but still be much larger discounts than requested.
+        return options.OrderBy(o=>Math.Abs(o.Cut-first)).ThenBy(o=>o.Cut).ThenBy(o=>o.Quote?.Legs ?? 0).ToArray();
     }
 }

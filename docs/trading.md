@@ -22,7 +22,7 @@ Once configured, **F6** reads one image of the visible PoE2 client. Waymark save
 - Hover an item you already listed. **Hold F7 for half a second and release** to start tracking. Waymark copies the item once. It uses its English text and price note. If the price is missing, enter it manually. Identical items can have separate histories.
 - **Tap F7** over an item to see lower prices. The first reduction is adjustable, then prices advance in five percentage point steps. The buttons show the actual reduction after rounding. A floor applies to the whole lot in the original currency. **Rates** checks completed exchange volumes. You can also type a rate.
 - Click a suggestion to copy the amount. To paste directly, open the price editor in PoE2, select the number and right-click a suggestion. Check the currency and lot size. Confirm in PoE2 yourself. Use **I set …** to record the change or hover the newly priced item and use **Save price**.
-- Click an item name and press **Ctrl+V** in the game search field to highlight matching names. Identical items can match together. Select the price for history and options.
+- With the merchant tab open, click an item name in the in-game sidebar. Waymark copies the name and replaces the current merchant search to highlight matching items. Identical names can match together. The desktop view only copies the name. Select the price for history and options.
 - **Sold** asks for the actual proceeds. **Stop** removes the listing from the active list without recording income. Hold the left mouse button on a name for Sold or the right button for Stop. You can review both in **My listings → Include inactive**.
 
 The total clock starts when you track an item, unless you supplied a listing time. The second clock starts over when the price changes. Click a sort heading to reverse its direction. Price sorting groups items by currency.
@@ -52,7 +52,7 @@ When the copy resembles an active listing, open the matching ID or choose **Trac
 
 ## Quick reprice on desktop
 
-1. Select the first reduction and a floor in the current currency. Each target is measured from the original asking price for the lot. The next targets increase by five percentage points up to 50%. Suggestions round to whole units. A warning marks a difference greater than five percentage points between the target and actual reduction.
+1. Select the first reduction and a floor in the current currency. Each target is measured from the original asking price for the lot. The next targets increase by five percentage points up to 50%. Waymark rounds to whole units and puts the actual discount closest to your first cut at the top. At 5 Chaos with a 10% first cut, 4 Chaos (20% off) appears before 3 Chaos (40% off). A warning marks a difference greater than five percentage points between a target and the actual reduction.
 2. Select an alternative currency. **Refresh rates** uses the game's last completed exchange hour and shows the league, time and traded volumes. An indirect path uses both legs from the same hour. Figures are estimates. Stale, missing, conflicting or thin data cannot provide an actionable rate. You can enter the number of alternative units per original unit. A manual rate lasts for this listing preview and currency pair only.
 3. Choose a price. **Copy amount** copies just the number. Set the appropriate currency, price and lot in PoE2 yourself. Choose **Record change…** to review and record the actual price you set. Previewing and copying leave both clocks untouched.
 

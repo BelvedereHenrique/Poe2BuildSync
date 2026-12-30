@@ -6,7 +6,6 @@ using System.Windows;
 using System.Windows.Controls;
 using Poe2BuildSync.Crafting;
 using Poe2BuildSync.Trading;
-using Clipboard=System.Windows.Clipboard;
 
 namespace Poe2BuildSync;
 
@@ -71,8 +70,7 @@ public partial class TradingView
             Preview.Text="Use a positive floor or 0 for no floor.";
             return;
         }
-        var suggestions=Suggestion.Ladder(price,(Cut.SelectedIndex+1)*5,floor,_rate)
-            .OrderBy(s=>s.Distorted).ThenBy(s=>s.Target).ToArray();
+        var suggestions=Suggestion.Ladder(price,(Cut.SelectedIndex+1)*5,floor,_rate);
         foreach (var s in suggestions)
         {
             var button=ActionButton("",()=>Choose(s));
@@ -112,7 +110,7 @@ public partial class TradingView
         if (_chosen.Quote is {Current:false}) {Reprice();return;}
         try
         {
-            Clipboard.SetText(_chosen.Price.AmountText);
+            _copyText(_chosen.Price.AmountText);
             Notice($"Copied {_chosen.Price.AmountText}. Select {_chosen.Price.Unit} in game. Record the change only after setting the price.");
         }
         catch (ExternalException) { Notice("Clipboard busy. Try again."); }
