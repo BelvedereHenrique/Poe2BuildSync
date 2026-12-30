@@ -174,6 +174,11 @@ public partial class ProfitView
         DrawItem();
     }
 
+    private Brush TierInk(int? tier)=>tier switch
+    {
+        1=>Ink("GoldBrush"),2=>Ink("SuccessBrush"),3=>Brushes.LightSkyBlue,_=>Ink("MutedBrush")
+    };
+
     private DockPanel AffixRow(ForgeMod mod,bool gained=false,bool lost=false)
     {
         var panel=new DockPanel();
@@ -182,7 +187,7 @@ public partial class ProfitView
             Text=mod.Tier is int tier ? $"T{tier}" : "—",
             Width=32, FontSize=12, Margin=new(0,5,0,0), FontWeight=FontWeights.SemiBold,
             VerticalAlignment=VerticalAlignment.Top, TextWrapping=TextWrapping.NoWrap,
-            Foreground=mod.Tier switch {1=>Ink("GoldBrush"),2=>Ink("SuccessBrush"),3=>Brushes.LightSkyBlue,_=>Ink("MutedBrush")},
+            Foreground=TierInk(mod.Tier),
             ToolTip=mod.Tier is int n ? $"Tier {n}   ·   T1 is the highest tier" : "Tier unavailable"
         };
         panel.Children.Add(rank);
@@ -255,24 +260,19 @@ public partial class ProfitView
 
     private void UpdateEffect()
     {
-        var method=Method.SelectedValue as CraftMethod;
-        TryRoll.IsEnabled=Repeat.IsEnabled=method!=null && _work==null;
+        var option=Method.SelectedItem as MaterialOption;
+        TryRoll.IsEnabled=Repeat.IsEnabled=option!=null && _work==null;
         Repeat.Visibility=Show(Goal!=null);
-        if (method==null)
+        if (option==null)
         {
             ActionEffect.Foreground=Ink("MutedBrush");
             ActionEffect.Text=Method.Items.Count>0 ? "Choose a currency to keep experimenting." : "No verified roll from this state.";
             return;
         }
-        string side=method.Side==null ? "modifier" : method.Side;
-        string effect=method.Replaces ? $"Loses a random {side}, then adds a new modifier." :
-            method.Removes ? (method.Draws==2 ? "Removes two random modifiers." : $"Removes a random {side}.") :
-            method.Grants!=null ? "Upgrades to rare with an essence modifier." :
-            method.Draws>1 ? $"Adds {method.Draws} modifiers in one step." :
-            $"Adds a {side}"+(method.From==method.To ? "." : $" and makes the item {method.To.ToLowerInvariant()}.");
+        var method=option.Action;
         ActionEffect.Foreground=Ink(method.Removes ? "DangerBrush" : "MutedBrush");
-        ActionEffect.Text=Method.SelectedItem is MaterialOption {Grant:{} grant} ? "Magic → Rare   ·   "+grant :
-            (Cost(method) is {} price ? Format(price)+" Ex" : "Price unknown")+"   ·   "+effect;
+        ActionEffect.Text=method.Removes ? option.Price+"   ·   "+option.Effect :
+            (method.Grants!=null ? $"{method.From} → {method.To}   ·   " : "")+option.Summary;
         Repeat.Content=SelectedPlan!=null ? "Test plan × 1,000" : "Test sequence × 1,000";
         Repeat.ToolTip=SelectedPlan!=null ? "Try the selected start and its recommended follow-up, stopping when appropriate." :
             "Repeat the selected path plus this currency from the original item. Blocked attempts count as misses.";

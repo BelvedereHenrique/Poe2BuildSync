@@ -1,5 +1,8 @@
 using System.IO;
 using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
 using Poe2BuildSync.Crafting;
 using Xunit;
 
@@ -33,17 +36,33 @@ public class ProfitTests
         Assert.True(view.IsVisible);
         Assert.Contains(ToolGuides.Crafting(craft),tip=>tip.Find()==view.Example);
         shot("profit-intro");
+        static IEnumerable<string> CardText(DependencyObject parent,string name="MaterialEffect")
+        {
+            if (parent is TextBlock text && text.Name==name) yield return text.Text;
+            for (int i=0;i<VisualTreeHelper.GetChildrenCount(parent);i++)
+                foreach (var line in CardText(VisualTreeHelper.GetChild(parent,i),name)) yield return line;
+        }
         string[] Tiers()=>view.AffixList.Children.OfType<System.Windows.Controls.DockPanel>()
             .Select(panel=>((System.Windows.Controls.TextBlock)panel.Children[0]).Text).ToArray();
         Complete(view.ExampleCraft(true));
         Assert.Equal("Greater Essence of the Body",view.Suggestion.Text);
         Assert.True(view.Essences.IsChecked);
         Assert.Equal(6,view.Method.Items.Count);
-        Assert.Contains("T3  ·  +100–119 to maximum Life",view.ActionEffect.Text);
+        var effects=CardText(view.Method).ToArray();
+        Assert.Equal(6,effects.Length);
+        Assert.Contains("+100–119 to maximum Life",effects);
+        Assert.Contains("+25–34 to maximum Mana",effects);
+        Assert.All(effects,text=>Assert.Contains("to maximum",text));
+        Assert.Contains("Greater Essence of the Body",view.ActionEffect.Text);
         Assert.Equal(new[]{"T2"},Tiers());
         shot("sandbox-magic");
         view.Method.SelectedIndex=1;
-        Assert.Contains("T11  ·  +25–34 to maximum Mana",view.ActionEffect.Text);
+        Assert.Contains("Lesser Essence of the Mind",view.ActionEffect.Text);
+        view.Omens.IsChecked=true;
+        pump();
+        Assert.Contains("Adds a prefix · Magic → Rare",CardText(view.Method));
+        Assert.Contains("Adds a suffix · Magic → Rare",CardText(view.Method));
+        shot("sandbox-coronation");
         view.Orbs.IsChecked=true;
         pump();
         Assert.True(view.Method.SelectedValue is CraftMethod {Omen:null,Grants:null});
@@ -66,6 +85,8 @@ public class ProfitTests
         Assert.NotEmpty(view.Decision.Children);
         Assert.True(view.Bench.IsVisible);
         Assert.NotEmpty(view.Risk.Text);
+        Assert.Contains("2 Ex  ·  Prefers mod level 35+",CardText(view.Method,"MaterialDetail"));
+        Assert.Contains("4 Ex  ·  Prefers mod level 50+",CardText(view.Method,"MaterialDetail"));
         Assert.Equal("",view.Budget.Text);
         shot("sandbox");
         view.Width=700;
@@ -75,6 +96,11 @@ public class ProfitTests
         Assert.True(view.BenchScroll.ScrollableHeight>0);
         Assert.True(view.TryRoll.TranslatePoint(new(0,0),view).Y+view.TryRoll.ActualHeight<=view.ActualHeight);
         Assert.True(view.Method.ActualWidth<=view.BenchScroll.ViewportWidth+5);
+        Assert.True(((ListBoxItem)view.Method.ItemContainerGenerator.ContainerFromIndex(0)).ActualWidth>view.Method.ActualWidth*.9);
+        view.BenchScroll.ScrollToVerticalOffset(view.Categories.TranslatePoint(new(0,0),view.BenchScroll).Y);
+        pump();
+        shot("sandbox-compact-cards");
+        view.BenchScroll.ScrollToTop();
         view.Width=view.Height=double.NaN;
         pump();
         void Click(System.Windows.Controls.Button b)
@@ -89,6 +115,14 @@ public class ProfitTests
         view.Omens.IsChecked=true;
         pump();
         Assert.True(view.Method.SelectedValue is CraftMethod {Omen:not null});
+        var omens=CardText(view.Method).ToArray();
+        Assert.Equal(view.Method.Items.Count,omens.Length);
+        Assert.Contains("Adds a prefix",omens);
+        Assert.Contains("Adds a suffix",omens);
+        Assert.Contains("Adds 2 modifiers",omens);
+        Assert.Contains("Removes 2 random modifiers",omens);
+        Assert.Contains("Removes a random prefix, then rolls a new modifier",omens);
+        Assert.Contains("Removes a random suffix",omens);
         shot("sandbox-omens");
         view.Orbs.IsChecked=true;
         pump();

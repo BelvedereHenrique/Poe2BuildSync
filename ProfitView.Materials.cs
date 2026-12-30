@@ -1,6 +1,7 @@
 using Poe2BuildSync.Crafting;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using Brush=System.Windows.Media.Brush;
 using Image=System.Windows.Controls.Image;
@@ -15,14 +16,21 @@ public partial class ProfitView
     private readonly Dictionary<string,ImageSource> _symbols=new();
     private readonly SemaphoreSlim _artSlots=new(4);
 
-    private sealed record MaterialOption(CraftMethod Action,string Title,string Detail,Brush Tone,
-        ImageSource Artwork,ImageSource? SecondArtwork,string? Grant)
+    private sealed record MaterialOption(CraftMethod Action,string Title,string Effect,string Price,Brush Tone,
+        ImageSource Artwork,ImageSource? SecondArtwork,int? Rank,Brush TierTone)
     {
         public string Primary=>Action.Omen ?? Action.Currency;
         public string? Secondary=>Action.Omen==null ? null : Action.Currency;
         public Visibility Paired=>Secondary==null ? Visibility.Collapsed : Visibility.Visible;
-        public string Label=>Action.Label+"   ·   "+(Grant ?? Detail);
+        public string Tier=>Rank is int n ? $"T{n}  " : "";
+        public string Detail=>Secondary!=null ? Secondary+"  ·  "+Price :
+            Action.Grants==null && Action.Floor>0 ? $"{Price}  ·  Prefers mod level {Action.Floor}+" : Price;
+        public string Summary=>Action.Label+"   ·   "+Price;
+        public string Label=>Primary+"   ·   "+Tier+Effect+"   ·   "+Detail;
     }
+
+    private void MaterialColumns_Changed(object sender,SizeChangedEventArgs e) =>
+        ((UniformGrid)sender).Columns=e.NewSize.Width<440 ? 1 : 2;
 
     private RadioButton Category(CraftMethod m)=>m.Omen!=null ? Omens : m.Grants!=null ? Essences : Orbs;
 
@@ -84,27 +92,31 @@ public partial class ProfitView
         finally { _changingChoices=false; }
     }
 
+    private static string RollEffect(CraftMethod method)
+    {
+        string side=method.Side ?? "modifier";
+        if (method.Replaces)
+            return method.Side==null ? "Replaces a random modifier" : $"Removes a random {side}, then rolls a new modifier";
+        if (method.Removes)
+            return method.Draws>1 ? $"Removes {method.Draws} random modifiers" : $"Removes a random {side}";
+        string addition=method.Draws>1 ? $"Adds {method.Draws} modifiers" : $"Adds a {side}";
+        return method.From==method.To ? addition : $"{addition} · {method.From} → {method.To}";
+    }
+
     private MaterialOption Option(CraftMethod choice)
     {
         var title=choice.Omen?.Replace("Omen of ","") ?? choice.Currency;
         string cost=Cost(choice) is decimal price ? Format(price)+" Ex" : "Unpriced";
-        string info=choice.Omen!=null ? choice.Currency+"  ·  "+cost :
-            choice.Replaces ? cost+"  ·  Replaces" : choice.Removes ? cost+"  ·  Removes" : cost;
-        string? grant=null;
-        if (_base?.Sandbox?.PreviewGrant(choice) is {} preview)
-        {
-            if (preview.Tier.Rank is int rank) info+=$"  ·  T{rank}";
-            grant=info+"  ·  "+preview.Text;
-            if (preview.Tier.Interval is {} interval) info+="  ·  "+interval;
-        }
+        var preview=_base?.Sandbox?.PreviewGrant(choice);
         ImageSource Art(string name)
         {
             if (!_symbols.TryGetValue(name,out var icon))
                 _symbols[name]=icon=MaterialSymbols.Draw(name);
             return icon;
         }
-        return new(choice,title,info,Ink(choice.Removes ? "DangerBrush":"MutedBrush"),
-            Art(choice.Omen ?? choice.Currency),choice.Omen==null ? null : Art(choice.Currency),grant);
+        return new(choice,title,preview?.Text ?? RollEffect(choice),cost,Ink(choice.Removes ? "DangerBrush":"TextBrush"),
+            Art(choice.Omen ?? choice.Currency),choice.Omen==null ? null : Art(choice.Currency),
+            preview?.Tier.Rank,TierInk(preview?.Tier.Rank));
     }
 
     private async void MaterialArt_Loaded(object sender,RoutedEventArgs e)

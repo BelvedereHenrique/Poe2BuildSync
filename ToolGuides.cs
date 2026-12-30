@@ -79,7 +79,7 @@ internal static class ToolGuides
                 Tip(p.AffixList,"Follow the item","Green shows new rolls. Crossed out modifiers were removed. See before compares the last two states.",true),
                 Tip(p.Suggestion,"Check the forecast","Average gain compares crafting with selling now. Loss risk measures the chance of doing worse. Unknown means the evidence is incomplete.",true),
                 Tip(p.Categories,"Choose a method","Switch between orbs, essences and omen pairs. Counts show the options available for the current item.",true),
-                Tip(p.Method,"Preview a roll","Select a material to see its cost and effect. A pair includes both materials. Red marks actions that remove a modifier.",true),
+                Tip(p.Method,"Compare effects","Read the effect beside each icon. Essences show the stat and tier. An omen pair shows the combined cost. Red means a modifier will be lost.",true),
                 Tip(p.TryRoll,"Simulate a step","Roll once to update the virtual item. No game items or currency are changed.",true),
                 Tip(p.Repeat,"Test your path","Test plan adapts to the first roll. Test sequence repeats your steps and selected currency. Blocked attempts count as misses.",true),
                 Tip(p.Timeline,"Branch from a step","Undo and roll again. The arrow links keep earlier branches available.",true),

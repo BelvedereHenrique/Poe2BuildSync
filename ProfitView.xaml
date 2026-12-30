@@ -176,7 +176,7 @@
         <DockPanel Grid.Column="1">
           <Border DockPanel.Dock="Bottom" BorderThickness="0,1,0,0" BorderBrush="{StaticResource LineBrush}" Padding="18,2,12,8">
             <StackPanel>
-              <TextBlock x:Name="ActionEffect" Style="{StaticResource Note}" Margin="0,8,0,12"/>
+              <TextBlock x:Name="ActionEffect" Style="{StaticResource Note}" Margin="0,6,0,8"/>
               <WrapPanel>
                 <Button x:Name="TryRoll" Content="Simulate roll" Click="TryRoll_Click" Style="{DynamicResource PrimaryButton}" Margin="0,0,6,5"/>
                 <Button x:Name="Repeat" Content="Run 1,000 trials" Click="Repeat_Click" Margin="0,0,0,5"/>
@@ -184,15 +184,15 @@
             </StackPanel>
           </Border>
           <ScrollViewer x:Name="BenchScroll" VerticalScrollBarVisibility="Auto">
-          <StackPanel Margin="20,14,18,10">
+          <StackPanel Margin="20,12,18,10">
             <TextBlock Text="Crafting sandbox" Style="{StaticResource Title}" FontSize="24"/>
-            <TextBlock x:Name="Origin" Style="{StaticResource Note}"/>
-            <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="0,8,0,14">
+            <TextBlock x:Name="Origin" Style="{StaticResource Note}" Margin="0,2,0,0"/>
+            <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="0,8,0,9">
               <StackPanel>
                 <TextBlock x:Name="Aim" Foreground="{StaticResource GoldBrush}" FontWeight="SemiBold"/>
                 <TextBlock x:Name="Suggestion" FontSize="18" FontWeight="SemiBold" Margin="0,8,0,4"/>
                 <TextBlock x:Name="Reason" Style="{StaticResource Note}"/>
-                <UniformGrid x:Name="Figures" Columns="3" Margin="0,6,0,0">
+                <UniformGrid x:Name="Figures" Columns="3" Margin="0,2,0,0">
                   <StackPanel><TextBlock Text="Avg. cost" Style="{StaticResource Note}"/><TextBlock x:Name="AvgCost" FontSize="18"/></StackPanel>
                   <StackPanel><TextBlock Text="Avg. gain" Style="{StaticResource Note}"/><TextBlock x:Name="AvgGain" FontSize="18"/></StackPanel>
                   <StackPanel><TextBlock Text="Loss risk" Style="{StaticResource Note}"/><TextBlock x:Name="Risk" FontSize="18"/></StackPanel>
@@ -203,7 +203,7 @@
                 </Grid>
               </StackPanel>
             </Border>
-            <UniformGrid Columns="3" Margin="0,6,0,7" x:Name="Categories">
+            <UniformGrid Columns="3" Margin="0,3,0,5" x:Name="Categories">
               <RadioButton x:Name="Orbs" Style="{StaticResource CraftCategory}" Checked="Category_Changed" ToolTipService.ShowOnDisabled="True"/>
               <RadioButton x:Name="Essences" Style="{StaticResource CraftCategory}" Checked="Category_Changed" ToolTipService.ShowOnDisabled="True"/>
               <RadioButton x:Name="Omens" Style="{StaticResource CraftCategory}" Checked="Category_Changed" ToolTipService.ShowOnDisabled="True"/>
@@ -213,7 +213,7 @@
                      SelectedValuePath="Action" SelectionChanged="Method_Changed" ItemContainerStyle="{StaticResource CraftChoice}"
                      AutomationProperties.Name="Sandbox crafting materials" KeyboardNavigation.DirectionalNavigation="Contained">
               <ListBox.ItemsPanel>
-                <ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate>
+                <ItemsPanelTemplate><UniformGrid Columns="2" SizeChanged="MaterialColumns_Changed"/></ItemsPanelTemplate>
               </ListBox.ItemsPanel>
               <ListBox.ItemTemplate>
                 <DataTemplate>
@@ -226,8 +226,12 @@
                       </Border>
                     </Grid>
                     <StackPanel VerticalAlignment="Center">
-                      <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap"/>
-                      <TextBlock Text="{Binding Detail}" Foreground="{Binding Tone}" FontSize="12" TextWrapping="Wrap"/>
+                      <DockPanel>
+                        <TextBlock Text="{Binding Tier}" Foreground="{Binding TierTone}" FontSize="12" FontWeight="SemiBold" Margin="0,1,0,0" TextWrapping="NoWrap"/>
+                        <TextBlock x:Name="MaterialEffect" Text="{Binding Effect}" Foreground="{Binding Tone}" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap"/>
+                      </DockPanel>
+                      <TextBlock Text="{Binding Title}" Foreground="{StaticResource MutedBrush}" FontSize="12" TextWrapping="Wrap"/>
+                      <TextBlock x:Name="MaterialDetail" Text="{Binding Detail}" Foreground="{StaticResource GoldBrush}" FontSize="12" TextWrapping="Wrap"/>
                     </StackPanel>
                   </DockPanel>
                 </DataTemplate>
