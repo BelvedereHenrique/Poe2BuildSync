@@ -25,6 +25,8 @@
     <EmbeddedResource Include="Crafting/InspectData.json" />
     <EmbeddedResource Include="Crafting/Tablets.json" />
     <EmbeddedResource Include="Loot/Slots.json" />
+    <EmbeddedResource Include="Campaign/Areas.json" />
+    <EmbeddedResource Include="Campaign/Route.json" />
     <None Update="Loot/ocr/*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <PackageReference Include="Tesseract" Version="5.2.0" />
     <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="10.0.16" />

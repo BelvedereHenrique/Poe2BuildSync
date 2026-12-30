@@ -1,5 +1,9 @@
 # Third-party notices
 
+## Campaign
+
+The English route in Campaign/Route.json and area catalogue in Campaign/Areas.json are adapted from Lailloken’s Exile UI [default PoE2 guide](https://github.com/Lailloken/Exile-UI/blob/70709745a98eb0388ba963413ddf69607ef3586b/data/english/%5Bleveltracker%5D%20default%20guide%202.json) and [areas](https://github.com/Lailloken/Exile-UI/blob/70709745a98eb0388ba963413ddf69607ef3586b/data/english/%5Bleveltracker%5D%20areas%202.json). Its client log reader and leveling tracker informed the log event patterns and campaign XP estimate. The Exile UI MIT license below applies.
+
 ## Trial of the Sekhemas
 
 The altar geometry, English relic effect patterns and floor sampling positions use [Lailloken's Exile UI](https://github.com/Lailloken/Exile-UI/blob/70709745a98eb0388ba963413ddf69607ef3586b/modules/sanctum.ahk) and its [PoE2 relic dictionary](https://github.com/Lailloken/Exile-UI/blob/70709745a98eb0388ba963413ddf69607ef3586b/data/english/%5Bsanctum%5D%20relics%202.json) as references. The Exile UI MIT license below also applies to these inputs.
