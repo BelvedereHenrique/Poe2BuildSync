@@ -28,7 +28,7 @@ For manual analysis, copy the item with **Ctrl+C** in PoE2, paste it into **Anal
 
 ## Trading
 
-Open **Trading** or press **F6** in PoE2 to show the merchant sidebar. With **Selling** open, hover a listing and tap **F7** to open its price editor or hold it to track the item. **Set** submits a new price in the original currency immediately. **Fill** enters the amount and leaves you to switch currencies and confirm in PoE2. Use **Buying** to record purchases and **Exchange** to scale and log orders. [Trading walkthrough and examples](docs/trading.md)
+Open **Trading** or press **F6** in PoE2 to show the merchant sidebar. With **Selling** open, hover a listing and tap **F7** to open its price editor or hold it to track the item. **Set** submits a new price in the original currency immediately. For another currency, click **Fill**, then **Switch**. Check the selected orb and confirm the price in PoE2. Use **Buying** to record purchases and **Exchange** to scale and log orders. [Trading walkthrough and examples](docs/trading.md)
 
 ## Inspect an item and track a craft
 

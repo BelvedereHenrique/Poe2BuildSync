@@ -157,7 +157,7 @@ public partial class TradingView
         _hovered=null;
         _matched=null;
         _quickQuote=null;
-        Card.Visibility=QuickPrices.Visibility=Visibility.Collapsed;
+        Card.Visibility=QuickPrices.Visibility=CurrencyStep.Visibility=Visibility.Collapsed;
         SideTips.Visibility=Visibility.Visible;
         CardActions.Children.Clear();
         Trail.Children.Clear();
@@ -317,9 +317,14 @@ public partial class TradingView
     }
     private void EditorInvalidated()
     {
+        if (_liveEditor?.CurrencyChoice is {} choice && CurrencyStep.Visibility==Visibility.Visible)
+        {
+            FinishCurrencyStep(choice,false);
+            return;
+        }
         ReleaseEditor();
         DrawCuts();
-        Notice("Preview only. Check the game editor before making changes.");
+        Notice("Live controls closed. Check the price in PoE2.");
     }
     private static TradeEntry Create(MerchantItem item,EntryKind kind)=>new(Guid.NewGuid(),1,kind,
         DateTimeOffset.UtcNow,item.Price!,item.Name,item.Base,item.Fingerprint,Zone:TimeZoneInfo.Local.Id);
@@ -402,7 +407,7 @@ public partial class TradingView
             _updatingCard=true;
             QuickPrices.Visibility=Visibility.Visible;
             QuickCut.SelectedIndex=Cut.SelectedIndex;
-            QuickOther.ItemsSource=new[]{"Ex","Chaos","Div"}.Where(u=>u!=item.Price.Unit).ToArray();
+            QuickOther.ItemsSource=new[]{"Ex","Chaos","Div","Alch","Annul","Regal","Vaal"}.Where(u=>u!=item.Price.Unit).ToArray();
             QuickOther.SelectedIndex=0;
             QuickFloorLabel.Text="Floor "+item.Price.Unit;
             QuickFloor.Text=selected?.Last.Id==_selected?.Last.Id && selected!=null && selected.Last.Price.Unit==item.Price.Unit ? Floor.Text : "0";
@@ -470,8 +475,8 @@ public partial class TradingView
             QuickOther.SelectedItem is not string other) return;
         Cuts.Children.Clear();
         bool live=_liveEditor is {Available:true};
-        PriceHint.Text=live ? $"Check that PoE2 shows {price.Label}. Set confirms immediately. Fill leaves the currency and confirmation to you." :
-            InGame ? "Preview only. Click to copy. Right-click to paste into a selected field." :
+        PriceHint.Text=live ? $"Check that PoE2 shows {price.Label}. Set confirms immediately. For another currency, use Fill, then Switch." :
+            InGame ? $"Preview only. Click to copy. For live prices, go Back, hover the listing in PoE2 and tap {ItemKey}." :
             "Click a price to copy its amount. Confirm the price in PoE2.";
         PriceHint.Foreground=Ink(live ? "Gold" : "Muted");
         _quickQuote=null;
@@ -506,7 +511,7 @@ public partial class TradingView
             button.Margin=new Thickness(0,0,4,4);
             button.Tag=s;
             button.ToolTip=instant ? $"Submit {s.Price.Label} in PoE2 now. Right-click to copy only." :
-                live ? $"Fill {s.Price.AmountText}. Switch to {s.Price.Unit} and confirm in PoE2. Right-click to copy only." :
+                live ? $"Fill {s.Price.AmountText}, then switch to {Ask.Units[s.Price.Unit]}. Confirm in PoE2. Right-click to copy only." :
                 $"Copy {s.Price.Label}   ·   Target −{s.Target}%\nRight-click to paste into a selected field.";
             button.PreviewMouseRightButtonUp+=(_,e)=>{e.Handled=true;ChooseCut(s,true,editor);};
             Cuts.Children.Add(button);
@@ -529,6 +534,11 @@ public partial class TradingView
             try { result=await editor.ApplyAsync(s); }
             catch (OperationCanceledException) { result=PriceResult.Canceled; }
             if (_liveEditor!=editor) return;
+            if (result==PriceResult.Filled && editor.CurrencyChoice is {} choice)
+            {
+                ShowCurrencyStep(choice);
+                return;
+            }
             ReleaseEditor();
             if (result==PriceResult.Submitted)
             {
@@ -556,10 +566,52 @@ public partial class TradingView
             Notice($"Amount entered. Check {s.Price.Unit} and confirm in PoE2 yourself.");
         }
         else Transfer(s.Price.AmountText,s.Price.Label,rightClick);
+        OfferHistoryUpdate(s);
+    }
+
+    private void ShowCurrencyStep(Suggestion choice)
+    {
+        var price=choice.Price;
+        var original=_hovered!.Price!;
+        Notice();
+        CardActions.Children.Clear();
+        QuickPrices.Visibility=Visibility.Collapsed;
+        CurrencyTarget.Text=$"{original.AmountText} {original.Unit}  →  {price.AmountText} {price.Unit}";
+        CurrencyHelp.Text=$"Check that the amount field shows {price.AmountText} and the currency is still {Ask.Units[original.Unit]}. Keep the dropdown closed.";
+        SwitchCurrency.Content=$"Switch to {Ask.Units[price.Unit]}";
+        SwitchCurrency.ToolTip="Move to the requested currency with Tab and arrow keys. You confirm the listing in PoE2.";
+        SwitchCurrency.Visibility=CurrencyStep.Visibility=Visibility.Visible;
+        SwitchCurrency.IsEnabled=true;
+        SideScroll.ScrollToHome();
+    }
+
+    private async void SwitchCurrency_Click(object sender,RoutedEventArgs e)
+    {
+        if (!SwitchCurrency.IsEnabled || _liveEditor is not {} editor || editor.CurrencyChoice is not {} choice ||
+            !InGame || !PointerCard || Mode!=TradePanel.Sell || CurrencyStep.Visibility!=Visibility.Visible) return;
+        SwitchCurrency.IsEnabled=false;
+        CurrencyHelp.Text="Moving through the currency list…";
+        bool moved;
+        try { moved=await editor.SwitchCurrencyAsync(); }
+        catch (OperationCanceledException) { moved=false; }
+        if (_liveEditor==editor) FinishCurrencyStep(choice,moved);
+    }
+
+    private void FinishCurrencyStep(Suggestion choice,bool moved)
+    {
+        ReleaseEditor();
+        SwitchCurrency.Visibility=Visibility.Collapsed;
+        var price=choice.Price;
+        CurrencyHelp.Text=moved ? $"Check the amount and currency in PoE2. Accept the highlighted {Ask.Units[price.Unit]} if needed, then confirm {price.AmountText} {price.Unit}." :
+            $"Currency switch stopped. Check the amount and select {Ask.Units[price.Unit]} manually before confirming in PoE2.";
+        OfferHistoryUpdate(choice);
+    }
+    private void OfferHistoryUpdate(Suggestion s)
+    {
         if (_matched is {} l)
         {
             CardActions.Children.Clear();
-            CardActions.Children.Add(ActionButton($"I set {s.Price.Label}",()=>UpdateListing(l,s.Price)));
+            CardActions.Children.Add(ActionButton($"Record {s.Price.AmountText} {s.Price.Unit} in history",()=>UpdateListing(l,s.Price)));
         }
     }
 }

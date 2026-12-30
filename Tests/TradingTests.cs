@@ -172,8 +172,10 @@ public class TradingTests : IDisposable
         Assert.True(desk.PointerCard);
         desk.InGame=true;
         var sent=new List<string>();
+        var navigation=new List<ushort>();
         MerchantEditor Fake(Ask price)=>new(price,()=>Task.FromResult(true),()=>true,
-            n=>{sent.Add(n);return true;},()=>{sent.Add("Enter");return true;});
+            n=>{sent.Add(n);return true;},()=>{sent.Add("Enter");return true;},
+            navigate:key=>{navigation.Add(key);return true;});
         desk.OpenSide(TradePanel.Sell);
         desk.Hover(offer,false,Fake);
         desk.QuickRate.Text="100";
@@ -183,20 +185,52 @@ public class TradingTests : IDisposable
         Click(Option("Ex"));
         Assert.Equal(new[]{"180"},sent);
         Assert.Single(desk.Events);
-        Assert.Contains("confirm in PoE2",desk.Feedback.Text);
+        Assert.Empty(navigation);
+        Assert.True(desk.SwitchCurrency.IsVisible);
+        Assert.Equal("Switch to Exalted Orb",desk.SwitchCurrency.Content);
+        Assert.False(desk.QuickPrices.IsVisible);
+        shot("merchant-switch-currency");
+        void DoubleClick(Button target,Func<bool> busy)
+        {
+            // Dispatch through WPF so the asynchronous handler resumes on the UI thread.
+            var clicks=target.Dispatcher.InvokeAsync(()=>
+            {
+                target.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                target.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            });
+            var wait=System.Diagnostics.Stopwatch.StartNew();
+            while (busy() && wait.ElapsedMilliseconds<4000) { Thread.Sleep(10);pump(); }
+            Assert.True(clicks.Task.IsCompletedSuccessfully);
+            Assert.False(busy());
+        }
+        DoubleClick(desk.SwitchCurrency,()=>desk.SwitchCurrency.IsVisible);
+        Assert.Equal(new ushort[]{9,38,38,38},navigation);
+        Assert.Equal(new[]{"180"},sent);
+        Assert.Single(desk.Events);
+        Assert.Contains("Exalted Orb",desk.CurrencyHelp.Text);
+        Assert.Contains("180 Ex",desk.CurrencyHelp.Text);
+        Assert.Contains("Record 180 Ex in history",desk.CardActions.Children.OfType<Button>().Select(b=>b.Content));
+        shot("merchant-switch-review");
+        desk.OpenSide(TradePanel.Sell);
+        Assert.False(desk.CurrencyStep.IsVisible);
+        MerchantEditor? interrupted=null;
+        desk.Hover(offer,false,p=>interrupted=Fake(p));
+        desk.QuickOther.SelectedItem="Chaos";
+        desk.QuickRate.Text="20";
+        Click(Option("Chaos"));
+        Assert.Equal("Switch to Chaos Orb",desk.SwitchCurrency.Content);
+        interrupted!.Invalidate();
+        Assert.False(desk.SwitchCurrency.IsVisible);
+        Assert.Contains("stopped",desk.CurrencyHelp.Text);
+        Assert.Single(desk.Events);
+        Assert.Equal(4,navigation.Count);
+        Assert.Equal(new[]{"180","36"},sent);
+        sent.Clear();
         desk.OpenSide(TradePanel.Sell);
         desk.Hover(offer,false,Fake);
-        var set=Option("Div");
-        // Raise the clicks through WPF so the asynchronous submit resumes on the UI thread.
-        var clicks=set.Dispatcher.InvokeAsync(()=>
-        {
-            set.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            set.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        });
-        var wait=System.Diagnostics.Stopwatch.StartNew();
-        while (desk.PointerCard && wait.ElapsedMilliseconds<2000) { Thread.Sleep(10);pump(); }
-        Assert.True(clicks.Task.IsCompletedSuccessfully);
-        Assert.Equal(new[]{"180","1","Enter"},sent);
+        DoubleClick(Option("Div"),()=>desk.PointerCard);
+        Assert.Equal(new[]{"1","Enter"},sent);
+        Assert.Equal(4,navigation.Count);
         Assert.False(desk.PointerCard);
         Assert.Equal(2,desk.Events.Length);
         Assert.Equal(new Ask(1,"Div"),desk.Events.Last().Price);
@@ -205,13 +239,71 @@ public class TradingTests : IDisposable
         desk.Hover(offer,false);
         Click(Option("Div"));
         Assert.Equal("1",copies.Last());
-        Assert.Equal(3,sent.Count);
+        Assert.Equal(2,sent.Count);
+        Assert.False(desk.SwitchCurrency.IsVisible);
         desk.OpenSide(TradePanel.Buy);
         desk.Hover(offer,false,_=>throw new Exception("Purchases must not open the editor"));
         desk.OpenSide(TradePanel.Sell);
         desk.Hover(offer,true,_=>throw new Exception("Holding F7 must only track"));
         desk.Hover(InspectDataTests.Quill,false,_=>throw new Exception("No price note"));
         shell.Children.Remove(desk);
+    }
+
+    [Fact]
+    public void CurrencyStepsCountInterveningVariantsAndIgnoreViewportScroll()
+    {
+        string[] order=["Ex","Greater Ex","Perfect Ex","Div","Chaos","Greater Chaos","Perfect Chaos",
+            "Alch","Annul","Regal","Greater Regal","Perfect Regal","Trans","Greater Trans","Perfect Trans",
+            "Aug","Greater Aug","Perfect Aug","Chance","Vaal","Artificer","Fracturing","Mirror","Wisdom"];
+        foreach (var from in Ask.Units.Keys)
+        foreach (var to in Ask.Units.Keys)
+        {
+            if (from==to) Assert.Null(MerchantEditor.CurrencySteps(from,to));
+            else Assert.Equal(Array.IndexOf(order,to)-Array.IndexOf(order,from),MerchantEditor.CurrencySteps(from,to));
+        }
+        Assert.Null(MerchantEditor.CurrencySteps("Div","unknown"));
+        Assert.Null(MerchantEditor.CurrencySteps("unknown","Ex"));
+    }
+
+    [Fact]
+    public async Task SwitchIsExplicitSingleUseAndNeverSendsEnter()
+    {
+        var original=new Ask(2,"Div");
+        var target=Suggestion.Ladder(original,10,0,new("Div","Chaos",20,"Test",1,null)).First(s=>s.Price.Unit=="Chaos");
+        var keys=new List<ushort>();
+        using var editor=new MerchantEditor(original,()=>Task.FromResult(true),()=>true,_=>true,
+            ()=>throw new Exception("Currency change must not submit"),navigate:k=>{keys.Add(k);return true;});
+        Assert.False(await editor.SwitchCurrencyAsync());
+        Assert.Equal(PriceResult.Filled,await editor.ApplyAsync(target));
+        Assert.Empty(keys);
+        var switching=editor.SwitchCurrencyAsync();
+        Assert.False(await editor.SwitchCurrencyAsync());
+        Assert.True(await switching);
+        Assert.Equal(new ushort[]{9,40},keys);
+        Assert.False(await editor.SwitchCurrencyAsync());
+    }
+
+    [Fact]
+    public async Task CurrencySwitchStopsOnFocusLossOrInterruption()
+    {
+        var original=new Ask(1,"Div");
+        var target=Suggestion.Ladder(original,10,0,new("Div","Ex",300,"Test",1,null)).First();
+        bool ready=true;
+        var keys=new List<ushort>();
+        MerchantEditor Editor()=>new(original,()=>Task.FromResult(true),()=>ready,_=>true,
+            ()=>throw new Exception("Unexpected Enter"),navigate:k=>{keys.Add(k);return true;});
+        using var lost=Editor();
+        Assert.Equal(PriceResult.Filled,await lost.ApplyAsync(target));
+        ready=false;
+        Assert.False(await lost.SwitchCurrencyAsync());
+        Assert.Empty(keys);
+        ready=true;
+        using var interrupted=Editor();
+        Assert.Equal(PriceResult.Filled,await interrupted.ApplyAsync(target));
+        var operation=interrupted.SwitchCurrencyAsync();
+        interrupted.Invalidate();
+        Assert.False(await operation);
+        Assert.Equal(new ushort[]{9},keys);
     }
 
     [Fact]

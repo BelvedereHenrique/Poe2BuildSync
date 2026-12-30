@@ -7,10 +7,10 @@ namespace Poe2BuildSync.Services;
 
 internal enum PriceResult { Canceled, Filled, Submitted }
 
-// One short F7 tap, one freshly copied listing and at most one explicit price click.
+// One freshly copied listing, one price click and an optional separate currency click.
 // A saved listing or a manually entered price never gets an editor.
 internal sealed class MerchantEditor(Ask original,Func<Task<bool>> focus,Func<bool> ready,
-    Func<string,bool> replace,Func<bool> confirm,Action? detach=null) : IDisposable
+    Func<string,bool> replace,Func<bool> confirm,Action? detach=null,Func<ushort,bool>? navigate=null) : IDisposable
 {
     internal const string SubmissionEvidence="Submitted via the PoE2 price editor. Acceptance was not verified.";
     private bool _used;
@@ -19,6 +19,20 @@ internal sealed class MerchantEditor(Ask original,Func<Task<bool>> focus,Func<bo
     internal bool Active=>!_closed && Environment.TickCount64-_started<30000;
     internal bool Available=>!_used && Active;
     internal event Action? Invalidated;
+    internal Suggestion? CurrencyChoice {get;private set;}
+    private bool _switchStarted;
+
+    // Zero-based rows in the PoE2 merchant selector. Greater and Perfect orbs
+    // occupy their own rows. Navigate relative to the copied price, never a screen position.
+    internal static int? CurrencySteps(string from,string to)
+    {
+        static int? Row(string unit)=>unit switch
+        {
+            "Ex"=>0, "Div"=>3, "Chaos"=>4, "Alch"=>7, "Annul"=>8, "Regal"=>9, "Vaal"=>19,
+            _=>null
+        };
+        return from==to ? null : Row(to)-Row(from);
+    }
 
     internal static bool Eligible(TradePanel mode,bool held,bool live,Ask? price)=>
         live && !held && mode==TradePanel.Sell && price is {Valid:true,Lot:1};
@@ -36,10 +50,34 @@ internal sealed class MerchantEditor(Ask original,Func<Task<bool>> focus,Func<bo
                 choice.Quote==null || choice.Quote.From!=original.Unit || choice.Quote.To!=next.Unit))
             return PriceResult.Canceled;
         if (!await focus() || !Current() || !replace(next.AmountText)) return PriceResult.Canceled;
-        if (!same) return PriceResult.Filled;
+        if (!same)
+        {
+            if (navigate!=null && CurrencySteps(original.Unit,next.Unit)!=null && Current()) CurrencyChoice=choice;
+            return PriceResult.Filled;
+        }
         // Allow the game's text box to process the replacement before accepting it.
         await Task.Delay(65);
         return Current() && confirm() ? PriceResult.Submitted : PriceResult.Filled;
+    }
+
+    // Invoked only by the explicit Switch button. Never send Enter here. If Tab
+    // didn't reach the dropdown, Enter could submit the amount in the old currency.
+    internal async Task<bool> SwitchCurrencyAsync()
+    {
+        if (_switchStarted || !Active || navigate==null || CurrencyChoice is not {} choice ||
+            CurrencySteps(original.Unit,choice.Price.Unit) is not int steps) return false;
+        _switchStarted=true;
+        bool Current()=>Active && choice.Quote is {Current:true} && ready();
+        if (choice.Quote is not {Current:true} || !await focus() || !Current() || !navigate(0x09)) return false;
+        // PoE2 takes a moment to transfer keyboard focus to the list.
+        await Task.Delay(600);
+        ushort arrow=steps<0 ? (ushort)0x26 : (ushort)0x28;
+        for (int i=0;i<Math.Abs(steps);i++)
+        {
+            if (i!=0) await Task.Delay(100);
+            if (!Current() || !navigate(arrow)) return false;
+        }
+        return true;
     }
 
     internal void Invalidate()
@@ -148,12 +186,12 @@ internal sealed partial class ItemAnalysisHotkey
             }
             catch (ExternalException) { return false; }
         }
-        bool Confirm()
+        bool Press(ushort key)
         {
-            Input[] enter=[KeyInput(0x0D),KeyInput(0x0D,up:true)];
-            return Ready() && SendInput(2,enter,Marshal.SizeOf<Input>())==2;
+            Input[] keys=[KeyInput(key),KeyInput(key,up:true)];
+            return Ready() && SendInput(2,keys,Marshal.SizeOf<Input>())==2;
         }
-        var editor=new MerchantEditor(price,Focus,Ready,Replace,Confirm,EndPriceWatch);
+        var editor=new MerchantEditor(price,Focus,Ready,Replace,()=>Press(0x0D),EndPriceWatch,Press);
         _priceWatch=editor;
         _priceExpiry=new DispatcherTimer {Interval=TimeSpan.FromSeconds(30)};
         _priceExpiry.Tick+=(_,_)=>editor.Invalidate();
