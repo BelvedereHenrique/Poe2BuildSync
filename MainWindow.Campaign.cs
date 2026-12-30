@@ -72,6 +72,7 @@ public partial class MainWindow
             }
             var window = new CampaignWindow(game, ItemAnalysisOverlay.ClientArea(game), _settings);
             _campaignWindow = window;
+            ConnectPanelToolbar(window.Toolbar, window, game);
             window.Closed += (_, _) => _campaignWindow = null;
             window.Guide.SkipAll += DisableGuidance;
             void Tour() => window.View.StartTour(window.Guide, _settings.ReduceMotion);

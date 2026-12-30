@@ -11,6 +11,8 @@ namespace Poe2BuildSync;
 internal sealed class CampaignWindow : Window
 {
     internal readonly CampaignView View = new();
+    internal readonly OverlayToolbar Toolbar = new();
+    internal readonly IntPtr Game;
     internal readonly Spotlight Guide = new();
     private readonly Rectangle _area;
     private readonly DispatcherTimer _watch = new() { Interval = TimeSpan.FromMilliseconds(180) };
@@ -18,6 +20,7 @@ internal sealed class CampaignWindow : Window
 
     internal CampaignWindow(IntPtr game, Rectangle area, Models.AppSettings preferences)
     {
+        Game = game;
         _area = area;
         Opacity = Math.Clamp(preferences.OverlayOpacity, 70, 100) / 100d;
         _ = new GameTourShade(this, Guide, () => game, () => preferences.ReduceMotion);
@@ -32,8 +35,7 @@ internal sealed class CampaignWindow : Window
         Title = "Waymark · Campaign";
         Background = (Brush)FindResource("ContentBrush");
         View.Margin = new Thickness(14, 10, 14, 12);
-        Content = new Border { BorderBrush = (Brush)FindResource("GoldDimBrush"), BorderThickness = new Thickness(1),
-            Child = new Viewbox { Child = new Grid { Width = Width, Height = Height, Children = { View, Guide } } } };
+        Toolbar.Mount(this, View, Guide, preferences, ToolPage.Campaign);
         PreviewKeyDown += (_, e) => { if (Guide.Active) e.Handled = Guide.HandleKey(e); };
         View.CloseRequested += Close;
         _watch.Tick += (_, _) =>

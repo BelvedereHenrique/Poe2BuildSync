@@ -893,9 +893,9 @@ public partial class MainWindow : Window
     private bool IsOverlayShortcutTarget(OverlayAction action, IntPtr foreground) =>
         !_exiting && !_changingProfile && (action != OverlayAction.Dismiss || _analysisOverlay?.IsVisible == true || _loot!=null || _trialWindow!=null || _campaignWindow!=null) &&
         (_analysisOverlay?.OwnsWindow(foreground) == true || ItemAnalysisHotkey.IsGameWindow(foreground) ||
-            (action is OverlayAction.Dismiss or OverlayAction.TrialRelic or OverlayAction.TrialMap && _trialWindow?.Owns(foreground)==true) ||
-            (action is OverlayAction.Dismiss or OverlayAction.Campaign && _campaignWindow?.Owns(foreground)==true) ||
-            (action is OverlayAction.Dismiss or OverlayAction.Stash or OverlayAction.Rewards && _loot?.Owns(foreground)==true));
+            (action is OverlayAction.Dismiss or OverlayAction.Launcher or OverlayAction.TrialRelic or OverlayAction.TrialMap && _trialWindow?.Owns(foreground)==true) ||
+            (action is OverlayAction.Dismiss or OverlayAction.Launcher or OverlayAction.Campaign && _campaignWindow?.Owns(foreground)==true) ||
+            (action is OverlayAction.Dismiss or OverlayAction.Launcher or OverlayAction.Stash or OverlayAction.Rewards && _loot?.Owns(foreground)==true));
 
     private void OpenFromShortcut(IntPtr foreground, bool crafting)
     {

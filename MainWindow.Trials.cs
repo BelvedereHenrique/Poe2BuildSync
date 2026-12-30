@@ -79,6 +79,7 @@ public partial class MainWindow
             if(Stale() || ItemAnalysisOverlay.ClientArea(game)!=area) return;
             var window=new TrialsWindow(game,area,_settings);
             _trialWindow=window;
+            ConnectPanelToolbar(window.Toolbar,window,game);
             window.Closed+=(_,_)=>{
                 if(_trialWindow!=window) return;
                 _trialWindow=null;

@@ -7,7 +7,8 @@ Waymark is the Windows companion formerly called PoE2 Build Sync. It brings item
 1. Use Windowed or Windowed Fullscreen in PoE2. Open **Settings → Edit shortcuts** in Waymark.
 2. Click the key beside an action and press its replacement. Use F1–F24 or hold Ctrl or Alt with a letter or number. Shift is optional. Esc cancels recording. If two rows turn red, reassign one or swap the two shortcuts.
 3. Choose **Save shortcuts**. Changes apply immediately. **Undo edits** goes back to your saved keys. The arrow beside an action restores just its default. Check for conflicts with the game and other apps separately.
-4. Open **Settings → Arrange tools** to choose eight favorites. Preview the wheel, then choose **Apply display and launcher**. Open it with **F9** by default. Choose **Replay tour** to review the current page even after turning off automatic guides.
+4. Press **F9** or click the gold Waymark icon at the start of an in-game toolbar to open the radial menu. Click a tool or press **Esc** to cancel. On desktop choose **Tools**. Under **Settings → Guidance and launcher**, leave **Use list instead of radial menu** off for the wheel. Small windows fall back to a list when the wheel cannot fit.
+5. In **Arrange tools**, choose eight favorites clockwise from the top. Every overlay shows those icons first, followed by the remaining standard tools. Enable **Show in-game toolbar labels** to see names beside the icons. Choose **Apply display and launcher** to save. **Replay tour** works even with automatic guides off.
 
 All keys below are defaults. For a comparison with Exile UI and the remaining in-game checks, see the [workflow review](docs/waymark-ui-review.md).
 

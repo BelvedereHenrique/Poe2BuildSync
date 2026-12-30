@@ -200,7 +200,8 @@ public sealed class ToolWheel : Canvas
     private void Layout()
     {
         if(!IsVisible || ActualWidth<=0 || ActualHeight<=0) return;
-        _list=_forceList || Math.Min(ActualHeight,ActualWidth)<440;
+        // Keep the wheel available on the 435-unit Merchant panel with space for its outline.
+        _list=_forceList || Math.Min(ActualHeight,ActualWidth)<2*OuterRadius+8;
         var template=(ControlTemplate)FindResource(_list ? "ButtonTemplate" : "WheelLabel");
         foreach (var button in _buttons.Append(_cancel))
         {

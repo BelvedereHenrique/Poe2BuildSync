@@ -193,7 +193,6 @@ public partial class MainWindow
             overlay.PresentInspector(overlay.DashboardAnchor);
         };
         overlay.EmptyRecent.Text = HistoryHint.Text;
-        overlay.PriceButton.ToolTip = NavPrice.ToolTip;
         overlay.RecentChecks.ItemsSource = _recent;
         overlay.RecentChecks.AddHandler(Button.ClickEvent, new RoutedEventHandler(Recent_Click));
         overlay.PriceCheck.ItemOpened += Remember;

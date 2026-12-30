@@ -49,9 +49,11 @@ public partial class MainWindow
             if(!ItemAnalysisHotkey.IsForeground(game) || ItemAnalysisOverlay.ClientArea(game)!=area) return;
             var window=new LootWindow(game,area,_settings);
             _loot=window;
+            ConnectPanelToolbar(window.Toolbar,window,game);
             window.Closed+=(_,_)=>{if(_loot==window)_loot=null;};
             window.Guide.SkipAll+=DisableGuidance;
             window.View.Open(_settings.EffectiveLeague,Shortcut(OverlayAction.Stash),Shortcut(OverlayAction.Rewards),true,rewards);
+            window.Toolbar.Highlight(rewards ? ToolPage.Rewards : ToolPage.Loot);
             window.View.Accept(new Bitmap(frame));
             window.Present();
             if(!_settings.ToursDisabled)

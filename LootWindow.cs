@@ -16,6 +16,7 @@ namespace Poe2BuildSync;
 internal sealed class LootWindow : Window
 {
     internal readonly LootView View=new();
+    internal readonly OverlayToolbar Toolbar=new();
     internal readonly Spotlight Guide=new();
     internal readonly IntPtr Game;
     private readonly Rectangle _area;
@@ -46,8 +47,8 @@ internal sealed class LootWindow : Window
         Title="Waymark · Stash & rewards";
         Background=(Brush)FindResource("ContentBrush");
         View.Margin=new Thickness(14);
-        Content=new Border {BorderBrush=(Brush)FindResource("GoldDimBrush"),BorderThickness=new Thickness(1),
-            Child=new Viewbox {Child=new Grid {Width=Width,Height=Height,Children={View,Guide}}}};
+        Toolbar.Mount(this, View, Guide, preferences, ToolPage.Loot);
+        View.TabChanged+=()=>Toolbar.Highlight(View.IsRewards ? ToolPage.Rewards : ToolPage.Loot);
         _canvas.Width=area.Width;
         _canvas.Height=area.Height;
         _labels.Content=new Viewbox {Child=_canvas,Stretch=Stretch.Fill};

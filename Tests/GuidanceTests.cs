@@ -116,10 +116,11 @@ public class GuidanceTests
         ToolWheel.Assign(order,1,ToolPage.Inspect);
         Assert.Equal(8,order.Distinct().Count());
         Assert.Equal(ToolPage.Inspect,order[1]);
-        var settings=new AppSettings { LauncherOrder=order.Select(t=>t.ToString()).ToArray(), CompactToolbar=true, Accent="Jade" };
+        Assert.False(JsonSerializer.Deserialize<AppSettings>("{\"CompactToolbar\":false}")!.ShowToolbarLabels);
+        var settings=new AppSettings { LauncherOrder=order.Select(t=>t.ToString()).ToArray(), ShowToolbarLabels=true, Accent="Jade" };
         var restored=JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(settings))!;
         Assert.Equal(order,ToolWheel.ResolveOrder(restored.LauncherOrder));
-        Assert.True(restored.CompactToolbar);
+        Assert.True(restored.ShowToolbarLabels);
         Assert.Equal("Jade",MainWindow.Palette(restored.Accent).Name);
         Assert.Equal("Sanctum",MainWindow.Palette("unknown").Name);
     }
@@ -205,9 +206,11 @@ public class GuidanceTests
         shot("shortcuts");
         var price = editor.Keycap(OverlayAction.PriceCheck);
         Click(price);
+        Assert.True(editor.IsRecording);
         Assert.True(editor.Capture(System.Windows.Input.Key.A,0));
         Assert.True(editor.Capture(System.Windows.Input.Key.F4,System.Windows.Input.ModifierKeys.Alt));
         Assert.True(editor.Capture(System.Windows.Input.Key.Escape,0));
+        Assert.False(editor.IsRecording);
         Assert.Equal("Ctrl+D",price.Content);
         Click(price);
         var pressed = new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,
@@ -215,6 +218,12 @@ public class GuidanceTests
             { RoutedEvent = System.Windows.Input.Keyboard.PreviewKeyDownEvent };
         price.RaiseEvent(pressed);
         Assert.True(pressed.Handled);
+        // Routed events include any modifiers currently held by the desktop user.
+        // Exercise the exact F8 conflict separately with a known modifier state.
+        editor.CancelCapture();
+        if (editor.Undo.IsEnabled) Click(editor.Undo);
+        Click(price);
+        Assert.True(editor.Capture(System.Windows.Input.Key.F8, System.Windows.Input.ModifierKeys.None));
         Assert.False(editor.Save.IsEnabled);
         Assert.Contains("Inspect",editor.Feedback.Text);
         Assert.Contains("Price Check",editor.Feedback.Text);
@@ -303,8 +312,41 @@ public class GuidanceTests
             Assert.False(layer.IsVisible);
             CheckUpdateGuides(shell,layer,Pump);
             CheckShortcutEditor(shell,Pump,Shot);
+            var panel=new StackPanel {Margin = new Thickness(12), Background=(Brush)app.FindResource("ContentBrush")};
+            shell.Children.Add(panel);
+            foreach (var width in new[] {378,400,506,1050})
+            {
+                foreach (bool labels in new[] {false,true})
+                {
+                    var bar=new OverlayToolbar { Width=width, HorizontalAlignment=HorizontalAlignment.Left };
+                    bar.Configure(new AppSettings {ShowToolbarLabels=labels});
+                    bar.SetShortcuts(a=>OverlayShortcut.Defaults[a]);
+                    bar.Highlight(ToolPage.Inspect);
+                    panel.Children.Add(bar);
+                    Pump();
+                    var inspectKey=bar[ToolPage.Inspect];
+                    Assert.Contains("F9",bar.OpenLauncher.ToolTip.ToString());
+                    Assert.Contains("F8",inspectKey.ToolTip.ToString());
+                    Assert.True(inspectKey.ActualWidth > 20);
+                    Assert.Equal(labels,inspectKey.ActualWidth>45);
+                    if (!labels) Assert.InRange(bar.ActualHeight,28,44);
+                    Assert.Same(bar.FindResource("NavActiveBrush"),inspectKey.Background);
+                    bar.Highlight(ToolPage.Trading);
+                    Assert.NotSame(bar.FindResource("NavActiveBrush"),inspectKey.Background);
+                }
+            }
+            Pump();
+            Shot("toolbar-widths");
+            shell.Children.Remove(panel);
             wheel.Open(false); Pump(); Shot("wheel");
             CheckWheelSpacing(wheel);
+            wheel.Width=435;
+            Pump();
+            Assert.Same(wheel.FindResource("WheelLabel"),((Button)wheel.Children[0]).Template);
+            wheel.Width=400;
+            Pump();
+            Assert.Same(wheel.FindResource("ButtonTemplate"),((Button)wheel.Children[0]).Template);
+            wheel.Width=double.NaN;
             wheel.Hide();
             ToolPage? preview=null,launched=null;
             wheel.Previewed+=page=>preview=page;

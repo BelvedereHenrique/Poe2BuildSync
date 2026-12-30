@@ -5,8 +5,6 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Input;
 using System.Windows.Media;
-using Brush = System.Windows.Media.Brush;
-using Brushes = System.Windows.Media.Brushes;
 using Poe2BuildSync.Services;
 using Poe2BuildSync.Models;
 using Forms = System.Windows.Forms;
@@ -29,20 +27,14 @@ public partial class ItemAnalysisOverlay : Window
     internal void SetShortcuts(Func<OverlayAction,string> key)
     {
         var scan = key(OverlayAction.Analyze);
-        var gear = key(OverlayAction.Gear);
         var crafting = key(OverlayAction.Crafting);
         ToolsButton.Content = $"Tools   ·   {key(OverlayAction.Launcher)}";
         ToolsButton.ToolTip = "Open the tool launcher";
-        PriceButton.ToolTip = $"Price Check ({key(OverlayAction.PriceCheck)})";
-        InspectButton.ToolTip = $"Inspect ({key(OverlayAction.Inspect)})";
-        TradingButton.ToolTip = $"Trading · Merchant sidebar ({key(OverlayAction.TradePanel)})";
-        StashLink.Content = StashButton.ToolTip = $"Stash prices   {key(OverlayAction.Stash)}";
-        RewardsLink.Content = RewardsButton.ToolTip = $"Runic Remnants   {key(OverlayAction.Rewards)}";
-        TrialsLink.Content = TrialsButton.ToolTip = $"Sekhemas floor   {key(OverlayAction.TrialMap)}";
-        CampaignLink.Content = CampaignButton.ToolTip = $"Campaign   {key(OverlayAction.Campaign)}";
-        CompareButton.ToolTip = $"Hover over an item in PoE2 and press {scan} to compare it.";
-        HomeButton.ToolTip = $"Gear dashboard ({gear})";
-        CraftingButton.ToolTip = $"Crafting ({crafting})";
+        Toolbar.SetShortcuts(key);
+        StashLink.Content = Toolbar[ToolPage.Loot].ToolTip;
+        RewardsLink.Content = Toolbar[ToolPage.Rewards].ToolTip;
+        TrialsLink.Content = Toolbar[ToolPage.Trials].ToolTip;
+        CampaignLink.Content = Toolbar[ToolPage.Campaign].ToolTip;
         Crafting.ScanKey.Text = scan;
         var hint = $"Hover over armour in PoE2 and press {scan} within 45 seconds. {crafting} cancels.";
         Crafting.StartScan.ToolTip = Crafting.ScanExisting.ToolTip = hint;
@@ -64,7 +56,7 @@ public partial class ItemAnalysisOverlay : Window
         {
             Opening?.Invoke();
             DashboardAnchor = _gameWindow = anchor;
-            Start_Click(this,new RoutedEventArgs());
+            ShowHome(guide:false);
             if (ActualHeight<460)
             {
                 SizeToContent=SizeToContent.Manual;
@@ -83,12 +75,26 @@ public partial class ItemAnalysisOverlay : Window
         if (_wheelOnly) Dismiss();
         _wheelOnly = false;
     }
+    internal void LaunchFromPanel(IntPtr game, ToolPage page)
+    {
+        Opening?.Invoke();
+        DashboardAnchor = _gameWindow = game;
+        Launch(page);
+        // Price Check and Compare can need an item first. Keep their hint visible.
+        if (!IsVisible && page is ToolPage.Price or ToolPage.Analysis)
+        {
+            var hint = ShortcutWarning.Text;
+            ShowHome(guide:false);
+            ShowShortcutWarning(hint);
+        }
+    }
+
     internal void Launch(ToolPage page)
     {
         _wheelOnly=false;
         switch(page)
         {
-            case ToolPage.Home: Start_Click(this,new()); break;
+            case ToolPage.Home: ShowHome(); break;
             case ToolPage.Price: Price_Click(this,new()); break;
             case ToolPage.Inspect: Inspect_Click(this,new()); break;
             case ToolPage.Trading: Trading_Click(this,new()); break;
@@ -118,27 +124,25 @@ public partial class ItemAnalysisOverlay : Window
     private void Trading_Click(object sender,RoutedEventArgs e)=>TradingRequested?.Invoke();
     private void Inspect_Click(object sender,RoutedEventArgs e) => InspectRequested?.Invoke();
 
-    private void Start_Click(object sender, RoutedEventArgs e)
+    private void ShowHome(bool guide=true)
     {
         Dashboard.Visibility = Crafting.Visibility = PriceCheck.Visibility = ItemPanel.Visibility = Visibility.Collapsed;
         StartPanel.Visibility = Visibility.Visible;
         EmptyRecent.Visibility = RecentChecks.HasItems ? Visibility.Collapsed : Visibility.Visible;
         Place(DashboardAnchor, false);
-        if (!_wheelOnly) PageShown?.Invoke();
+        if (guide) PageShown?.Invoke();
     }
-
-    private void Build_Click(object sender, RoutedEventArgs e) => BuildRequested?.Invoke();
 
     private void Price_Click(object sender, RoutedEventArgs e)
     {
-        if (PriceCheck.Visibility != Visibility.Visible) PriceRequested?.Invoke();
+        if (!PriceCheck.IsVisible) PriceRequested?.Invoke();
     }
 
     private void Compare_Click(object sender, RoutedEventArgs e)
     {
         if (PriceCheck.IsVisible && PriceCheck.ItemCopy is {} raw) CompareRequested?.Invoke(raw);
         else if (_hasItemView) Back_Click(sender, e);
-        else ShowShortcutWarning(CompareButton.ToolTip?.ToString() ?? "Hover over an item in PoE2 and use your Compare shortcut.");
+        else ShowShortcutWarning(Toolbar[ToolPage.Analysis].ToolTip?.ToString() ?? "Hover over an item in PoE2 and use your Compare shortcut.");
     }
 
     private void Tablet_Click(object sender, RoutedEventArgs e)
@@ -147,63 +151,16 @@ public partial class ItemAnalysisOverlay : Window
         if (CraftingOpen) Crafting.SelectSection(true);
     }
 
-    private bool _narrow;
-    private void ConfigureToolbar()
-    {
-        var buttons = new Dictionary<ToolPage,System.Windows.Controls.Button>
-        {
-            [ToolPage.Home]=StartButton, [ToolPage.Price]=PriceButton, [ToolPage.Inspect]=InspectButton,
-            [ToolPage.Trading]=TradingButton,
-            [ToolPage.Analysis]=CompareButton,
-            [ToolPage.Gear]=HomeButton, [ToolPage.Crafting]=CraftingButton, [ToolPage.Tablets]=TabletButton,
-            [ToolPage.Builds]=BuildButton, [ToolPage.Settings]=SettingsButton
-        };
-        bool compact=_narrow || Preferences.CompactToolbar || Inspector.Visibility==Visibility.Visible;
-        Wordmark.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-        var pinned = ToolWheel.ResolveOrder(Preferences.LauncherOrder);
-        var order=compact ? pinned.Union(buttons.Keys).ToArray() : buttons.Keys.ToArray();
-        buttons.Add(ToolPage.Loot, StashButton);
-        buttons.Add(ToolPage.Rewards, RewardsButton);
-        buttons.Add(ToolPage.Trials, TrialsButton);
-        buttons.Add(ToolPage.Campaign, CampaignButton);
-        foreach (var b in buttons.Values) NavigationBar.Children.Remove(b);
-        foreach (var page in order)
-        {
-            var button=buttons[page];
-            var tool=ToolWheel.Definition(page);
-            var title=page switch
-            {
-                ToolPage.Tablets => "Tablet Analysis",
-                ToolPage.Builds or ToolPage.Settings => tool.Title+" ↗",
-                _ => tool.Title
-            };
-            button.Content=compact ? new System.Windows.Controls.TextBlock
-            {
-                Text=tool.Icon, FontFamily=(System.Windows.Media.FontFamily)FindResource("IconFont"),
-                FontSize=17, Foreground=(Brush)FindResource("TextBrush")
-            } : title;
-            button.Padding=compact ? new Thickness(7,6,7,6) : new Thickness(9,8,9,8);
-            button.ToolTip ??= title;
-            System.Windows.Automation.AutomationProperties.SetName(button,title);
-            NavigationBar.Children.Insert(NavigationBar.Children.IndexOf(BackToItem),button);
-        }
-    }
+    private void HighlightPage() => Toolbar.Highlight(
+        StartPanel.Visibility == Visibility.Visible ? ToolPage.Home :
+        PriceCheck.Visibility == Visibility.Visible ? ToolPage.Price :
+        Inspector.Visibility == Visibility.Visible ? ToolPage.Inspect :
+        Trading.Visibility == Visibility.Visible ? ToolPage.Trading :
+        Dashboard.Visibility == Visibility.Visible ? ToolPage.Gear :
+        Crafting.Visibility != Visibility.Visible ? ToolPage.Analysis :
+        Crafting.Tablets.Visibility == Visibility.Visible ? ToolPage.Tablets : ToolPage.Crafting);
 
-    private void HighlightPage()
-    {
-        var current = StartPanel.Visibility == Visibility.Visible ? StartButton :
-            PriceCheck.Visibility == Visibility.Visible ? PriceButton :
-            Inspector.Visibility == Visibility.Visible ? InspectButton :
-            Trading.Visibility == Visibility.Visible ? TradingButton :
-            Dashboard.Visibility == Visibility.Visible ? HomeButton :
-            Crafting.Visibility != Visibility.Visible ? CompareButton :
-            Crafting.Tablets.Visibility == Visibility.Visible ? TabletButton : CraftingButton;
-        foreach (var button in new[] { StartButton, PriceButton, InspectButton, TradingButton, CompareButton, HomeButton, CraftingButton, TabletButton })
-        {
-            button.BorderBrush = button == current ? (Brush)FindResource("GoldBrush") : Brushes.Transparent;
-            button.Background = button == current ? (Brush)FindResource("NavActiveBrush") : Brushes.Transparent;
-        }
-    }
+    private System.Windows.Controls.Button BackToItem => Toolbar.BackToItem;
 
     internal bool CraftingOpen => IsVisible && Crafting.Visibility == Visibility.Visible;
 
@@ -261,7 +218,6 @@ public partial class ItemAnalysisOverlay : Window
             Inspector.Visibility=Crafting.Visibility=PriceCheck.Visibility=Visibility.Collapsed;
         Trading.Visibility=Visibility.Visible;
         Trading.Open(profile,name,league);
-        ConfigureToolbar();
         if (ready!=null) Trading.OnReady(ready);
         Place(DashboardAnchor,true);
         if (tour) PageShown?.Invoke();
@@ -300,7 +256,6 @@ public partial class ItemAnalysisOverlay : Window
         StartPanel.Visibility=BackToItem.Visibility=ItemPanel.Visibility=Dashboard.Visibility=
             Crafting.Visibility=PriceCheck.Visibility=Visibility.Collapsed;
         Inspector.Visibility=Visibility.Visible;
-        ConfigureToolbar();
         Place(gameWindow,false);
         if (!refresh) PageShown?.Invoke();
     }
@@ -330,7 +285,6 @@ public partial class ItemAnalysisOverlay : Window
         if (CraftingOpen) Crafting.SelectSection(false);
         else CraftingRequested?.Invoke();
     }
-    private void Settings_Click(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke();
     private void Back_Click(object sender, RoutedEventArgs e)
     {
         StartPanel.Visibility = PriceCheck.Visibility = Crafting.Visibility = Visibility.Collapsed;
@@ -374,13 +328,10 @@ public partial class ItemAnalysisOverlay : Window
     {
         InitializeComponent();
         ReplayGuide.Click += (_,_) => ReplayRequested?.Invoke();
-        PageNavigation.SizeChanged += (_,e) =>
-        {
-            bool narrow = e.NewSize.Width < 990;
-            if (narrow == _narrow || e.NewSize.Width <= 0) return;
-            _narrow = narrow;
-            ConfigureToolbar();
-        };
+        Toolbar.Selected += Launch;
+        Toolbar.OpenLauncher.Click += Tools_Click;
+        Toolbar.BackToItem.Click += Back_Click;
+        Toolbar.Configure(Preferences);
         _ = new GameTourShade(this, Guide, () => _gameWindow, () => Preferences.ReduceMotion);
         InitializeLayoutWatch();
         Inspector.Pin.Click+=(_,_) =>
@@ -557,7 +508,7 @@ public partial class ItemAnalysisOverlay : Window
 
     internal void SetInterfaceSize(int percent)
     {
-        ConfigureToolbar();
+        Toolbar.Configure(Preferences);
         _scale = percent / 100d;
         if (IsVisible) Place(DashboardAnchor, ExpandedView, reposition:true);
     }
@@ -579,11 +530,9 @@ public partial class ItemAnalysisOverlay : Window
             new UIElement[]{StartPanel,Dashboard,PriceCheck,ItemPanel,Crafting}.Any(v=>v.Visibility==Visibility.Visible))
         {
             Inspector.Visibility=Visibility.Collapsed;
-            ConfigureToolbar();
         }
         bool inspect=Inspector.Visibility==Visibility.Visible;
         bool side=Trading.Visibility==Visibility.Visible && PageBody.Children.Contains(Trading) && Trading.Compact;
-        PageNavigation.Visibility=side ? Visibility.Collapsed : Visibility.Visible;
         ReplayGuide.Visibility=side || Trading.Visibility==Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
         HighlightPage();
         if (!reposition) ShortcutWarning.Visibility = Visibility.Collapsed;
@@ -680,7 +629,9 @@ public partial class ItemAnalysisOverlay : Window
             SizeToContent=SizeToContent.Manual;
             Width=Math.Max(1,Math.Min(435*_scale,width-16));
             MaxHeight=Math.Max(1,height-16);
-            Height=Math.Min(MaxHeight,(Trading.PointerCard ? 680 : Trading.Mode==Poe2BuildSync.Trading.TradePanel.Exchange ? 700 : 610)*_scale);
+            Toolbar.Measure(new System.Windows.Size(Math.Max(1,Width/_scale-38),double.PositiveInfinity));
+            var cardHeight=Trading.PointerCard ? 680 : Trading.Mode==Poe2BuildSync.Trading.TradePanel.Exchange ? 700 : 610;
+            Height=Math.Min(MaxHeight,(cardHeight+Toolbar.DesiredSize.Height)*_scale);
             PageBody.MinHeight=0;
             PageBody.MinWidth=340;
             UpdateScrolling(Width,Height);

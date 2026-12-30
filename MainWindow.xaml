@@ -315,13 +315,13 @@
         <Button x:Name="UpdatesTour" Content="Updates tour" Click="UpdatesTour_Click"/>
       </WrapPanel>
       <WrapPanel Margin="0,0,0,10">
-        <CheckBox x:Name="ListLauncher" Content="List launcher" Margin="0,0,18,0"/>
+        <CheckBox x:Name="ListLauncher" Content="Use list instead of radial menu" Margin="0,0,18,0"/>
         <CheckBox x:Name="HoldLauncher" Content="Hold and release in game" Margin="0,0,18,0"/>
-        <CheckBox x:Name="CompactToolbar" Content="Compact in-game toolbar" ToolTip="Replace the navigation labels with icons in launcher order."/>
+        <CheckBox x:Name="ToolbarLabels" Content="Show in-game toolbar labels" ToolTip="Show tool names beside the icons on every overlay."/>
       </WrapPanel>
       <Expander x:Name="LauncherEditor" Header="Arrange tools" Foreground="{StaticResource GoldBrush}" Margin="0,0,0,12">
         <StackPanel Margin="4,8,0,0">
-          <TextBlock Text="Choose up to eight tools. Choosing an assigned tool swaps its position. The list and compact toolbar follow the wheel clockwise from the top."
+          <TextBlock Text="Choose eight tools. Choosing an assigned tool swaps its position. The list and every in-game toolbar follow the wheel clockwise from the top."
                      Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,10"/>
           <WrapPanel x:Name="LauncherSlots"/>
           <WrapPanel>

@@ -35,7 +35,7 @@ public partial class MainWindow
         {
             if (Wheel.IsVisible) e.Handled=Wheel.HandleKey(e);
             else if (Guide.Active) e.Handled=Guide.HandleKey(e);
-            else if (!_loadingSettings && !Tour.IsVisible && !ShortcutEditors.IsKeyboardFocusWithin &&
+            else if (!_loadingSettings && !Tour.IsVisible && !ShortcutEditors.IsRecording &&
                 OverlayShortcut.TryParse(Shortcut(OverlayAction.Launcher),out var key) &&
                 key.Modifiers==OverlayShortcut.FromKeyboard(Keyboard.Modifiers) &&
                 key.Key==KeyInterop.VirtualKeyFromKey(e.Key==Key.System?e.SystemKey:e.Key))
@@ -79,7 +79,7 @@ public partial class MainWindow
         Compact.IsChecked=_settings.CompactControls;
         ListLauncher.IsChecked=_settings.LauncherList;
         HoldLauncher.IsChecked=_settings.HoldLauncher;
-        CompactToolbar.IsChecked=_settings.CompactToolbar;
+        ToolbarLabels.IsChecked=_settings.ShowToolbarLabels;
         SetLauncherOrder(_settings.LauncherOrder);
         AccentPicker.SelectedItem=Palette(_settings.Accent).Name;
         GameBounds.IsChecked=_settings.FollowGameBounds;
@@ -97,7 +97,7 @@ public partial class MainWindow
         _settings.CompactControls=Compact.IsChecked==true;
         _settings.LauncherList=ListLauncher.IsChecked==true;
         _settings.HoldLauncher=HoldLauncher.IsChecked==true;
-        _settings.CompactToolbar=CompactToolbar.IsChecked==true;
+        _settings.ShowToolbarLabels=ToolbarLabels.IsChecked==true;
         _settings.LauncherOrder=EditedOrder();
         _settings.Accent=SelectedAccent.Name;
         _settings.FollowGameBounds=GameBounds.IsChecked==true;
@@ -207,7 +207,7 @@ public partial class MainWindow
         [
             Tip(ShowTours,"Control your guides","Skip all turns off automatic guides everywhere. You can always replay a page from the sidebar."),
             Tip(SizePicker,"Choose a comfortable size","The same size applies to the desktop and in-game tools."),
-            Tip(LauncherEditor,"Arrange your tools","Swap positions in Arrange tools. Preview opens a practice launcher, so you can test it without leaving Settings."),
+            Tip(LauncherEditor,"Arrange your tools",$"Press {Shortcut(OverlayAction.Launcher)} or click Tools to open the launcher. Your toolbar follows the wheel clockwise from the top. Preview lets you try it before saving."),
             Tip(DisplaySample,"Preview the display","Try an accent, spacing or contrast setting. Apply display and launcher saves your changes. Undo edits restores the saved choices."),
             Tip(ShortcutEditors.Keycap(OverlayAction.PriceCheck),"Record a shortcut","Click a shortcut, then press the new keys together. Esc cancels. If two actions use the same shortcut, change one or swap their keys."),
             Tip(ShortcutEditors.Save,"Apply the new keys","Save shortcuts updates the game controls and hints immediately. Undo edits keeps your saved keys."),
@@ -323,9 +323,9 @@ public partial class MainWindow
                 overlay.Guide.Start(steps,_settings.ReduceMotion);
             }
             else if (overlay.StartPanel.IsVisible)
-                overlay.Guide.Start([Tip(overlay.PriceButton,"Price Check","Open a recent check or hover an item and press "+Shortcut(OverlayAction.PriceCheck)+"."),
+                overlay.Guide.Start([Tip(overlay.Toolbar[ToolPage.Price],"Price Check","Open a recent check or hover an item and press "+Shortcut(OverlayAction.PriceCheck)+"."),
                     Tip(overlay.StashLink,"Use the visible game panel","Open your stash, Runic Remnants or the Sekhemas map in game first, then choose its tool. Campaign opens your guide directly."),
-                    Tip(overlay.CraftingButton,"Plan a craft","Set your targets or resume a saved project.")],_settings.ReduceMotion);
+                    Tip(overlay.Toolbar[ToolPage.Crafting],"Plan a craft","Set your targets or resume a saved project.")],_settings.ReduceMotion);
             else if (overlay.ItemPanel.IsVisible)
                 overlay.Guide.Start([Tip(overlay.ItemText,"Compare an item","Check that Waymark detected the correct item."),
                     Tip(overlay.Comparisons,"Compare against your build","Review matching modifiers before saving as equipped."),

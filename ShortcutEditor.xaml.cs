@@ -16,6 +16,7 @@ public partial class ShortcutEditor : UserControl
     private readonly Dictionary<OverlayAction,string> _saved = [];
     private readonly Dictionary<OverlayAction,string> _draft = [];
     private OverlayAction? _listening;
+    internal bool IsRecording => _listening.HasValue;
     internal Func<Dictionary<OverlayShortcut,OverlayAction>, Task<string?>>? SaveBindings { get; set; }
     internal Button Keycap(OverlayAction action) => _rows[action].Keycap;
 

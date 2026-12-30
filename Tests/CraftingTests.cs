@@ -393,20 +393,44 @@ public class CraftingTests
                 overlay.SetShortcuts(a => a == OverlayAction.TrialMap ? "Ctrl+J" : OverlayShortcut.Defaults[a]);
                 Assert.Contains("Ctrl+J", overlay.TrialsLink.Content.ToString());
                 Assert.Contains("F9", overlay.ToolsButton.Content.ToString());
+                var toolbar = overlay.Toolbar;
+                var expected = new[] { ToolPage.Price, ToolPage.Analysis, ToolPage.Gear, ToolPage.Crafting,
+                    ToolPage.Tablets, ToolPage.Builds, ToolPage.Settings, ToolPage.Home, ToolPage.Inspect, ToolPage.Trading };
+                static ToolPage[] Menu(OverlayToolbar bar) => bar.NavigationBar.Children.OfType<Button>()
+                    .Select(button => button.Tag).OfType<ToolPage>().ToArray();
+                Assert.Equal(expected,Menu(toolbar));
+                Assert.False(overlay.Preferences.ShowToolbarLabels);
                 overlay.Preferences.LauncherOrder = ["Loot","Rewards","Campaign","Trials"];
-                overlay.Preferences.CompactToolbar = true;
                 overlay.SetInterfaceSize(100);
                 var gameTools = new List<OverlayAction>();
                 overlay.GameToolRequested += gameTools.Add;
-                foreach (var b in new[] { overlay.StashButton, overlay.RewardsButton, overlay.CampaignButton, overlay.TrialsButton })
+                var custom = Menu(toolbar);
+                Assert.Equal(14,custom.Distinct().Count());
+                Assert.Equal(ToolWheel.ResolveOrder(overlay.Preferences.LauncherOrder),custom.Take(8));
+                foreach (var page in new[] { ToolPage.Loot, ToolPage.Rewards, ToolPage.Campaign, ToolPage.Trials })
                 {
-                    Assert.Contains(b, overlay.NavigationBar.Children.OfType<Button>());
-                    b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    toolbar[page].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 }
                 Assert.Equal(new[]{ OverlayAction.Stash, OverlayAction.Rewards, OverlayAction.Campaign, OverlayAction.TrialMap }, gameTools);
-                overlay.Preferences.CompactToolbar = false;
+                overlay.Preferences.ShowToolbarLabels = true;
                 overlay.SetInterfaceSize(100);
-                Assert.DoesNotContain(overlay.StashButton,overlay.NavigationBar.Children.OfType<Button>());
+                Assert.Equal(custom, Menu(toolbar));
+                overlay.Preferences.LauncherOrder = [];
+                overlay.Preferences.ShowToolbarLabels = false;
+                overlay.SetInterfaceSize(100);
+                Assert.Equal(expected,Menu(toolbar));
+                var area = new System.Drawing.Rectangle(0,0,1920,1080);
+                var campaignWindow = new CampaignWindow(IntPtr.Zero, area, overlay.Preferences);
+                var trialsWindow = new TrialsWindow(IntPtr.Zero, area, overlay.Preferences);
+                var lootWindow = new LootWindow(IntPtr.Zero, area, overlay.Preferences);
+                foreach (var bar in new[] { campaignWindow.Toolbar, trialsWindow.Toolbar, lootWindow.Toolbar })
+                {
+                    Assert.Equal(expected,Menu(bar));
+                    Assert.True(bar.DesiredSize.Height < 70, $"Unexpected second row in {bar.ActivePage}");
+                }
+                campaignWindow.Close();
+                trialsWindow.Close();
+                lootWindow.Close();
                 int replay = 0;
                 overlay.ReplayRequested += () => replay++;
                 overlay.ReplayGuide.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -415,11 +439,11 @@ public class CraftingTests
                 var buildRequests = 0;
                 overlay.PriceRequested += () => priceRequests++;
                 overlay.BuildRequested += () => buildRequests++;
-                overlay.PriceButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                overlay.BuildButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                toolbar[ToolPage.Price].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                toolbar[ToolPage.Builds].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Assert.Equal(1, priceRequests);
                 Assert.Equal(1, buildRequests);
-                overlay.CompareButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                toolbar[ToolPage.Analysis].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Assert.Equal(Visibility.Visible, overlay.ShortcutWarning.Visibility);
                 Assert.True(overlay.PriceCheck.BindItem(InspectionTests.Boots,"Standard"));
                 Assert.Equal("League · Standard",overlay.PriceCheck.LeagueName.Text);

@@ -11,6 +11,7 @@ namespace Poe2BuildSync;
 internal sealed class TrialsWindow : Window
 {
     internal readonly TrialsView View=new();
+    internal readonly OverlayToolbar Toolbar=new();
     internal readonly Spotlight Guide=new();
     internal readonly IntPtr Game;
     private readonly Rectangle _area;
@@ -35,8 +36,7 @@ internal sealed class TrialsWindow : Window
         Title="Waymark · Trial of the Sekhemas";
         Background=(Brush)FindResource("ContentBrush");
         View.Margin=new Thickness(18,14,18,14);
-        Content=new Border {BorderBrush=(Brush)FindResource("GoldDimBrush"),BorderThickness=new Thickness(1),
-            Child=new Viewbox {Child=new Grid {Width=Width,Height=Height,Children={View,Guide}}}};
+        Toolbar.Mount(this, View, Guide, preferences, ToolPage.Trials);
         View.CloseRequested+=Close;
         PreviewKeyDown+=(_,e)=>{if(Guide.Active)e.Handled=Guide.HandleKey(e);};
         _watch.Tick+=(_,_)=>{

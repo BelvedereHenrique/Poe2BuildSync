@@ -30,8 +30,44 @@ public partial class MainWindow
         return _analysisHotkey!.RegistrationError == 0 ? null : AnalysisShortcutHint.Text;
     }
 
+    private void ConnectPanelToolbar(OverlayToolbar toolbar, Window window, IntPtr game)
+    {
+        toolbar.SetShortcuts(Shortcut);
+        toolbar.OpenLauncher.Click += (_,_) => LeavePanel(window,game,null,fromKey:false);
+        toolbar.Selected += page =>
+        {
+            if (page != toolbar.ActivePage) LeavePanel(window, game, page);
+        };
+    }
+
+    private async void LeavePanel(Window panel, IntPtr game, ToolPage? page, bool fromKey=true)
+    {
+        if (_exiting || _changingProfile || !panel.IsVisible || !ItemAnalysisHotkey.IsGameWindow(game)) return;
+        var token = _overlayLifetime.Token;
+        try
+        {
+            var handle = new System.Windows.Interop.WindowInteropHelper(panel).Handle;
+            if (!ItemAnalysisHotkey.IsForeground(game) &&
+                !await ItemAnalysisHotkey.FocusGameAsync(handle,game,token)) return;
+            if (!panel.IsVisible || _exiting || _changingProfile) return;
+            panel.Close();
+            // Let the old panel disappear before a tool reads the game screen.
+            if (page is ToolPage.Loot or ToolPage.Rewards or ToolPage.Trials) await Task.Delay(100,token);
+            if (_exiting || _changingProfile || !ItemAnalysisHotkey.IsForeground(game)) return;
+            if (page is {} target) GetOverlay().LaunchFromPanel(game,target);
+            else GetOverlay().ToggleWheel(game,fromKey);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+    }
+
     private void HandleOverlayShortcut(OverlayAction action, IntPtr foreground)
     {
+        if (action == OverlayAction.Launcher)
+        {
+            if (_trialWindow?.Owns(foreground)==true) { LeavePanel(_trialWindow,_trialWindow.Game,null); return; }
+            if (_campaignWindow?.Owns(foreground)==true) { LeavePanel(_campaignWindow,_campaignWindow.Game,null); return; }
+            if (_loot?.Owns(foreground)==true) { LeavePanel(_loot,_loot.Game,null); return; }
+        }
         if (action == OverlayAction.Campaign)
         {
             ToggleCampaign(foreground);

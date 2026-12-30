@@ -19,7 +19,7 @@ public sealed class AppSettings
     public bool FollowGameBounds { get; set; }
     public bool LauncherList { get; set; }
     public bool HoldLauncher { get; set; }
-    public bool CompactToolbar { get; set; }
+    public bool ShowToolbarLabels { get; set; }
     public string[] LauncherOrder { get; set; } = [];
     public string Accent { get; set; } = "Sanctum";
     [System.Text.Json.Serialization.JsonIgnore]
