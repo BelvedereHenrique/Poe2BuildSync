@@ -65,15 +65,33 @@ Show the loss percentage beside the colour. Use green below 25%, yellow from 25%
 
 For example, the single 9 Divine listing found for Entropy Braid also had more than twice the Accuracy, more Mana and an additional Energy Shield prefix. It is evidence for a stronger item. Using its full price for the player's amulet would inflate the forecast.
 
+### Agreed freshness policy
+
+| Evidence | Reuse rule |
+| --- | --- |
+| Equipment listings | Reuse a matching search for up to five minutes. Show its observation age. Offer a manual refresh that respects trade limits. |
+| Currency and material prices | Use the latest available completed exchange hour for that league. |
+| Modifier weights | Refresh after twelve hours. Check the ruleset when the game patch changes. |
+| Confirmed personal sales | Retain as personal history. A historical sale alone cannot supply a current quote. |
+
+### Agreed optimisation rules
+
+**Consider every applicable crafting mechanic for every item class and rarity.** An open slot must never reduce the search to Exalted Orbs. A full item must never end the search merely because an addition is impossible. Include destructive methods, compatible combinations, sequences, choices after reveals and ways to recover from failed rolls. Explain irreversible consequences before spending. Unknown mechanics remain visible coverage gaps. See the [coverage review](crafting-profit-coverage.md).
+
+Rank the routes within budget by expected profit. Show the highest return on investment separately when it differs. For example, spending 500 Ex to earn 80 Ex in expected profit leads on total profit, while spending 5 Ex to earn 20 Ex leads on ROI. Show the investment required for each. Compare an optional alternative base separately and include its purchase price.
+
+Reconsider selling after every accepted step. Previous spending belongs in the craft history. It cannot justify spending more on a negative forecast. If selling now has greater expected value than continuing, recommend selling and keep the other choices accessible.
+
+Use Craft of Exile as a primary source of inputs and comparison cases. Use exact calculations where tractable, adaptive search for larger decisions and simulations to check uncertain results. Separate uncertainty in the weights, the search and the market prices. A large number of simulated rolls cannot correct a missing mechanic.
+
 ### Open decisions
 
-- **Freshness** — How long may a search result inform a new decision? Decide separately whether to retain observations beyond the active craft. An offer's listing age and the age of the last search are different.
-- **Optimisation** — How should Waymark present alternatives with different investment requirements, and when is incomplete market evidence too weak for a forecast?
-- **Following the item** — What happens if a rescan is ambiguous or a prepared action changes? How should resuming work?
+- **Partial evidence** — How should the player see a promising route whose odds or prices cannot be verified?
+- **Following the item** — How should the guide recover an interrupted craft, resolve an ambiguous rescan and present a newly discovered route during an active step?
 
 ## Further implementation
 
-1. Build a coverage matrix by class, rarity, item state, currency and compatible omens. Keep a reason for every unsupported operation. Compare independent test vectors with the [PoE2 crafting reference](https://beta.craftofexile.com/?game=poe2) and actual item copies.
+1. Turn the [coverage review](crafting-profit-coverage.md) into a tested matrix by class, rarity, item state, currency and compatible omens. Keep a reason for every unsupported operation. Compare independent test vectors with the [PoE2 crafting reference](https://beta.craftofexile.com/?game=poe2) and actual item copies.
 2. Extend the native calculator to a reversible simulation bench. Include a history of actions and outcomes, item edits, seeded trials and saved alternatives. Reuse verified armour transitions for removals, replacement, fractures, forgemarks and Well of Souls choices before extending them to other classes.
 3. Generate market targets from observed comparable affix combinations. Price distinct terminal outcomes with conservative estimates, minimum seller coverage and uncertainty bands. Separate market uncertainty from roll randomness. Preserve explicit limits on market traffic.
 4. Extend the policy to multi-target and deeper paths with state equivalence, budget-aware dominance pruning and admissible value bounds. Use exact smaller cases as an oracle for sampled search on larger cases. Show a search bound or simulation uncertainty whenever exhaustive evaluation is impractical. Compare predicted values with voluntarily recorded sales.

@@ -102,8 +102,20 @@ The next step with the highest **expected gain** among evaluated choices within 
 **Forecast cost**\
 The probability-weighted cost of the consumables still needed along a **crafting route**, including outcomes where the player stops early or continues after a **miss**.
 
+**Eligible action**\
+A crafting operation permitted on the **current item** under the applicable game rules. A currency grade, a choice of modifier or a combination of omens can change the range of possible outcomes.
+
+**Irreversible action**\
+An **eligible action** that can permanently remove a valuable property, destroy the item or close off future crafting choices.
+
 **Expected gain**\
 The probability-weighted average resale value after crafting, less the **forecast cost** and the **sell-now value**.
+
+**Return on investment (ROI)**\
+The expected profit per unit of investment, expressed as a percentage. The route with the highest return can earn less total profit than a more expensive route.
+
+**Alternative base**\
+An item available to buy as the starting point for a different **crafting route**. Its purchase price forms part of the investment in that route.
 
 **Loss risk**\
 The chance that the resale value after crafting, less the consumables spent, falls below the **sell-now value**. Even a successful roll can cost more than it adds to the price.
