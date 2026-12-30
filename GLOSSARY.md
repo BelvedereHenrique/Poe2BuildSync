@@ -63,3 +63,29 @@ An outcome that leaves the intended goal of a crafting step unmet. A miss can st
 
 **Recovery choice**\
 A decision after a **miss** to revise an **affix target**, explore a replacement on the **current item**, or start on a separate pair.
+
+## Crafting for profit
+
+**Guided craft**\
+A craft the player follows one action at a time. Each accepted result updates the **current item** and informs the next choice between crafting and selling.
+
+**Sell-now value**\
+The estimated price a player could receive for the **current item** in its present condition. Listed asking prices are evidence for this estimate.
+
+**Sale target**\
+A set of properties used to estimate what a buyer might pay for a finished item. A minimum roll accepts any value at or above the threshold.
+
+**Recommended action**\
+The next step with the highest **expected gain** among evaluated choices within the player's optional **crafting budget**. Selling the **current item** as it is counts as a choice.
+
+**Forecast cost**\
+The probability-weighted cost of the consumables still needed along a **crafting route**, including outcomes where the player stops early or continues after a **miss**.
+
+**Expected gain**\
+The probability-weighted average resale value after crafting, less the **forecast cost** and the **sell-now value**.
+
+**Loss risk**\
+The chance that the resale value after crafting, less the consumables spent, falls below the **sell-now value**. Even a successful roll can cost more than it adds to the price.
+
+**Proposed spend**\
+The materials and quantities suggested for the most recent attempt, awaiting the player's confirmation or correction. Only **confirmed spend** counts toward the **crafting budget**.

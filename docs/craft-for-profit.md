@@ -33,6 +33,32 @@ Example with one prefix open, a 25% chance of success, 1 Ex spend, a 10 Ex curre
 - Profit currently optimizes one additional positive single-number modifier with a whole-tier minimum. Existing stats are retained. The model covers at most two currency actions and four individual draws. It includes Transmutation, Augmentation, Regal, Exalted, grade variants, basic Alchemy, supported side and double-add omens, and eligible graded essences with an unambiguous single grant. It omits unverified draws and paths that cannot hit. The roll explorer shows the natural first roll, with multi-stat families contributing weight.
 - This is an exact enumeration of a limited model, subject to the supplied weights, eligibility rules and two resale assumptions. Community data can differ from the live patch. Trade thresholds can include aggregate stats and other valuable rolls. Unselected stats, extra affixes, sale delays, liquidity and fees are not separately valued. The output is a scenario comparison, not a guaranteed sale or a global optimum across all crafting mechanics.
 
+## Guided crafting design review
+
+The player wants a simpler, more visual guide that helps them craft an item for resale. The test for clarity is whether someone holding an unfamiliar item can tell what to do next, what it could cost them and when to stop. The [crafting glossary](../GLOSSARY.md#crafting-for-profit) distinguishes the value of selling now, expected gain and loss risk.
+
+The current calculator preselects a modifier by a fixed priority before looking at trade. It prices one chosen threshold. Importing the result of a craft starts a fresh comparison and resets the target, cap and prices. These are the two main gaps between a calculator and a guide that follows a real item.
+
+### Agreed direction for the next version
+
+| Decision | Player experience |
+| --- | --- |
+| Entry | Crafting opens the guide with **Scan item**, **Start from scratch** and **Resume craft**. Keep the calculator in **Advanced**. Hovering an item and pressing the configured Inspect key (default F8), then choosing **Profit**, starts with the inspected item. |
+| Market research | Begin automatically after a player brings an item into the guide. Show preliminary results, refine them as evidence arrives and allow cancellation. Recommend a sale target or let the player choose desired modifiers. |
+| Budget | Start without a spending cap. Offer an optional limit. Forecast cost and expected gain even when the budget is unlimited. A missing cost remains unknown. |
+| Risk | Rank by expected gain. A high loss risk changes the warning colour only. Keep the same actions available, in the same order. No risk presets. |
+| Guidance | Follow the same item in the overlay. Show the next action, its purpose and available alternatives. Keep the current goal and remaining budget through rescans. Let the player perform each game action. |
+| Spending | After a rescan, show the detected change and prefill the expected materials. Confirm in one action, allow correction and undo, then update the cost and next recommendation. A scan alone cannot prove what was spent. |
+| Controls | Provide a visible button for each essential step. Reuse configurable shortcuts where practical. The player can complete the flow without learning a new key. |
+| Visual hierarchy | Leave space for the item and currency artwork. Use a short action label, one simple explanation, prominent figures and selectable alternatives. Keep detailed calculations and filters under **Advanced**. Avoid a cramped strip of statistics. |
+
+Show the loss percentage beside the colour. Use green below 25%, yellow from 25% to under 50%, orange from 50% through 75% and red above 75%. Use a neutral marker with **Unknown** if the data cannot support a percentage. A neutral marker never means zero risk.
+
+### Open decisions
+
+- **Market research** — Which listings are comparable, what price is realistic, how should misses be valued and what evidence justifies a recommendation? How should the guide balance coverage and waiting time?
+- **Following the item** — What happens if a rescan is ambiguous, the item changes unexpectedly or a better target emerges? How should resuming work?
+
 ## Further implementation
 
 1. Build a coverage matrix by class, rarity, item state, currency and compatible omens. Keep a reason for every unsupported operation. Compare independent test vectors with the [PoE2 crafting reference](https://beta.craftofexile.com/?game=poe2) and actual item copies.
