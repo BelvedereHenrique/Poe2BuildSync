@@ -252,7 +252,7 @@ internal sealed class CampaignSession : IDisposable
         }
         _lastTick = now;
         if (_pending && !Held) { _pending = false; redraw = true; }
-        if (_reader is { Due: true } && Data.Cursor is { } cursor)
+        if (_reader != null && Data.Cursor is { } cursor)
         {
             try
             {

@@ -70,7 +70,6 @@ internal sealed partial class ClientEventReader : IDisposable
     }
     private void Changed(object sender, FileSystemEventArgs e) => _dirty = true;
     public void Dispose() => _watch?.Dispose();
-    internal bool Due => _dirty || Environment.TickCount64 >= _nextPoll;
     private FileStream Open() => new(_path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
 
     [StructLayout(LayoutKind.Sequential)]
@@ -105,13 +104,19 @@ internal sealed partial class ClientEventReader : IDisposable
 
     internal (LogCursor Cursor, List<ClientEvent> Events, bool Reset) Read(LogCursor cursor)
     {
+        // A campaign tick can beat the filesystem notification. Check the length
+        // against the consumed bytes and retain periodic checks for replacements.
+        if (!_dirty && Environment.TickCount64 < _nextPoll &&
+            new System.IO.FileInfo(_path).Length == cursor.Offset)
+            return (cursor, [], false);
         _dirty = false;
         _nextPoll = Environment.TickCount64 + 2000;
         using var stream = Open();
         var file = Identity(stream);
-        if (cursor.File != file || stream.Length < cursor.Offset) return (Tail(stream, file), [], true);
+        long length = stream.Length;
+        if (cursor.File != file || length < cursor.Offset) return (Tail(stream, file), [], true);
         stream.Position = cursor.Offset;
-        var data = new byte[Math.Min(65536, stream.Length - cursor.Offset)];
+        var data = new byte[Math.Min(65536, length - cursor.Offset)];
         int read = stream.ReadAtLeast(data, data.Length, false);
         var events = new List<ClientEvent>();
         int start = 0;
