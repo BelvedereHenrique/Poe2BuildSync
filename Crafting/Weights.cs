@@ -32,14 +32,17 @@ internal sealed record RollWeights(string Source, DateTimeOffset Fetched, Dictio
         AutomaticDecompression = DecompressionMethods.All
     }) { Timeout = TimeSpan.FromSeconds(30), MaxResponseContentBufferSize = 24 * 1024 * 1024 };
 
-    internal static async Task<RollWeights> Download(BootCatalog catalog, CancellationToken token)
+    internal static async Task<RollWeights> Download(BootCatalog catalog, CancellationToken token) =>
+        Parse(await DownloadData(token), catalog, DateTimeOffset.UtcNow);
+
+    internal static async Task<string> DownloadData(CancellationToken token)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, Origin);
         var version = typeof(RollWeights).Assembly.GetName().Version?.ToString(3) ?? "1.0.0";
         request.Headers.UserAgent.ParseAdd($"Poe2BuildSync/{version} (+https://github.com/BelvedereHenrique/Poe2BuildSync)");
         using var response = await Client.SendAsync(request, token);
         response.EnsureSuccessStatusCode();
-        return Parse(await response.Content.ReadAsStringAsync(token), catalog, DateTimeOffset.UtcNow);
+        return await response.Content.ReadAsStringAsync(token);
     }
 
     private static string Shape(string text) => Regex.Replace(

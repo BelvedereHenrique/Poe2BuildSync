@@ -1,0 +1,147 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace Poe2BuildSync.Crafting;
+
+// A family can have multiple tiers, but rolling any tier blocks every family
+// sharing one of its groups. Non-targetable hybrids still contribute their full weight.
+internal sealed record SaleTier(int Level, int Weight, int? Low, int? High);
+internal sealed record SaleFamily(string Id, string Text, bool Prefix, string[] Groups, SaleTier[] Tiers)
+{
+    internal string Side => Prefix ? "Prefix" : "Suffix";
+    public override string ToString() => $"{(Prefix ? "P" : "S")}   {Text}";
+}
+
+internal sealed record SaleGrant(string Currency, string Family, int Level);
+internal sealed record SalePool(string Base, string Rarity, int Prefixes, int Suffixes, int Limit,
+    SaleFamily[] Families, SaleGrant[] Grants)
+{
+    internal SaleFamily[] Targets => Families.Where(f => (f.Prefix ? Prefixes : Suffixes) < Limit &&
+        f.Text.Count(c=>c=='#') == 1 && f.Tiers.All(t => t.Low > 0) &&
+        !f.Text.Contains("reduced",StringComparison.OrdinalIgnoreCase) &&
+        !f.Text.Contains("less ",StringComparison.OrdinalIgnoreCase))
+        .OrderBy(f=>f.Text switch { "+# to maximum Life" => 0, "+# to maximum Energy Shield" => 1,
+            "#% increased Movement Speed" => 2, _ => 3 }).ThenBy(f=>f.Text).ToArray();
+}
+
+internal sealed record SaleBase(string Name, SalePool? Pool, string Note);
+
+internal static class ProfitCatalog
+{
+    private static string Shape(string s) => Regex.Replace(
+        Regex.Replace(s, @"[+]?(?:#|\d+(?:\.\d+)?)", "#"), @"[\s,]+"," ").Trim().ToLowerInvariant();
+
+    private static string Field(JsonElement element,string name) => element.GetProperty(name).GetString()!;
+    private static int Number(JsonElement element,string name) =>
+        int.Parse(Field(element,name),CultureInfo.InvariantCulture);
+
+    internal static SaleBase Read(ItemSnapshot item,string data)
+    {
+        var offset=data.IndexOf('{');
+        if (offset<0) throw new InvalidDataException("Unrecognised modifier data.");
+        using var document=JsonDocument.Parse(data[offset..].TrimEnd().TrimEnd(';'));
+        var root=document.RootElement;
+        JsonElement.ArrayEnumerator Rows(string name) => root.GetProperty(name).GetProperty("seq").EnumerateArray();
+        var name=item.PriorityBase ?? item.Base ?? item.Name;
+        var candidates=Rows("bitems").Where(x=>Field(x,"is_legacy")=="0" &&
+            (item.Item.Magic && item.PriorityBase==null
+                ? (" "+item.Name+" ").Contains(" "+Field(x,"name_bitem")+" ",StringComparison.OrdinalIgnoreCase)
+                : Field(x,"name_bitem").Equals(name,StringComparison.OrdinalIgnoreCase)))
+            .OrderByDescending(x=>Field(x,"name_bitem").Length).ToArray();
+        if (candidates.Length==0 || candidates.Length>1 &&
+            Field(candidates[0],"name_bitem").Length==Field(candidates[1],"name_bitem").Length)
+            return new(item.PriorityBase ?? "",null,"No single base matches the modifier data.");
+        var basis=candidates[0];
+        name=Field(basis,"name_bitem");
+        SaleBase Unavailable(string reason) => new(name,null,reason);
+        var id=Field(basis,"id_base");
+        var type=Rows("bases").Single(b=>Field(b,"id_base")==id);
+        var group=Rows("bgroups").Single(g=>Field(g,"id_bgroup")==Field(type,"id_bgroup"));
+        if (item.Rarity is not ("Rare" or "Magic" or "Normal") || Field(group,"is_rare")!="1" ||
+            Field(group,"is_craftable")!="1" || Number(group,"max_affix")!=6)
+            return Unavailable("This rarity or item class has no supported rare upgrade model.");
+        if (item.Level is not (>0 and <=100) || item.Level<Number(basis,"drop_level"))
+            return Unavailable("Check the item level against the base requirement.");
+        if (item.Item.Filters.Any(f=>f.Group=="misc_filters" && f.Value is PriceOption p &&
+             (f.Field=="identified" ? p.Option=="false" : p.Option=="true")) ||
+            item.Item.Unsearchable.Length!=0 || item.Raw.Contains("Unrevealed",StringComparison.Ordinal))
+            return Unavailable("Special, locked or unidentified items need separate rules.");
+
+        var pool=new List<SaleFamily>();
+        var byMod=root.GetProperty("tiers");
+        foreach (var m in Rows("modifiers"))
+        {
+            var key=Field(m,"id_modifier");
+            if (Field(m,"id_mgroup")!="1" || Field(m,"affix") is not ("prefix" or "suffix") ||
+                !byMod.TryGetProperty(key,out var perBase) || perBase.ValueKind!=JsonValueKind.Object ||
+                !perBase.TryGetProperty(id,out var tiers)) continue;
+            var rows=tiers.EnumerateArray().Where(t=>Number(t,"ilvl")<=item.Level).Select(ReadTier).ToArray();
+            if (rows.Length==0) continue;
+            var groups=JsonSerializer.Deserialize<string[]>(Field(m,"modgroups"));
+            if (groups is not {Length:>0} || rows.Any(t=>t.Weight<=0))
+                return Unavailable("A modifier lacks a group or weight. Odds would be incomplete.");
+            pool.Add(new(key,Field(m,"name_modifier"),Field(m,"affix")=="prefix",groups,rows));
+        }
+
+        int prefixes=0,suffixes=0;
+        var existing=new HashSet<string>();
+        foreach (var a in item.Affixes.Where(a=>a.Section=="Modifiers"))
+        {
+            if (a.Source!="Explicit" || a.Side==null)
+                return Unavailable("Copy with Ctrl+Alt+C to include prefix and suffix details. Special modifiers need separate rules.");
+            var matches=pool.Where(f=>f.Side==a.Side && Shape(f.Text)==Shape(a.Text)).ToArray();
+            if (matches is not [var matched] || matched.Groups.Any(existing.Contains))
+                return Unavailable($"Cannot safely resolve the group for {a.Text}.");
+            existing.UnionWith(matched.Groups);
+            if (matched.Prefix) prefixes++; else suffixes++;
+        }
+        if (item.Rarity=="Normal" && prefixes+suffixes!=0 ||
+            item.Rarity=="Magic" && (prefixes>1 || suffixes>1 || prefixes+suffixes==0) ||
+            item.Rarity=="Rare" && (prefixes>3 || suffixes>3 || prefixes+suffixes==0))
+            return Unavailable("The copied modifiers do not match this rarity.");
+        if (prefixes+suffixes==6) return Unavailable("All slots are full. Removal and replacement are outside this model.");
+        pool.RemoveAll(f=>f.Groups.Any(existing.Contains));
+        if (pool.Count==0) return Unavailable("No eligible weighted rolls for this base.");
+        var grants=new List<SaleGrant>();
+        if (item.Rarity!="Rare" && Field(group,"is_ess")=="1")
+        {
+            // Exceptional essences can replace an existing rare affix. Only the
+            // three graded magic-to-rare families share the Regal transition.
+            var graded=Rows("essences").Select(x=>Field(x,"name_essence"))
+                .Where(x=>x.StartsWith("Greater Essence of ",StringComparison.Ordinal))
+                .Select(x=>x["Greater ".Length..]).ToHashSet();
+            foreach (var e in Rows("essences"))
+            {
+                var currency=Field(e,"name_essence");
+                if (!graded.Contains(Regex.Replace(currency,@"^(Lesser |Greater )","")) ||
+                    e.GetProperty("tiers").GetString() is not {} encoded) continue;
+                using var map=JsonDocument.Parse(encoded);
+                if (map.RootElement.ValueKind!=JsonValueKind.Object || !map.RootElement.TryGetProperty(id,out var tiers) ||
+                    tiers.GetArrayLength()!=1 || tiers[0].GetArrayLength()!=1) continue;
+                var grant=tiers[0][0];
+                var family=pool.SingleOrDefault(f=>f.Id==Field(grant,"mod"));
+                int level=Number(grant,"ilvl");
+                if (family!=null && family.Tiers.Count(t=>t.Level==level)==1)
+                    grants.Add(new(currency,family.Id,level));
+            }
+        }
+        return new(name,new(name,item.Rarity,prefixes,suffixes,3,pool.ToArray(),grants.ToArray()),"");
+    }
+
+    private static SaleTier ReadTier(JsonElement row)
+    {
+        int level=Number(row,"ilvl"), weight=Number(row,"weighting");
+        using var json=JsonDocument.Parse(Field(row,"nvalues"));
+        var rolls=json.RootElement;
+        if (rolls.ValueKind==JsonValueKind.Array && rolls.GetArrayLength()==1)
+        {
+            var v=rolls[0];
+            if (v.ValueKind==JsonValueKind.Number && v.TryGetInt32(out int n)) return new(level,weight,n,n);
+            if (v.ValueKind==JsonValueKind.Array && v.GetArrayLength()==2 &&
+                v[0].TryGetInt32(out int a) && v[1].TryGetInt32(out int b) && a<=b)
+                return new(level,weight,a,b);
+        }
+        return new(level,weight,null,null);
+    }
+}

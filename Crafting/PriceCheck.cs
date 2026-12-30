@@ -380,7 +380,7 @@ internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? Bas
     // The trade catalog shares these exact descriptions between local and global IDs.
     // Weapon properties belong to the martial weapon itself, while flat defences are
     // local only when the corresponding defence is present on the equipment.
-    private static PriceStatScope ScopeFor(string shape, string? category, string[] properties)
+    internal static PriceStatScope ScopeFor(string shape, string? category, string[] properties)
     {
         bool Has(string property) => properties.Any(line => line.StartsWith(property + ":",StringComparison.OrdinalIgnoreCase));
         PriceStatScope Scope(bool local) => local ? PriceStatScope.Local : PriceStatScope.Global;

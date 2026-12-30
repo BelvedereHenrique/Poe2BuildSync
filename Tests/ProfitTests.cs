@@ -1,0 +1,132 @@
+using System.IO;
+using System.Text.Json;
+using Poe2BuildSync.Crafting;
+using Xunit;
+
+namespace Poe2BuildSync.Tests;
+
+public class ProfitTests
+{
+    private static readonly SaleFamily Life=new("life","+# to maximum Life",true,["life"],
+        [new(1,2,10,19),new(60,1,140,159)]);
+    private static readonly SaleFamily Mana=new("mana","+# to maximum Mana",true,["mana"],[new(1,1,10,19)]);
+    private static readonly SaleFamily Cold=new("cold","+#% to Cold Resistance",false,["cold"],[new(1,2,10,19)]);
+    private static SalePool Rare => new("Azure Amulet","Rare",2,3,3,[Life,Mana,Cold],[]);
+    private static SaleScenario Sale => new(Life,140,10,70,2,5,new Dictionary<string,decimal>{{"Exalted Orb",1}});
+
+    [Fact]
+    public void OneOpenPrefixCostsItsFullOpportunityValueAndMissesAreNotFree()
+    {
+        var report=new ProfitPlanner(Rare,Sale).Solve();
+        var plan=Assert.Single(report.Plans);
+        Assert.Equal("Exalted Orb",plan.Action);
+        Assert.Equal(.25,plan.Outcome.Hit,9);
+        Assert.Equal(8,plan.Outcome.Net,9);
+        Assert.Equal(-9,plan.Outcome.Worst,9);
+        Assert.Equal(.75,plan.Outcome.Loss,9);
+        Assert.Contains("Perfect Exalted Orb",report.Missing);
+        Assert.Null(new ProfitPlanner(Rare,Sale with {Hit=30}).Solve().Best);
+        Assert.Empty(new ProfitPlanner(Rare,Sale with {Budget=0}).Solve().Plans);
+    }
+
+    [Fact]
+    public void BellmanStopsOnBadTierAndHitButContinuesAfterUnrelatedRoll()
+    {
+        var pool=Rare with {Prefixes=1};
+        var a=new ProfitPlanner(pool,Sale).Solve().Best!;
+        Assert.Equal(.25+.25/3,a.Outcome.Hit,9);
+        Assert.Equal(1.25,a.Outcome.Spend,9);
+        Assert.Equal(1,a.Branches.Sum(b=>b.Chance),9);
+        Assert.Contains(a.Branches,b=>b.Next=="Exalted Orb" && b.Chance==.25);
+        Assert.Contains(a.Branches,b=>b.Next=="Stop" && b.Chance==.5);
+        var capped=new ProfitPlanner(pool,Sale with {Budget=1}).Solve().Best!;
+        Assert.Equal(.25,capped.Outcome.Hit,9);
+        Assert.Equal(1,capped.Outcome.Spend,9);
+        var overlap=Mana with {Groups=["mana","life"]};
+        Assert.Equal(.25,new ProfitPlanner(pool with {Families=[Life,overlap]},Sale).Solve().Best!.Outcome.Hit,9);
+    }
+
+    [Fact]
+    public void TierFloorsOmensAndAtomicMultiRollsHaveDistinctCosts()
+    {
+        var prices=new Dictionary<string,decimal>{{"Exalted Orb",1},{"Perfect Exalted Orb",3},
+            {"Omen of Greater Exaltation",2},{"Omen of Sinistral Exaltation",1}};
+        var report=new ProfitPlanner(Rare with {Suffixes=2},Sale with {Costs=prices}).Solve();
+        var perfect=report.Plans.Single(p=>p.Action=="Perfect Exalted Orb");
+        Assert.Equal(.25+.5*.25,perfect.Outcome.Hit,9);
+        var side=report.Plans.Single(p=>p.Action.Contains("Sinistral"));
+        Assert.Equal(2,side.FirstCost);
+        Assert.Equal(.25,side.Outcome.Hit,9);
+        var both=report.Plans.Single(p=>p.Action.Contains("Greater Exaltation"));
+        Assert.Equal(3,both.Outcome.Spend,9);
+        Assert.Equal(1d/6+2d/6*.25,both.Outcome.Hit,9);
+    }
+
+    [Fact]
+    public void NormalMustReachRareAndCostsAllMaterialsIncludingEssence()
+    {
+        var pool=new SalePool("Base","Normal",0,0,3,[Life,Mana,Cold,Cold with { Id="fire",Groups=["fire"] }],
+            [new("Greater Essence of the Body","life",60)]);
+        var costs=new Dictionary<string,decimal>{{"Orb of Transmutation",1},{"Greater Essence of the Body",2},
+            {"Orb of Alchemy",4},{"Regal Orb",1}};
+        var plans=new ProfitPlanner(pool,Sale with {Costs=costs}).Solve().Plans;
+        var alchemy=plans.Single(p=>p.Action=="Orb of Alchemy");
+        Assert.Equal(1d/3,alchemy.Outcome.Hit,9);
+        Assert.Equal(4,alchemy.Outcome.Spend,9);
+        var trans=plans.Single(p=>p.Action=="Orb of Transmutation");
+        Assert.Equal(.75,trans.Outcome.Hit,9);
+        Assert.Equal(1+5d/8*2+1d/8,trans.Outcome.Spend,9);
+        Assert.Empty(new ProfitPlanner(pool,Sale with {Costs=costs,Budget=1}).Solve().Plans);
+    }
+
+    [Fact]
+    public void ScopedQueriesAndSamplesExcludeRepeatedSellersWrongBaseAndUnconvertibleOffers()
+    {
+        var item=ItemSnapshot.Parse(ItemSnapshotTests.Amulet)!;
+        var scope=new ProfitMarket(item,"Azure Amulet",75,85,[],Life,140);
+        var query=PriceItem.Query(scope.Filters(true),new Dictionary<string,TradeStat[]>
+            {["explicit:# to maximum life"]=[new("explicit.1","+# to maximum Life")]});
+        using var doc=JsonDocument.Parse(query);
+        var q=doc.RootElement.GetProperty("query");
+        Assert.Equal("Azure Amulet",q.GetProperty("type").GetString());
+        Assert.Equal(140,q.GetProperty("stats")[0].GetProperty("filters")[0].GetProperty("value").GetProperty("min").GetInt32());
+        Assert.DoesNotContain(scope.Filters(false),f=>f.Group=="stat:explicit");
+        MarketListing Offer(int price,string name) => new(price,"exalted",default,"","Azure Amulet",81)
+            { Seller=name,FrameType=2 };
+        MarketCheck market=new("Test","","",100,[Offer(1,"a"),Offer(3,"A"),Offer(10,"b"),Offer(11,"c"),
+            Offer(2,"d") with {Currency="divine"},Offer(3,"e") with {Base="Other"},Offer(1,"f") with {Level=66}],DateTimeOffset.UtcNow);
+        var sample=scope.Summarize(market,true,null,5);
+        Assert.Equal(10,sample.Estimate);
+        Assert.Equal(3,sample.Prices.Length);
+        Assert.Null(scope.Summarize(market with {Listings=market.Listings[..3]},true,null,5).Estimate);
+    }
+
+    [Fact]
+    public void LocalCommunityDataSmoke()
+    {
+        if (Environment.GetEnvironmentVariable("WAYMARK_PROFIT_CATALOG") is not {} path) return;
+        var json=File.ReadAllText(path);
+        var item=ItemSnapshot.Parse(ItemSnapshotTests.Amulet)!;
+        var info=ProfitCatalog.Read(item,json);
+        Assert.True(info.Pool!=null,info.Note);
+        var pool=info.Pool;
+        Assert.Equal(2,pool.Prefixes);
+        Assert.Equal(3,pool.Suffixes);
+        Assert.DoesNotContain(pool.Targets,t=>!t.Prefix || t.Text==Mana.Text);
+        var life=pool.Targets.First(t=>t.Text==Life.Text);
+        Assert.NotEmpty(new ProfitPlanner(pool,Sale with {Target=life}).Solve().Plans);
+        foreach (var (group,name) in new[]{("Amulets","Azure Amulet"),("Helmets","Warmonger Greathelm"),
+            ("Daggers","Ornate Knife"),("Two Hand Maces","Giant Maul"),("Rings","Sapphire Ring")})
+        {
+            var raw=$"Item Class: {group}\nRarity: Normal\n{name}\n--------\nItem Level: 80";
+            var normal=ProfitCatalog.Read(ItemSnapshot.Parse(raw)!,json);
+            Assert.True(normal.Pool!=null,name+" "+normal.Note);
+            Assert.NotEmpty(normal.Pool.Targets);
+            Assert.DoesNotContain(normal.Pool.Grants,g=>g.Currency=="Essence of Hysteria");
+            var target=normal.Pool.Targets[0];
+            var scenario=Sale with {Target=target,Minimum=target.Tiers.Last().Low!.Value,
+                Costs=ProfitPlanner.Materials(normal.Pool).ToDictionary(k=>k,_=>1m)};
+            Assert.Contains(new ProfitPlanner(normal.Pool,scenario).Solve().Plans,p=>p.Action=="Orb of Alchemy");
+        }
+    }
+}
