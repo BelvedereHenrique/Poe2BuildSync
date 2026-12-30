@@ -6,7 +6,10 @@ namespace Poe2BuildSync.Crafting;
 
 // A family can have multiple tiers, but rolling any tier blocks every family
 // sharing one of its groups. Non-targetable hybrids still contribute their full weight.
-internal sealed record SaleTier(int Level, int Weight, int? Low, int? High);
+internal sealed record SaleTier(int Level, int Weight, int? Low, int? High)
+{
+    internal string? Ranges { get; init; }
+}
 internal sealed record SaleFamily(string Id, string Text, bool Prefix, string[] Groups, SaleTier[] Tiers)
 {
     internal string Side => Prefix ? "Prefix" : "Suffix";
@@ -25,7 +28,10 @@ internal sealed record SalePool(string Base, string Rarity, int Prefixes, int Su
             "#% increased Movement Speed" => 2, _ => 3 }).ThenBy(f=>f.Text).ToArray();
 }
 
-internal sealed record SaleBase(string Name, SalePool? Pool, string Note);
+internal sealed record SaleBase(string Name, SalePool? Pool, string Note)
+{
+    internal ForgeRules? Sandbox { get; init; }
+}
 
 internal static class ProfitCatalog
 {
@@ -85,6 +91,7 @@ internal static class ProfitCatalog
         }
 
         int prefixes=0,suffixes=0;
+        var initial=new List<ForgeMod>();
         var existing=new HashSet<string>();
         foreach (var a in item.Affixes.Where(a=>a.Section=="Modifiers"))
         {
@@ -94,15 +101,15 @@ internal static class ProfitCatalog
             if (matches is not [var matched] || matched.Groups.Any(existing.Contains))
                 return Unavailable($"Cannot safely resolve the group for {a.Text}.");
             existing.UnionWith(matched.Groups);
+            initial.Add(new(matched.Id,matched.Prefix,a.Text,null));
             if (matched.Prefix) prefixes++; else suffixes++;
         }
         if (item.Rarity=="Normal" && prefixes+suffixes!=0 ||
             item.Rarity=="Magic" && (prefixes>1 || suffixes>1 || prefixes+suffixes==0) ||
             item.Rarity=="Rare" && (prefixes>3 || suffixes>3 || prefixes+suffixes==0))
             return Unavailable("The copied modifiers do not match this rarity.");
-        if (prefixes+suffixes==6) return Unavailable("All slots are full. Removal and replacement are outside this model.");
+        var natural=pool.ToArray();
         pool.RemoveAll(f=>f.Groups.Any(existing.Contains));
-        if (pool.Count==0) return Unavailable("No eligible weighted rolls for this base.");
         var grants=new List<SaleGrant>();
         if (item.Rarity!="Rare" && Field(group,"is_ess")=="1")
         {
@@ -126,7 +133,10 @@ internal static class ProfitCatalog
                     grants.Add(new(currency,family.Id,level));
             }
         }
-        return new(name,new(name,item.Rarity,prefixes,suffixes,3,pool.ToArray(),grants.ToArray()),"");
+        var rules=new ForgeRules(new(item.Rarity,initial.ToArray()),natural,grants.ToArray());
+        if (prefixes+suffixes==6 || pool.Count==0)
+            return Unavailable("No room for an addition. Try a removal or replacement in the sandbox.") with {Sandbox=rules};
+        return new(name,new(name,item.Rarity,prefixes,suffixes,3,pool.ToArray(),grants.ToArray()),""){Sandbox=rules};
     }
 
     private static SaleTier ReadTier(JsonElement row)
@@ -142,6 +152,6 @@ internal static class ProfitCatalog
                 v[0].TryGetInt32(out int a) && v[1].TryGetInt32(out int b) && a<=b)
                 return new(level,weight,a,b);
         }
-        return new(level,weight,null,null);
+        return new(level,weight,null,null){Ranges=rolls.GetRawText()};
     }
 }

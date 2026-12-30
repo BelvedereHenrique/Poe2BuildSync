@@ -1,0 +1,129 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace Poe2BuildSync.Crafting;
+
+internal sealed record ForgeMod(string Id,bool Prefix,string Text,int? Value);
+internal sealed record ForgeItem(string Rarity,ForgeMod[] Mods)
+{
+    internal int Count(bool prefix) => Mods.Count(m=>m.Prefix==prefix);
+    internal bool Hits(string family,int minimum) => Mods.Any(m=>m.Id==family && m.Value>=minimum);
+}
+
+internal sealed record ForgeTrial(int Hits,int Blocked,int Count);
+
+// The sandbox keeps the complete natural pool. A removal can make a previously
+// occupied group legal again, including during the same Chaos Orb.
+internal sealed class ForgeRules(ForgeItem initial,SaleFamily[] families,SaleGrant[] grants)
+{
+    internal ForgeItem Initial => initial;
+    private readonly Dictionary<string,SaleFamily> _byId=families.ToDictionary(x=>x.Id);
+    private readonly CraftMethod[] _actions=BootActions.All.Where(m=>
+        m.Grants==null && !m.Reveals && !(m.Draws==4 && m.Side!=null) &&
+        m.Omen is not ("Omen of Light" or "Omen of Whittling"))
+        .Concat(grants.Select(g=>BootActions.Regal with {Currency=g.Currency,Grants=g.Family,Floor=g.Level})).ToArray();
+
+    internal IEnumerable<CraftMethod> Choices(ForgeItem item) =>
+        _actions.Where(a=>Possible(item,a)).OrderBy(a=>a.Removes).ThenBy(a=>a.Omen!=null);
+
+    private bool Possible(ForgeItem item,CraftMethod m)
+    {
+        if (m.From!=item.Rarity) return false;
+        if (m.Removes) return Victims(item,m).Length>=m.Draws;
+        int cap=m.To=="Magic" ? 1 : 3;
+        if (item.Mods.Length+m.Draws>2*cap) return false;
+        return Available(item,m).Any();
+    }
+
+    private static ForgeMod[] Victims(ForgeItem item,CraftMethod m) =>
+        item.Mods.Where(x=>m.Side==null || x.Prefix==(m.Side=="prefix")).ToArray();
+
+    private IEnumerable<SaleFamily> Available(ForgeItem item,CraftMethod method)
+    {
+        var occupied=item.Mods.SelectMany(m=>_byId[m.Id].Groups).ToHashSet();
+        int cap=method.To=="Magic" ? 1 : 3;
+        int p=item.Count(true),s=item.Mods.Length-p;
+        foreach (var f in families)
+        {
+            if ((f.Prefix ? p : s)>=cap || method.Side!=null && f.Prefix!=(method.Side=="prefix") ||
+                method.Grants!=null && method.Grants!=f.Id || f.Groups.Any(occupied.Contains)) continue;
+            yield return f;
+        }
+    }
+
+    private IEnumerable<(SaleFamily Family,SaleTier Row)> Pool(ForgeItem item,CraftMethod method)
+    {
+        foreach (var f in Available(item,method))
+        {
+            var rows=method.Grants!=null ? f.Tiers.Where(t=>t.Level==method.Floor) : ProfitPlanner.Tiers(f,method.Floor);
+            foreach (var t in rows) yield return (f,t);
+        }
+    }
+
+    private static string Render(SaleFamily family,SaleTier row,Random rng,out int? value)
+    {
+        value=null;
+        if (row.Low is int low && row.High is int high)
+        {
+            value=(int)rng.NextInt64(low,(long)high+1);
+            return family.Text.Replace("#",value.Value.ToString(CultureInfo.InvariantCulture));
+        }
+        // Display the bounds when the step size or coupling of hybrid rolls is unknown.
+        if (row.Ranges==null) return family.Text;
+        using var ranges=JsonDocument.Parse(row.Ranges);
+        if (ranges.RootElement.ValueKind!=JsonValueKind.Array) return family.Text;
+        var parts=ranges.RootElement.EnumerateArray().Select(v=>v.ValueKind==JsonValueKind.Number ? v.ToString() :
+            v.ValueKind==JsonValueKind.Array && v.GetArrayLength()==2 ? $"({v[0]}–{v[1]})" : "#").ToArray();
+        int i=0;
+        return Regex.Replace(family.Text,"#",_=>i<parts.Length ? parts[i++] : "#");
+    }
+
+    internal ForgeItem? Apply(ForgeItem item,CraftMethod method,Random random)
+    {
+        if (!_actions.Contains(method) || !Possible(item,method)) return null;
+        var result=item with {Rarity=method.To};
+        if (method.Removes)
+        {
+            for (int i=0;i<method.Draws;i++)
+            {
+                var victims=Victims(result,method);
+                var lost=victims[random.Next(victims.Length)];
+                result=result with {Mods=result.Mods.Where(m=>m.Id!=lost.Id).ToArray()};
+            }
+            if (!method.Replaces) return result;
+            method=BootActions.Exalt with {Floor=method.Floor};
+        }
+        for (int i=0;i<method.Draws;i++)
+        {
+            var rows=Pool(result,method).ToArray();
+            if (rows.Length==0) return null;
+            long pick=random.NextInt64(rows.Sum(x=>(long)x.Row.Weight));
+            var (family,row)=rows.First(x=>(pick-=x.Row.Weight)<0);
+            string text=Render(family,row,random,out var number);
+            result=result with {Mods=[..result.Mods,new(family.Id,family.Prefix,text,number)]};
+        }
+        return result;
+    }
+
+    // Repeat the sequence from the original item. An illegal later step counts
+    // against the sequence, never as a free retry or a discarded trial.
+    internal ForgeTrial Repeat(CraftMethod[] path,string family,int minimum,int count,int seed,CancellationToken cancel)
+    {
+        var rng=new Random(seed);
+        int hit=0,blocked=0;
+        for (int n=0;n<count;n++)
+        {
+            cancel.ThrowIfCancellationRequested();
+            ForgeItem? current=initial;
+            foreach (var method in path)
+            {
+                current=Apply(current,method,rng);
+                if (current==null) break;
+            }
+            if (current==null) blocked++;
+            else if (current.Rarity=="Rare" && current.Hits(family,minimum)) hit++;
+        }
+        return new(hit,blocked,count);
+    }
+}
