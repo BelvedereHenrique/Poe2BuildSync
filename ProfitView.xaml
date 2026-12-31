@@ -398,6 +398,12 @@
         <ScrollViewer x:Name="ReportScroll" Grid.Column="1" VerticalScrollBarVisibility="Auto">
           <StackPanel Margin="16,10,15,16">
             <TextBlock x:Name="Notice" Foreground="{StaticResource PendingBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+            <WrapPanel x:Name="Recovery" Visibility="Collapsed">
+              <Button x:Name="PasteCopy" Click="Paste_Click" Content="Paste item" Margin="0,0,8,8"
+                      ToolTip="Copy an item in PoE2 with Ctrl+Alt+C, then paste it here."/>
+              <Button x:Name="ResumeLatest" Visibility="Collapsed" Click="Resume_Click" Margin="0,0,8,8"
+                      ToolTip="Open your last saved sandbox. Choose New item to browse all saved crafts."/>
+            </WrapPanel>
             <StackPanel x:Name="Values">
               <TextBlock Text="Sale assumptions in Ex" FontWeight="SemiBold" Margin="0,0,0,6"/>
               <UniformGrid Rows="1">

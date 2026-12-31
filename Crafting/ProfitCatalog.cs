@@ -72,6 +72,12 @@ internal static class ProfitCatalog
             return Unavailable("This rarity or item class has no supported rare upgrade model.");
         if (item.Level is not (>0 and <=100) || item.Level<Number(basis,"drop_level"))
             return Unavailable("Check the item level against the base requirement.");
+        // The trade filter has a single source. A copied modifier can be both
+        // crafted and fractured, and must keep its lock in the sandbox.
+        static bool Fractured(InspectAffix a) => a.Source=="Fractured" ||
+            a.Header?.StartsWith("{ Crafted Fractured ",StringComparison.Ordinal)==true;
+        static bool Crafted(InspectAffix a) => a.Source=="Crafted" ||
+            a.Header?.StartsWith("{ Fractured Crafted ",StringComparison.Ordinal)==true;
         bool UnsupportedState(PriceFilter filter)
         {
             if (filter.Group!="misc_filters" || filter.Value is not PriceOption p) return false;
@@ -79,14 +85,17 @@ internal static class ProfitCatalog
             if (p.Option!="true") return false;
             return filter.Field switch
             {
-                "fractured_item"=>!item.Affixes.Any(a=>a.Source=="Fractured"),
+                "fractured_item"=>!item.Affixes.Any(Fractured),
                 "desecrated"=>!item.Affixes.Any(a=>a.Source=="Desecrated"),
                 _=>true
             };
         }
-        if (item.Item.Filters.Any(UnsupportedState) ||
-            item.Item.Unsearchable.Length!=0 || item.Raw.Contains("Unrevealed",StringComparison.Ordinal))
-            return Unavailable("Special, locked or unidentified items need separate rules.");
+        if (item.Item.Filters.FirstOrDefault(UnsupportedState) is {} state)
+            return Unavailable($"Sandbox unavailable for this item. {state.Label}");
+        if (item.Item.Unsearchable.FirstOrDefault() is {} unknown)
+            return Unavailable($"Unsupported {unknown.Source.ToLowerInvariant()} modifier · {unknown.Text}");
+        if (item.Raw.Contains("Unrevealed",StringComparison.Ordinal))
+            return Unavailable("Reveal the hidden modifier and inspect the item again.");
 
         var pool=new List<SaleFamily>();
         var abyss=new List<SaleFamily>();
@@ -125,17 +134,21 @@ internal static class ProfitCatalog
         var existing=new HashSet<string>();
         foreach (var a in item.Affixes.Where(a=>a.Section=="Modifiers"))
         {
-            if (a.Source is not ("Explicit" or "Fractured" or "Desecrated") || a.Side==null)
-                return Unavailable("Copy with Ctrl+Alt+C to include prefix and suffix details. Special modifiers need separate rules.");
+            if (a.Source is not ("Explicit" or "Fractured" or "Desecrated" or "Crafted"))
+                return Unavailable($"Unsupported {a.Source.ToLowerInvariant()} modifier · {a.Text}");
+            if (a.Side==null)
+                return Unavailable($"Missing prefix or suffix details for {a.Text}. Copy with Ctrl+Alt+C and paste again.");
             var source=a.Source=="Desecrated" ? pool.Concat(abyss) : pool;
             var matches=source.Where(f=>f.Side==a.Side && Shape(f.Text)==Shape(a.Text)).ToArray();
             if (matches is not [var matched] || matched.Groups.Any(existing.Contains))
-                return Unavailable($"Cannot safely resolve the group for {a.Text}.");
+                return Unavailable($"Cannot match this {a.Source.ToLowerInvariant()} {a.Side.ToLowerInvariant()} to a single available group · {a.Text}");
             existing.UnionWith(matched.Groups);
             initial.Add(new(matched.Id,matched.Prefix,a.Text,null,a.Tier)
-                {Fractured=a.Source=="Fractured",Desecrated=a.Source=="Desecrated"});
+                {Crafted=Crafted(a),Fractured=Fractured(a),Desecrated=a.Source=="Desecrated"});
             if (matched.Prefix) prefixes++; else suffixes++;
         }
+        if (initial.Count(x=>x.Crafted)>1)
+            return Unavailable("The copy contains more than one crafted modifier.");
         bool special=initial.Any(x=>x.Fractured || x.Desecrated);
         if (special && (item.Rarity!="Rare" || initial.Count(x=>x.Desecrated)>1) ||
             item.Rarity=="Normal" && prefixes+suffixes!=0 ||
@@ -145,7 +158,7 @@ internal static class ProfitCatalog
         var natural=pool.ToArray();
         pool.RemoveAll(f=>f.Groups.Any(existing.Contains));
         var grants=new List<SaleGrant>();
-        if (item.Rarity!="Rare" && Field(group,"is_ess")=="1")
+        if (item.Rarity!="Rare" && !initial.Any(x=>x.Crafted) && Field(group,"is_ess")=="1")
         {
             // Exceptional essences can replace an existing rare affix. Only the
             // three graded magic-to-rare families share the Regal transition.

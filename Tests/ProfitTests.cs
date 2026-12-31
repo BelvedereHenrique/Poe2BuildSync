@@ -10,6 +10,103 @@ namespace Poe2BuildSync.Tests;
 
 public class ProfitTests
 {
+    internal const string PandemoniumSpur="""
+        Item Class: Boots
+        Rarity: Rare
+        Pandemonium Spur
+        Quickslip Shoes
+        --------
+        Evasion Rating: 134
+        Energy Shield: 41
+        --------
+        Requires: Level 75, 56 Dex, 56 Int
+        --------
+        Sockets: S
+        --------
+        Item Level: 80
+        --------
+        { Prefix Modifier "Cheetah's" (Tier: 2) — Speed }
+        30% increased Movement Speed
+        { Crafted Prefix Modifier "Opalescent" (Tier: 3) — Mana }
+        +86(80-89) to maximum Mana
+        { Suffix Modifier "of the Lightning" (Tier: 2) — Elemental, Lightning, Resistance }
+        +39(36-40)% to Lightning Resistance
+        """;
+
+    // Keep the copied-item regression runnable without a network or local catalog.
+    private const string ShoeCatalog="""
+        {
+          "bitems":{"seq":[{"id_base":"44","name_bitem":"Quickslip Shoes","is_legacy":"0","drop_level":"75"}]},
+          "bases":{"seq":[{"id_base":"44","name_base":"Boots (DEX/INT)","id_bgroup":"4"}]},
+          "bgroups":{"seq":[{"id_bgroup":"4","is_rare":"1","is_craftable":"1","max_affix":"6"}]},
+          "modifiers":{"seq":[
+            {"id_modifier":"speed","id_mgroup":"1","name_modifier":"#% increased Movement Speed","affix":"prefix","modgroups":"[\"speed\"]"},
+            {"id_modifier":"mana","id_mgroup":"1","name_modifier":"+# to maximum Mana","affix":"prefix","modgroups":"[\"mana\"]"},
+            {"id_modifier":"res","id_mgroup":"1","name_modifier":"+#% to Lightning Resistance","affix":"suffix","modgroups":"[\"res\"]"},
+            {"id_modifier":"life","id_mgroup":"1","name_modifier":"+# to maximum Life","affix":"prefix","modgroups":"[\"life\"]"}
+          ]},
+          "tiers":{
+            "speed":{"44":[{"ilvl":"65","weighting":"1","nvalues":"[30]"}]},
+            "mana":{"44":[{"ilvl":"46","weighting":"1","nvalues":"[[80,89]]"}]},
+            "res":{"44":[{"ilvl":"71","weighting":"1","nvalues":"[[36,40]]"}]},
+            "life":{"44":[{"ilvl":"1","weighting":"1","nvalues":"[[10,19]]"}]}
+          }
+        }
+        """;
+
+    [Fact]
+    public void CraftedBootsOpenTheSandboxAndBlockTheOccupiedManaGroup()
+    {
+        var item=ItemSnapshot.Parse(PandemoniumSpur)!;
+        var sale=ProfitCatalog.Read(item,ShoeCatalog);
+        Assert.True(sale.Sandbox!=null,sale.Note);
+        Assert.Equal(2,sale.Pool!.Prefixes);
+        Assert.Equal(1,sale.Pool.Suffixes);
+        Assert.Equal("life",Assert.Single(sale.Pool.Targets).Id);
+        var rules=sale.Sandbox;
+        var mana=Assert.Single(rules.Initial.Mods,x=>x.Id=="mana");
+        Assert.Equal(3,mana.Tier);
+        Assert.True(mana.Crafted);
+        Assert.False(mana.Fractured);
+        Assert.Contains(BootActions.Exalt,rules.Choices(rules.Initial));
+        var result=rules.Apply(rules.Initial,BootActions.Exalt,new(1))!;
+        Assert.Contains(mana,result.Mods);
+        Assert.Single(result.Mods,m=>m.Id=="mana");
+    }
+
+    [Theory]
+    [InlineData("Crafted",false)]
+    [InlineData("Fractured Crafted",true)]
+    [InlineData("Crafted Fractured",true)]
+    public void CraftedSuffixKeepsOnlyActualLocks(string header,bool locked)
+    {
+        var copy=PandemoniumSpur.Replace("Crafted Prefix","Prefix").Replace("Suffix Modifier",header+" Suffix Modifier");
+        var sale=ProfitCatalog.Read(ItemSnapshot.Parse(copy)!,ShoeCatalog);
+        Assert.True(sale.Sandbox!=null,sale.Note);
+        var rules=sale.Sandbox;
+        var res=Assert.Single(rules.Initial.Mods,m=>m.Crafted);
+        Assert.False(res.Prefix);
+        Assert.Equal(locked,res.Fractured);
+        Assert.Equal(!locked,rules.Choices(rules.Initial).Any(c=>c.Process==ForgeProcess.Mark && c.MarkedId==res.Id));
+    }
+
+    [Fact]
+    public void UnmatchedCraftedStatsExplainTheBlockWithoutRequestingAnotherAdvancedCopy()
+    {
+        var invalid=PandemoniumSpur.Replace("maximum Mana","maximum Spirit");
+        var sale=ProfitCatalog.Read(ItemSnapshot.Parse(invalid)!,ShoeCatalog);
+        Assert.Null(sale.Sandbox);
+        Assert.Contains("crafted prefix",sale.Note);
+        Assert.Contains("+86 to maximum Spirit",sale.Note);
+        Assert.DoesNotContain("Ctrl+Alt+C",sale.Note);
+        var basic=PandemoniumSpur.Replace("Crafted Prefix Modifier","Crafted Modifier");
+        var incomplete=ProfitCatalog.Read(ItemSnapshot.Parse(basic)!,ShoeCatalog);
+        Assert.Null(incomplete.Sandbox);
+        Assert.Contains("Ctrl+Alt+C",incomplete.Note);
+        Assert.Contains("+86 to maximum Mana",incomplete.Note);
+        Assert.Null(ProfitCatalog.Read(ItemSnapshot.Parse(PandemoniumSpur.Replace("Suffix Modifier","Crafted Suffix Modifier"))!,ShoeCatalog).Sandbox);
+    }
+
     internal static void CheckControls(CraftingView craft,ProjectStore store,Action pump,Action<string> shot)
     {
         var old=SynchronizationContext.Current;
@@ -434,6 +531,38 @@ public class ProfitTests
             Assert.NotEqual(previous,view.CurrentDraft);
             Assert.Contains("Spent in game 2 Ex",view.VirtualCost.Text);
             Assert.Equal(2,made);
+            // Same advanced copy passed from F8 → Profit. Use actual catalog
+            // weights with offline trade responses to exercise both layouts.
+            view.Search=(league,filters,_,_)=>
+            {
+                var target=filters.LastOrDefault(f=>f.Group=="stat:explicit");
+                var listings=Enumerable.Range(1,5).Select(i=>new MarketListing(target==null?10:1000,"exalted",default,
+                    "Test","Quickslip Shoes",80){Seller="seller"+i,FrameType=2,
+                        Details=target==null ? TradeItemDetails.Empty : Matching(filters)}).ToArray();
+                return Task.FromResult(new MarketCheck(league,"","",5,listings,DateTimeOffset.UtcNow));
+            };
+            Complete(view.Import(PandemoniumSpur));
+            Assert.True(view.Bench.IsVisible,view.Notice.Text);
+            Assert.True(view.Routes.IsVisible,view.Status.Text);
+            Assert.True(view.Orbs.IsEnabled);
+            view.Method.SelectedValue=BootActions.Exalt;
+            pump();
+            Assert.True(view.TryRoll.IsEnabled);
+            Assert.Equal(new[]{"T2","T3","T2"},Tiers());
+            Assert.False(view.Recovery.IsVisible);
+            var boots=view.CurrentDraft;
+            shot("crafted-boots");
+            Click(view.NewItem);
+            Complete(view.Import(PandemoniumSpur.Replace("maximum Mana","maximum Spirit")));
+            Assert.True(view.Recovery.IsVisible);
+            Assert.Contains("+86 to maximum Spirit",view.Notice.Text);
+            Assert.Equal("Resume Pandemonium Spur",view.ResumeLatest.Content);
+            shot("craft-recovery");
+            Click(view.ResumeLatest);
+            for (int i=0;i<1000 && !view.Routes.IsEnabled;i++) {pump();Thread.Sleep(3);}
+            Assert.Equal(boots,view.CurrentDraft);
+            Assert.True(view.Bench.IsVisible,view.Status.Text);
+            Assert.False(view.Recovery.IsVisible);
         }
         Complete(view.ExampleCraft());
         Click(view.SwitchMode);

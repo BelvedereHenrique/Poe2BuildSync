@@ -8,6 +8,7 @@ internal sealed record ForgeMod(string Id,bool Prefix,string Text,int? Value,int
 {
     public int? MarkFloor { get; init; }
     public bool Fractured { get; init; }
+    public bool Crafted { get; init; }
     public bool LockedOriginal { get; init; }
     public bool Desecrated { get; init; }
 }

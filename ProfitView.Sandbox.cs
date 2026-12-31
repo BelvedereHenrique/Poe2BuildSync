@@ -31,6 +31,7 @@ public partial class ProfitView
     private void LoadDrafts()
     {
         Saved.Visibility=Visibility.Collapsed;
+        ResumeLatest.Visibility=Visibility.Collapsed;
         if (_store==null) return;
         try
         {
@@ -38,6 +39,11 @@ public partial class ProfitView
             DraftPicker.ItemsSource=drafts;
             DraftPicker.SelectedIndex=0;
             Saved.Visibility=Show(drafts.Length>0);
+            if (drafts.Length>0)
+            {
+                ResumeLatest.Content="Resume "+drafts[0].Name;
+                ResumeLatest.Visibility=Visibility.Visible;
+            }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException) {Status.Text="Cannot read drafts. "+ex.Message;}
     }
@@ -188,11 +194,13 @@ public partial class ProfitView
             ToolTip=mod.Tier is int n ? $"Tier {n}   ·   T1 is the highest tier" : "Tier unavailable"
         };
         panel.Children.Add(rank);
-        var state=mod.Fractured ? "Fractured" : mod.Desecrated ? "Desecrated" : mod.MarkFloor!=null ? "Marked" : null;
+        var state=mod.Fractured ? (mod.Crafted ? "Fractured · Crafted" : "Fractured") :
+            mod.Desecrated ? "Desecrated" : mod.MarkFloor!=null ? "Marked" : mod.Crafted ? "Crafted" : null;
         if (state!=null)
         {
             var tag=Line(state+"  ","GoldBrush",12);
-            tag.Foreground=mod.Fractured ? Brushes.Wheat : mod.Desecrated ? Brushes.LightGreen : Brushes.LightSalmon;
+            tag.Foreground=mod.Fractured ? Brushes.Wheat : mod.Desecrated ? Brushes.LightGreen :
+                mod.MarkFloor!=null ? Brushes.LightSalmon : Brushes.LightSkyBlue;
             tag.VerticalAlignment=VerticalAlignment.Center;
             panel.Children.Add(tag);
         }

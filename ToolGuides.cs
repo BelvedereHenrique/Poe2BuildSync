@@ -52,6 +52,7 @@ internal static class ToolGuides
             Tip(p.MagicExample,"Try an essence","Start with an example magic amulet and try a virtual upgrade. Both examples work offline.",true),
             Tip(p.Example,"Improve a rare","Try a multi-step plan, or explore a replacement. Importing your own supported item saves a draft and checks comparable listings.",true),
             Tip(p.Saved,"Pick up a craft","Resume restores the saved rolls and checks fresh asking prices for the original item.",true),
+            Tip(p.Recovery,"Return to the sandbox","This item supports price comparison only. Paste another item or choose New item to browse saved crafts and examples.",true),
             Tip(p.AffixList,"Follow the item","Green shows new rolls. Crossed out modifiers were removed. See before compares the last two states.",true),
             Tip(p.Routes,"Choose your route","Conservative compares average gain with selling. Gamble chases valuable hits, even when the average is negative. Check both the gain and the loss risk.",true),
             Tip(p.Advice,"Waymark’s suggestion","Gold marks the recommended first step. Show finds its card. Browsing other options keeps this advice in place.",true),

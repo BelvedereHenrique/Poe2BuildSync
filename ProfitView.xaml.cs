@@ -87,6 +87,7 @@ public partial class ProfitView : UserControl
         PasteUpgrade.IsEnabled=!busy;
         Workbench.IsEnabled=_update==null;
         Review.IsEnabled=!busy;
+        Recovery.IsEnabled=!busy;
         SwitchMode.IsEnabled=CompareTargets.IsEnabled=_update==null;
         Check.IsEnabled=Solve.IsEnabled=_update==null;
         Cancel.Visibility=busy ? Visibility.Visible : Visibility.Collapsed;
@@ -271,6 +272,8 @@ public partial class ProfitView : UserControl
             var pool=basis.Pool;
             Slots.Text=pool==null ? "Price comparison only" :
                 $"{pool.Limit-pool.Prefixes} open prefix{(pool.Limit-pool.Prefixes==1?"":"es")}   ·   {pool.Limit-pool.Suffixes} open suffix{(pool.Limit-pool.Suffixes==1?"":"es")}";
+            Recovery.Visibility=Show(tree==null);
+            if (tree==null) LoadDrafts();
             Notice.Text=sample ? "Offline example   ·   Illustrative odds and prices" :
                 pool==null ? basis.Note : $"Craft of Exile weights   ·   {_fetched.LocalDateTime:dd MMM HH:mm}   ·   Asking prices only";
             Values.Visibility=Materials.Visibility=TargetGroup.Visibility=Limits.Visibility=Rolls.Visibility=

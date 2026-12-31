@@ -11,6 +11,8 @@ Waymark compares the item you own with a bounded set of crafting decisions. Sand
 5. For your own equipment, choose **Profit** in Inspect, use **Last price check**, scan or paste a Ctrl+Alt+C copy. Import starts a sell-now search and, where supported, a target search. Identical queries can reuse the last five minutes of listings in this session. **Cancel** stops research. **Check market** bypasses the cache.
 6. **New item → Resume craft** restores a supported item's saved branches, selected step, target and budget for this character and league. It refreshes asking prices. Manual quotes and comparison filters are session inputs. Virtual spend never enters the armour ledger. Reimporting a real item starts a separate comparison.
 
+When you open **Inspect → Profit**, Waymark opens the sandbox automatically for supported items. A [crafted modifier](https://poe2db.tw/us/Crafted_Modifiers) with a known side and a single matching group occupies its prefix or suffix slot. A fractured roll stays locked. If the sandbox cannot model the item, **Price comparison only** explains why. Use **Resume** beside the last saved item's name to reopen that sandbox, or **New item → Resume craft** to choose a different one. In Advanced, press **Sandbox** to return to the currency cards.
+
 ## Choose a route
 
 Open **Crafting → Compare risk** for an offline example with a 50 Ex sell price and 2 Ex budget. The two tabs show the recommended first step for each route. Switch freely without fetching new listings or changing the mint preview. **Show** selects the suggested currency. Choosing a specific target pins it for both routes. Turn automatic selection back on in **Advanced** to compare targets.
