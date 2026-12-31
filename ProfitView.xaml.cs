@@ -65,6 +65,7 @@ public partial class ProfitView : UserControl
             _sample=false;
             _tree=null;
             _quotes.Clear();
+            ClearComparisons();
             Bench.Visibility=SwitchMode.Visibility=NewItem.Visibility=Visibility.Collapsed;
             ImportBar.Visibility=Visibility.Visible;
             Workspace.Visibility=Visibility.Collapsed;
@@ -86,7 +87,7 @@ public partial class ProfitView : UserControl
         Inspected.IsEnabled=LastInspection?.Invoke()!=null;
         CheckedItem.IsEnabled=LastCheck?.Invoke()!=null;
         MagicExample.IsEnabled=Example.IsEnabled=Resume.IsEnabled=ImportBar.IsEnabled=Inputs.IsEnabled=Values.IsEnabled=!busy;
-        NewItem.IsEnabled=!busy;
+        NewItem.IsEnabled=Comparison.IsEnabled=!busy;
         Repeat.IsEnabled=TryRoll.IsEnabled=!busy && Method.SelectedValue!=null;
     }
 
@@ -204,6 +205,15 @@ public partial class ProfitView : UserControl
         var pool=new SalePool("Azure Amulet",rarity,rules.Initial.Count(true),rules.Initial.Count(false),3,
             rules.OpenFamilies(),grants);
         Bind(null,new("Azure Amulet",pool,""){Sandbox=rules},true);
+        // Illustrative prices, kept separate from real quotes and cache.
+        void Illustrate(SaleFamily family,params decimal[] asks)
+        {
+            var sample=new SaleSample(new("Example","","",asks.Length,[],DateTimeOffset.UtcNow),asks);
+            _asks.Add(new(family,family.Tiers.Last(),sample,"Example only"));
+        }
+        Illustrate(life,60,65,70,72,80);
+        Illustrate(mana,11,12,14,16,19);
+        Illustrate(cold,8,10,11,13,16);
         await Calculate(token);
     });
 
@@ -223,6 +233,10 @@ public partial class ProfitView : UserControl
             _scenario=null;
             _before=false;
             _sample=sample;
+            ClearComparisons();
+            AutoPick.IsChecked=draft?.Target==null;
+            MoreResearch.IsChecked=false;
+            MoreResearch.Visibility=Show(!sample);
             Intro.Visibility=Visibility.Collapsed;
             Workspace.Visibility=Visibility.Visible;
             Evidence.Children.Clear();
@@ -251,7 +265,7 @@ public partial class ProfitView : UserControl
             Rolls.IsExpanded=false;
             PoolRows.Children.Clear();
             PriceHint.Text=sample ? "Try changing On hit to 20 Ex, then recalculate. No trade requests are made." :
-                "Check market fills Sell now and On hit with median asks. Enter your own values to override. A miss assumes zero resale.";
+                "Sell now uses the median ask. On hit uses the lower middle ask. Enter your own prices to override.";
             Sell.Text=sample ? "10" : "";
             Hit.Text=sample ? "70" : "";
             Miss.Text=sample ? "2" : "0";
@@ -283,7 +297,7 @@ public partial class ProfitView : UserControl
             Materials.Visibility=_prices.Count>0 ? Visibility.Visible : Visibility.Collapsed;
             SetCosts(null);
             ReportScroll.ScrollToTop();
-            Status.Text=pool!=null ? "Choose a target, then check both markets or enter your own prices." :
+            Status.Text=pool!=null ? "Check market to compare targets or enter your own prices in Advanced." :
                 basis.Name.Length>0 ? "Check current asking prices for this item." : "A verified base is required for trade.";
         }
         finally { _binding=false; }
@@ -375,6 +389,8 @@ public partial class ProfitView : UserControl
     private void FilterChanged(object sender,RoutedEventArgs e)
     {
         if (_binding || _base==null) return;
+        if (sender==Target || sender==Tier) AutoPick.IsChecked=false;
+        ClearComparisons();
         Decision.Children.Clear();
         Evidence.Children.Clear();
         _forecast=null;
@@ -382,12 +398,24 @@ public partial class ProfitView : UserControl
         RefreshAdvice();
         Trials.Children.Clear();
         SaveDraft();
-        if (!_sample) { Sell.Clear(); Hit.Clear(); }
+        if (!_sample)
+        {
+            // Invalidating a quote is not a manual price override.
+            _binding=true;
+            try { Sell.Clear(); Hit.Clear(); }
+            finally { _binding=false; }
+        }
         Status.Text=_sample ? "Recalculate with the new target." : "Filters changed. Check market again or enter your estimates.";
     }
     private void PriceChanged(object sender,RoutedEventArgs e)
     {
         if (_binding || _base==null || _work!=null) return;
+        if (sender==Hit || sender==Sell)
+        {
+            AutoPick.IsChecked=false;
+            ClearComparisons();
+        }
+        else ClearComparisons(keepAsks:true);
         _forecast=null;
         _scenario=null;
         RefreshAdvice();

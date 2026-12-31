@@ -102,6 +102,7 @@ public partial class ProfitView
         _tree=null;
         _item=null;
         _sample=false;
+        ClearComparisons();
         _forecast=null;
         _scenario=null;
         Workspace.Visibility=Bench.Visibility=NewItem.Visibility=SwitchMode.Visibility=Visibility.Collapsed;
@@ -118,6 +119,7 @@ public partial class ProfitView
         sandbox &= _tree!=null;
         Workspace.Visibility=Show(!sandbox);
         Bench.Visibility=Show(sandbox);
+        CompareTargets.Visibility=Show(sandbox && _ranked.Length>0);
         SwitchMode.Content=sandbox ? "Advanced" : "Sandbox";
         if (sandbox) {RefreshMaterials();UpdateForecast();}
         RefreshControls();

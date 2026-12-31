@@ -31,9 +31,21 @@ The [Craft of Exile PoE2 emulator](https://beta.craftofexile.com/?game=poe2) sup
 - A Vaal Orb draws one of four equipment entries with equal weight. The entries are unchanged, reroll, enchantment and socket. Omen of Corruption removes the explicit unchanged entry. An inapplicable outcome can still leave the stats unchanged. The reroll draws a count from one to three and respects fractures.
 - **Advanced → Special outcomes and search depth** accepts a resale value for each corruption result. Enter the expected sale price of the whole item, in Ex. Leaving an entry blank uses the ordinary hit or miss estimate. A hit that sacrificed a checked comparison modifier uses **Lost modifier**, defaulting to **On miss**. These prices are assumptions. Craft of Exile supplies roll information only.
 
+## Compare targets
+
+Open **Improve a rare → Compare 3 targets** to try it without trade. Each row shows the best priced first action for that target, the estimated gain over selling now, hit chance, loss risk and asking prices. Choose a row to return to the sandbox with that target. Changing the target leaves your currency preview alone. **Advanced → Choose by expected gain** returns to the highest ranked target.
+
+On import, Waymark searches for the item as it stands and for a rare with the starting target. For a rare it also looks for reachable alternatives in the first search. An alternative needs three distinct sellers at the same tier. Only one clear, in-range explicit roll can count per listing. Waymark keeps up to two of these extra targets by forecast price. They cost no additional searches.
+
+**Advanced → Check up to 2 extra targets** allows up to two more searches on the next **Check market**. If the original target has too few sellers, Waymark tries one tier lower first when possible. Other searches favour affixes seen on the original target listings. All keep your base, level range and checked rolls. This option starts off for every new item.
+
+The optimizer compares independently priced targets at the same completed search depth and budget. It favours higher average gain after costs, then lower loss risk and lower spend. **Sell now** still wins when no evaluated craft adds value. Picking a target or tier turns off automatic changes. Editing the sell or hit price replaces the market comparison with your own estimate.
+
 ## What is priced
 
-The comparison uses the same base type, level range, selected modifiers and relevant states on both searches. The finished search adds a numeric threshold and requires a rare. Uniques use the exact name. Pricing uses the existing trade resolver and shared pacing. Each query fetches at most ten listings. Waymark drops bulk and anonymous offers, mismatched base types, levels and rarities, and offers without a current conversion. It takes one lowest asking price per seller, then the median of up to the requested number of cheapest sellers. Fewer than three distinct usable sellers leaves the value blank. A trade count is not the sample size.
+The comparison uses the same base type, level range, selected modifiers and relevant states on all searches. Each finished search adds a numeric threshold and requires a rare. Uniques use the exact name. Pricing uses the existing trade resolver and shared pacing. Each query fetches at most ten listings. Waymark drops bulk and anonymous offers, mismatched base types, levels and rarities, and offers without a current conversion. Finished items need a verifiable target roll. A stronger-item filter excludes unrelated top-tier rolls and comparable single-number stats at least 50% higher than the original. This heuristic can miss differences in value.
+
+Waymark keeps each seller’s lowest ask, then takes the requested number of cheapest sellers. Fewer than three distinct usable sellers leaves the value blank. **Sell now** uses the median. **On hit** uses the lower middle ask, so two middle offers of 20 and 22 Ex give a 20 Ex forecast. Quick and optimistic prices use the lower and upper quartile observations rounded outward. Median listing age uses available timestamps. Asking prices and age do not establish sale prices or time to sell.
 
 Prices are in Exalted Orbs. Other currencies use the most recent completed exchange hour for the selected league. Currency and omen costs are added together. Missing or zero material values exclude that method. Checking the market replaces manual prices. Recalculation with manual prices is available without a trade request. The filters are sent to trade only when requested. Loading the roll data uses the same public [Craft of Exile PoE2 dataset](https://www.craftofexile.com/json/poe2/main/poec_data.json). The file stays in memory for up to twelve hours and is excluded from distribution.
 
@@ -60,7 +72,7 @@ Example with one prefix open, a 25% chance of success, 1 Ex spend, a 10 Ex curre
 
 The player wants a simpler, more visual guide that helps them craft an item for resale. The test for clarity is whether someone holding an unfamiliar item can tell what to do next, what it could cost them and when to stop. The [crafting glossary](../GLOSSARY.md#crafting-for-profit) distinguishes the value of selling now, expected gain and loss risk.
 
-The current calculator preselects a modifier by a fixed priority before looking at trade. It prices one chosen threshold. Importing the result of a craft starts a fresh comparison and resets the target, cap and prices. These are the two main gaps between a calculator and a guide that follows a real item.
+The first search uses a starting priority. The calculator can switch to a better opportunity in the sampled listings. It still values each target separately. For example, missing Life and rolling Energy Shield uses the miss assumption in the Life calculation. Importing the result of a craft starts a fresh comparison and resets the target, cap and prices.
 
 ### Agreed direction for the next version
 

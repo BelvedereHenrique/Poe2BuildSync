@@ -80,7 +80,9 @@ The comparison prefers the equipment shown in the selected Mobalytics variant. I
 
 Open **Crafting** with **F10**. Paste an advanced copy, use **Last inspection** or **Last price check**, or hover over your item and press **Ctrl+Shift+D**. Choose **Scan** to hide the overlay before using that shortcut within 45 seconds. Shortcuts are configurable.
 
-The gold suggestion stays visible while you compare crafts. Click a card to preview it, then click again to clear it. **Sandbox** simulates rolls, undo and branches. **Advanced** controls the target, prices, budget and step limit. Estimates compare priced actions including Chaos, Forgemark, Desecrate and the full Vaal outcome mix. See [Craft for profit](docs/craft-for-profit.md) for what the model covers. The old armour planner has been retired. Its saved projects remain on disk, separate from sandbox drafts.
+The gold suggestion stays visible while you compare crafts. Click a card to preview it, then click again to clear it. **Sandbox** simulates rolls, undo and branches. **Advanced** controls the target, prices, budget and step limit. Estimates compare priced actions including Chaos, Forgemark, Desecrate and the full Vaal outcome mix.
+
+Try **Improve a rare → Compare 3 targets** offline. On your own rares Waymark looks for additional targets in comparable listings, ranks them by expected gain after costs and shows the seller evidence. Choose a row to keep that target. **Advanced** offers up to two extra searches per check. See [Craft for profit](docs/craft-for-profit.md) for the assumptions. The old armour planner has been retired. Its saved projects remain on disk, separate from sandbox drafts.
 
 ## Gear dashboard
 

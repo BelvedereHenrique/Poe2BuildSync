@@ -13,6 +13,27 @@
       <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
       <Setter Property="Margin" Value="0,3,0,6"/>
     </Style>
+    <Style x:Key="TargetRow" TargetType="Button">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Row" Background="{TemplateBinding Background}" Padding="10,4,8,4"
+                    BorderThickness="3,0,0,0" BorderBrush="{TemplateBinding BorderBrush}">
+              <ContentPresenter/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Row" Property="Background" Value="{StaticResource HeaderBrush}"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="Row" Property="BorderBrush" Value="{StaticResource TextBrush}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <Style x:Key="CraftCategory" TargetType="RadioButton">
       <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
@@ -86,6 +107,7 @@
         <TextBlock Text="Craft for profit" Style="{StaticResource Title}" VerticalAlignment="Center" Margin="0,0,18,0"/>
         <Button Content="New item" x:Name="NewItem" Click="NewItem_Click" Visibility="Collapsed"/>
         <Button Content="Advanced" x:Name="SwitchMode" Click="Mode_Click" Visibility="Collapsed"/>
+        <Button Content="Compare targets" x:Name="CompareTargets" Visibility="Collapsed" Click="CompareTargets_Click" ToolTip="See the asking prices and expected gain for each target"/>
         <TextBlock x:Name="LeagueName" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" HorizontalAlignment="Right"
                    VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
       </DockPanel>
@@ -288,10 +310,14 @@
               <TextBlock x:Name="BaseName" Style="{StaticResource Note}"/>
               <TextBlock x:Name="Slots" Foreground="{StaticResource GoldBrush}" Margin="0,0,0,9"/>
               <StackPanel x:Name="TargetGroup">
-                <TextBlock Text="Add to the rare item" FontWeight="SemiBold"/>
+                <TextBlock Text="Target modifier" FontWeight="SemiBold"/>
                 <ComboBox x:Name="Target" Style="{DynamicResource Picker}" SelectionChanged="Target_Changed" Margin="0,5,0,5"
                           AutomationProperties.Name="Target modifier" ToolTip="{Binding SelectedItem,RelativeSource={RelativeSource Self}}"/>
                 <ComboBox x:Name="Tier" Style="{DynamicResource Picker}" SelectionChanged="FilterChanged" AutomationProperties.Name="Minimum target tier"/>
+                <CheckBox x:Name="AutoPick" Content="Choose by expected gain" Margin="0,9,0,3" Click="AutoPick_Click"
+                          ToolTip="Rank targets by expected gain after costs. Choosing a modifier yourself keeps that target."/>
+                <CheckBox x:Name="MoreResearch" Content="Check up to 2 extra targets" Margin="0,3,0,2"
+                          ToolTip="Next market check can run two more trade searches, including a lower tier if there are too few sellers."/>
               </StackPanel>
               <TextBlock x:Name="ScopeLabel" FontWeight="SemiBold" Margin="0,15,0,4" Text="Comparable listings"/>
               <Grid x:Name="Scope">
@@ -336,6 +362,7 @@
                 </StackPanel>
               </Expander>
             </StackPanel>
+            <StackPanel x:Name="Comparison" Visibility="Collapsed" Margin="0,6,0,6"/>
             <StackPanel x:Name="Decision" Margin="0,8,0,0"/>
             <Expander x:Name="Rolls" Header="Explore roll odds" Margin="0,8,0,0" Expanded="Rolls_Expanded">
               <StackPanel>

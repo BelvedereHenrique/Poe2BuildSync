@@ -62,11 +62,30 @@ public class ProfitTests
             Assert.False(view.TryRoll.IsEnabled);
             Assert.False(view.Figures.IsVisible);
         }
+        Assert.True(view.CompareTargets.IsVisible,view.Status.Text);
+        Click(view.CompareTargets);
+        Assert.True(view.Comparison.IsVisible);
+        var comparisons=view.Comparison.Children.OfType<System.Windows.Controls.Button>().ToArray();
+        Assert.Equal(3,comparisons.Length);
+        Assert.All(comparisons,b=>Assert.True(b.ActualHeight>60,"Target details must be visible."));
+        shot("compare-targets");
+        var manual=comparisons.First(b=>System.Windows.Automation.AutomationProperties.GetName(b).Contains("maximum Mana"));
+        Click(manual);
+        Assert.True(view.Bench.IsVisible);
+        Assert.False(view.AutoPick.IsChecked);
+        Assert.Contains("maximum Mana",view.Aim.Text);
+        Assert.Equal("14",view.Hit.Text);
+        Assert.Null(view.Method.SelectedValue);
+        Click(view.CompareTargets);
+        view.AutoPick.IsChecked=true;
+        view.AutoPick.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.CheckBox.ClickEvent));
+        Click(view.SwitchMode);
+        Assert.Contains("maximum Life",view.Aim.Text);
         var pinned=view.AdviceTitle.Text;
         Assert.Null(view.Method.SelectedItem);
         Assert.True(view.UseAdvice.IsVisible,view.Status.Text);
         Click(view.UseAdvice);
-        Assert.Equal(pinned,((CraftMethod)view.Method.SelectedValue).Label);
+        Assert.Equal(pinned,Assert.IsType<CraftMethod>(view.Method.SelectedValue).Label);
         var suggested=(ListBoxItem)view.Method.ItemContainerGenerator.ContainerFromIndex(view.Method.SelectedIndex);
         Assert.True(((FrameworkElement)suggested.Template.FindName("SuggestedStar",suggested)).IsVisible);
         ClearSelection();
@@ -275,11 +294,14 @@ public class ProfitTests
             view.Download=_=>Task.FromResult(File.ReadAllText(path));
             store.Cache(new ExchangeHour(ExchangeHour.LastHour,new(){{"Standard",[new("Exalted Orb","Chaos Orb",50,2)]}}));
             int calls=0;
+            static TradeItemDetails Matching(PriceFilter[] filters) =>
+                new([],[],[],[new("Explicit",filters[^1].RolledText!,filters[^1].AffixSide ?? "")]);
             view.Search=(league,filters,_,_)=>
             {
                 calls++;
                 var listings=Enumerable.Range(1,5).Select(i=>new MarketListing(calls==1?10:1000,"exalted",default,
-                    "Test","Azure Amulet",81){Seller="seller"+i,FrameType=2}).ToArray();
+                    "Test","Azure Amulet",81){Seller="seller"+i,FrameType=2,
+                        Details=calls==1 ? TradeItemDetails.Empty : Matching(filters)}).ToArray();
                 return Task.FromResult(new MarketCheck(league,"","",5,listings,DateTimeOffset.UtcNow));
             };
             Complete(view.Import(ItemSnapshotTests.Amulet));
@@ -313,7 +335,9 @@ public class ProfitTests
             Assert.Equal("1000",view.Hit.Text);
             Assert.True(view.Decision.Children.Count>0,view.Status.Text);
             shot("profit-amulet");
+            view.AutoPick.IsChecked=true;
             view.MinLevel.Text="75";
+            Assert.True(view.AutoPick.IsChecked);
             Assert.Empty(view.Evidence.Children);
             Assert.Empty(view.Hit.Text);
             Assert.Empty(view.Decision.Children);
@@ -325,6 +349,55 @@ public class ProfitTests
             Complete(check);
             Assert.Empty(view.Evidence.Children);
             Assert.Empty(view.Decision.Children);
+            Assert.False(view.CompareTargets.IsVisible);
+            var alternate=view.Target.Items.OfType<SaleFamily>().First(f=>f.Prefix && f.Text=="+# to maximum Energy Shield");
+            var rolled=alternate.Text.Replace("#",alternate.Tiers.Last().Low!.Value.ToString());
+            var made=0;
+            var previewBefore=view.Method.SelectedValue;
+            view.AutoPick.IsChecked=true;
+            view.Search=(league,filters,_,_)=>
+            {
+                made++;
+                var offers=Enumerable.Range(1,8).Select(i=>new MarketListing(made==1 && i>5 ? 50000 : 10,
+                    "exalted",default,"Test","Azure Amulet",81)
+                {
+                    Seller="merchant"+i,FrameType=2,
+                    Details=made>1 ? Matching(filters) : i>5 ? new([],[],[],[new("Explicit",rolled,"Prefix")]) : TradeItemDetails.Empty
+                }).ToArray();
+                return Task.FromResult(new MarketCheck(league,"","",offers.Length,offers,DateTimeOffset.UtcNow));
+            };
+            Complete(view.CheckMarket());
+            Assert.Equal(2,made);
+            Assert.Equal(alternate,view.Target.SelectedItem);
+            Assert.Equal("50000",view.Hit.Text);
+            Assert.Equal(2,view.Comparison.Children.OfType<System.Windows.Controls.Button>().Count());
+            Assert.Equal(previewBefore,view.Method.SelectedValue);
+            shot("observed-targets");
+            view.MoreResearch.IsChecked=true;
+            made=0;
+            Complete(view.CheckMarket());
+            Assert.Equal(4,made);
+            Assert.True(view.Comparison.Children.OfType<System.Windows.Controls.Button>().Count()>=3,view.Status.Text);
+            view.MoreResearch.IsChecked=false;
+            view.Target.SelectedItem=view.Target.Items.OfType<SaleFamily>().First(f=>f.Text==Life.Text);
+            view.AutoPick.IsChecked=true;
+            var fallback=view.Search;
+            made=0;
+            view.Search=(league,filters,token,wait)=>made>0 ? throw new NotSupportedException("No trade stat") :
+                fallback(league,filters,token,wait);
+            Complete(view.CheckMarket());
+            Assert.Equal(alternate,view.Target.SelectedItem);
+            Assert.Equal("50000",view.Hit.Text);
+            Assert.Single(view.Comparison.Children.OfType<System.Windows.Controls.Button>());
+            Assert.Contains(view.Evidence.Children.OfType<TextBlock>(),x=>x.Text.Contains("No trade stat"));
+            view.Target.SelectedItem=view.Target.Items.OfType<SaleFamily>().First(f=>f.Text==Life.Text);
+            Assert.False(view.AutoPick.IsChecked);
+            made=0;
+            Complete(view.CheckMarket());
+            Assert.Equal(Life.Text,((SaleFamily)view.Target.SelectedItem).Text);
+            Assert.Empty(view.Hit.Text);
+            Assert.Empty(view.Decision.Children);
+            Assert.Equal("Target filter unavailable",view.AdviceTitle.Text);
         }
         Click(view.NewItem);
         Assert.Equal(session,craft.Session);
@@ -423,13 +496,55 @@ public class ProfitTests
         Assert.Equal(140,q.GetProperty("stats")[0].GetProperty("filters")[0].GetProperty("value").GetProperty("min").GetInt32());
         Assert.DoesNotContain(scope.Filters(false),f=>f.Group=="stat:explicit");
         MarketListing Offer(int price,string name) => new(price,"exalted",default,"","Azure Amulet",81)
-            { Seller=name,FrameType=2 };
+            { Seller=name,FrameType=2,Details=new([],[],[],[new("Explicit","+145 to maximum Life","Prefix")]) };
         MarketCheck market=new("Test","","",100,[Offer(1,"a"),Offer(3,"A"),Offer(10,"b"),Offer(11,"c"),
             Offer(2,"d") with {Currency="divine"},Offer(3,"e") with {Base="Other"},Offer(1,"f") with {Level=66}],DateTimeOffset.UtcNow);
         var sample=scope.Summarize(market,true,null,5);
         Assert.Equal(10,sample.Estimate);
         Assert.Equal(3,sample.Prices.Length);
         Assert.Null(scope.Summarize(market with {Listings=market.Listings[..3]},true,null,5).Estimate);
+    }
+
+    [Fact]
+    public void DiscoverUsesOnlyDistinctComparableSellersAndKeepsTheFilterSet()
+    {
+        var item=ItemSnapshot.Parse(ItemSnapshotTests.Amulet)!;
+        var scope=new ProfitMarket(item,"Azure Amulet",75,85,[],Life,140);
+        var clock=DateTimeOffset.UtcNow;
+        MarketListing Offer(int price,string name,params TradeModifier[] mods) =>
+            new(price,"exalted",clock.AddHours(-2),"","Azure Amulet",81)
+            { Seller=name,FrameType=2,Details=new([],[],[],mods) };
+        TradeModifier cold=new("Explicit","+18% to Cold Resistance","Suffix");
+        MarketCheck market=new("Test","","",100,[
+            Offer(19,"a",cold),Offer(18,"A",cold),Offer(20,"b",cold),Offer(22,"c",cold),Offer(30,"d",cold),
+            Offer(2,"e",new TradeModifier("Rune",cold.Text)),Offer(3,"f",cold with {Side="Prefix"}),
+            Offer(6,"g",cold,new("Explicit","+428 to Accuracy Rating","Prefix","P1")),
+            Offer(500,"h",cold,new("Explicit","+80 to maximum Energy Shield","Prefix","P1")),
+            Offer(1,"i",cold) with {Level=66}],clock);
+        var ask=Assert.Single(scope.Discover(Rare,market,null,5));
+        Assert.Equal(Cold,ask.Family);
+        Assert.Equal(new decimal[]{18,20,22,30},ask.Sample.Prices);
+        Assert.Equal(2,ask.Sample.MedianAgeHours);
+        Assert.Equal(2,ask.Sample.Stronger);
+        Assert.Equal(20,ask.Sample.Forecast);
+        Assert.Equal(21,ask.Sample.Estimate);
+        Assert.Equal(18,ask.Sample.Quick);
+        Assert.Equal(30,ask.Sample.Optimistic);
+        Assert.Empty(scope.Discover(Rare,market with {Listings=market.Listings[..3]},null,5));
+        var empty=new SaleSample(market,[]);
+        Assert.Equal(Life.Tiers[0],scope.FollowUps(Rare,empty,[ask]).First().Tier);
+        Assert.DoesNotContain(scope.FollowUps(Rare,empty,[ask]),candidate=>candidate.Family==Cold);
+        var retained=scope with {Retained=[new("Cold","stat:explicit","#% to cold resistance",new PriceRange(10))]};
+        Assert.Empty(retained.Discover(Rare,market,null,5));
+        TradeModifier high=new("Explicit","+149 to maximum Life","Prefix");
+        var premium=market with {Listings=[Offer(50,"a",high),Offer(60,"b",high),Offer(60,"c",high)]};
+        Assert.Empty(scope.Discover(Rare,premium,null,5));
+        var lesser=high with {Text="+17 to maximum Life"};
+        var mixed=market with {Listings=[Offer(50,"a",high),Offer(60,"b",high),Offer(10,"c",lesser)]};
+        Assert.Empty(scope.Discover(Rare,mixed,null,5));
+        var unsupported=market with {Listings=[Offer(10,"a"),Offer(10,"b",high,high),
+            Offer(10,"c",high with {Text="+180 to maximum Life"}),Offer(10,"d",high with {Tier="P1 + P3"})]};
+        Assert.Equal(4,scope.Summarize(unsupported,true,null,5).Unverified);
     }
 
     [Fact]
