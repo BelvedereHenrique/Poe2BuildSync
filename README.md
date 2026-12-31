@@ -80,7 +80,7 @@ The comparison prefers the equipment shown in the selected Mobalytics variant. I
 
 Open **Crafting** with **F10**. Paste an advanced copy, use **Last inspection** or **Last price check**, or hover over your item and press **Ctrl+Shift+D**. Choose **Scan** to hide the overlay before using that shortcut within 45 seconds. Shortcuts are configurable.
 
-Use **Sandbox** to simulate rolls and undo or branch. Choose **Advanced** to set a target, adjust prices and compare forecasts. See [Craft for profit](docs/craft-for-profit.md) for what the model covers. The old armour planner has been retired. Its saved projects remain on disk, separate from sandbox drafts.
+Use **Sandbox** to simulate rolls and undo or branch. Try **Forgemark**, **Desecrate** or **Corrupt** to preview special outcomes. Choose **Advanced** to set a target, adjust prices and compare forecasts. Special previews are excluded from profit estimates. See [Craft for profit](docs/craft-for-profit.md) for what the model covers. The old armour planner has been retired. Its saved projects remain on disk, separate from sandbox drafts.
 
 ## Gear dashboard
 

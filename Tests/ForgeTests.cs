@@ -6,6 +6,174 @@ namespace Poe2BuildSync.Tests;
 
 public class ForgeTests
 {
+    [Theory]
+    [InlineData("1","Ring","Auric Gold","Collarbone",false)]
+    [InlineData("1","Belt","Incurable Hide","Collarbone",false)]
+    [InlineData("4","Helmet (INT)","Incurable Hide","Rib",true)]
+    [InlineData("8","Quiver","Sanguine Iron","Jawbone",false)]
+    [InlineData("8","Shield (STR)","Incurable Hide","Rib",true)]
+    [InlineData("7","Bow","Sanguine Iron","Jawbone",true)]
+    public void EquipmentUsesOwnMaterialsAndGradeLimits(string group,string type,string mark,string bone,bool socket)
+    {
+        var eq=ForgeEquipment.For(group,type,true,81,[],[])!;
+        Assert.Equal(socket,eq.Socket);
+        Assert.Equal(mark,eq.Grades(true).First().Name);
+        Assert.Equal(new[]{"Preserved "+bone,"Ancient "+bone},eq.Grades(false).Select(g=>g.Name));
+        Assert.Equal(new[]{35,50},eq.Grades(true).Select(g=>g.Floor));
+        Assert.Equal(3,(eq with {Level=64}).Grades(true).Count());
+        Assert.Equal(new[]{0},(eq with {Level=20}).Grades(true).Select(g=>g.Floor));
+        Assert.Equal(2,(eq with {Level=39}).Grades(false).Count());
+    }
+
+    [Fact]
+    public void ScannedFracturesAndRevealedDesecrationsKeepTheirRestrictions()
+    {
+        if (Environment.GetEnvironmentVariable("WAYMARK_PROFIT_CATALOG") is not {} path) return;
+        var data=File.ReadAllText(path);
+        var raw=ItemSnapshotTests.Amulet.Replace("{ Prefix Modifier \"Gentian","{ Fractured Prefix Modifier \"Gentian")
+            +"\n{ Desecrated Prefix Modifier (Tier: 1) }\n40(35-50)% increased Armour from Equipped Body Armour";
+        var sale=ProfitCatalog.Read(ItemSnapshot.Parse(raw)!,data);
+        Assert.True(sale.Sandbox!=null,sale.Note);
+        Assert.Null(sale.Pool);
+        var rules=sale.Sandbox!;
+        var initial=rules.Initial;
+        var locked=Assert.Single(initial.Mods,x=>x.Fractured);
+        var mods=rules.Choices(initial).ToArray();
+        Assert.DoesNotContain(mods,x=>x.Process is ForgeProcess.Mark or ForgeProcess.Desecrate);
+        var after=rules.Apply(initial,mods.Single(x=>x.Process==ForgeProcess.Light),new(1))!;
+        Assert.Contains(locked,after.Mods);
+        Assert.DoesNotContain(after.Mods,x=>x.Desecrated);
+        Assert.Contains(rules.Choices(after),x=>x.Currency=="Preserved Collarbone");
+        Assert.Null(ProfitCatalog.Read(ItemSnapshot.Parse(raw+"\n--------\nCorrupted")!,data).Sandbox);
+    }
+
+    [Fact]
+    public void EquipmentExchangeRecognizesAllSandboxSpecials()
+    {
+        var names=new BootCatalog().Rules.MarketIds.Values;
+        Assert.Equal(names.Count,names.Distinct().Count());
+        foreach (var (group,type) in new[]{("1","Ring"),("4","Helmet"),("7","Bow")})
+        {
+            var eq=ForgeEquipment.For(group,type,true,60,[],[]);
+            var rules=new ForgeRules(Rules().Initial,Enumerable.Range(0,6).Select(Family).ToArray(),[],eq);
+            foreach (var material in rules.Materials().Except(Rules().Materials()))
+                Assert.Contains(material,names);
+        }
+    }
+
+    [Fact]
+    public void IdenticalPrefixAndSuffixRollsRestoreTheMarkedSide()
+    {
+        var eq=ForgeEquipment.For("1","Ring",false,80,[],[]);
+        var item=new ForgeItem("Rare",[new("f0",true,"10% rarity",10),new("f3",false,"10% rarity",10)]);
+        var rules=new ForgeRules(item,Enumerable.Range(0,6).Select(Family).ToArray(),[],eq);
+        var tree=new ForgeHistory(rules);
+        tree.Roll(rules.Choices(item).First(m=>m.MarkedId=="f3"),42,2);
+        var restored=ForgeHistory.Restore(rules,new(Guid.NewGuid(),"",tree.Steps.ToArray(),0,null,null,""));
+        Assert.Equal("suffix",Assert.Single(restored.Sequence()).Side);
+        Assert.False(Assert.Single(restored.Item.Mods,m=>m.MarkFloor!=null).Prefix);
+    }
+
+    [Fact]
+    public void MarkingLocksOnlyAfterReforgeAndProtectsAgainstEveryRemoval()
+    {
+        var eq=ForgeEquipment.For("1","Amulet",false,81,[],[]);
+        var rules=new ForgeRules(Rules().Initial,Enumerable.Range(0,6).Select(Family).ToArray(),[],eq);
+        var tree=new ForgeHistory(rules);
+        CraftMethod Choose(ForgeProcess kind,string? id=null)=>rules.Choices(tree.Item).First(m=>m.Process==kind && m.MarkedId==id);
+        tree.Roll(Choose(ForgeProcess.Mark,"f0"),5,2);
+        Assert.Null(rules.Apply(tree.Item,BootActions.Annul,new(6)));
+        Assert.DoesNotContain(rules.Choices(tree.Item),m=>m.MarkedId=="f0");
+        tree.Roll(Choose(ForgeProcess.Mark,"f5"),6,2);
+        tree.Roll(Choose(ForgeProcess.Reforge),7,0);
+        Assert.Equal(4m,tree.Spend);
+        var locked=tree.Item.Mods.Where(x=>x.Fractured).ToArray();
+        Assert.Equal(2,locked.Length);
+        Assert.Single(locked,x=>x.Prefix);
+        Assert.DoesNotContain(rules.Choices(tree.Item),m=>m.Process==ForgeProcess.Mark);
+        foreach (var m in rules.Choices(tree.Item).Where(m=>m.Removes))
+        {
+            var changed=rules.Apply(tree.Item,m,new(11))!;
+            Assert.All(locked,x=>Assert.Contains(x,changed.Mods));
+        }
+        var bone=rules.Choices(tree.Item).First(m=>m.Process==ForgeProcess.Desecrate && m.Side=="suffix");
+        tree.Roll(bone,5,3);
+        Assert.Equal(5,tree.Item.Mods.Length);
+        Assert.Equal("suffix",tree.Item.Well?.Side);
+        Assert.All(tree.Item.Offers,m=>Assert.False(m.Prefix));
+        var take=rules.Choices(tree.Item).First(m=>m.Process==ForgeProcess.Reveal);
+        tree.Roll(take,14,0);
+        Assert.Equal(6,tree.Item.Mods.Length);
+        Assert.Single(tree.Item.Mods,x=>x.Desecrated);
+        Assert.Null(rules.Apply(tree.Item,bone,new(5)));
+        tree.Roll(Choose(ForgeProcess.Light),14,6);
+        Assert.DoesNotContain(tree.Item.Mods,x=>x.Desecrated);
+        Assert.All(locked,x=>Assert.Contains(x,tree.Item.Mods));
+        Assert.Empty(tree.Item.Offers);
+    }
+
+    [Fact]
+    public void ActualGeminiBowCanUpgradeExploreTheWellAndReopenCorruptionBranches()
+    {
+        if (Environment.GetEnvironmentVariable("WAYMARK_PROFIT_CATALOG") is not {} path) return;
+        const string raw="""
+            Item Class: Bows
+            Rarity: Magic
+            Emperor's Gemini Bow of the Phantom
+            --------
+            Item Level: 81
+            --------
+            { Implicit Modifier }
+            Bow Attacks have +50% Surpassing chance to fire an additional Projectile
+            --------
+            { Prefix Modifier "Emperor's" (Tier: 2) }
+            71% increased Physical Damage
+            +165 to Accuracy Rating
+            { Suffix Modifier "of the Phantom" (Tier: 1) }
+            +31 to Dexterity
+            """;
+        var basis=ProfitCatalog.Read(ItemSnapshot.Parse(raw)!,File.ReadAllText(path));
+        Assert.True(basis.Sandbox!=null,basis.Note);
+        var rules=basis.Sandbox!;
+        var tree=new ForgeHistory(rules);
+        CraftMethod[] All()=>rules.Choices(tree.Item).ToArray();
+        Assert.DoesNotContain(All(),m=>m.Process is ForgeProcess.Mark or ForgeProcess.Desecrate);
+        tree.Roll(BootActions.Regal,9,1);
+        Assert.Contains(All(),m=>m.Currency=="Sovereign Iron");
+        Assert.DoesNotContain(All(),m=>m.Currency=="Crimson Iron");
+        tree.Roll(All().First(m=>m.Currency=="Ancient Jawbone" && m.Side=="prefix"),22,4);
+        Assert.Equal(3,tree.Item.Offers.Length);
+        Assert.All(tree.Item.Offers,m=>Assert.True(m.Prefix && m.Desecrated && m.Tier>0));
+        Assert.All(All(),m=>Assert.True(m.Process is ForgeProcess.Reveal or ForgeProcess.Echoes));
+        tree.Roll(All().Single(m=>m.Process==ForgeProcess.Echoes),73,5);
+        Assert.DoesNotContain(All(),m=>m.Process==ForgeProcess.Echoes);
+        var choice=tree.Item.Offers.Last();
+        tree.Roll(All().Single(m=>m.MarkedId==choice.Id),13,0);
+        Assert.Contains(choice,tree.Item.Mods);
+        Assert.DoesNotContain(All(),m=>m.Process==ForgeProcess.Mark && m.MarkedId==choice.Id);
+        var scenarios=All().Where(m=>m.Currency=="Vaal Orb").ToArray();
+        Assert.Equal(4,scenarios.Count(m=>m.Omen==null));
+        Assert.Equal(3,scenarios.Count(m=>m.Omen=="Omen of Corruption"));
+        Assert.DoesNotContain(scenarios,m=>m.Process==ForgeProcess.CorruptOnly && m.Omen!=null);
+        foreach (var m in scenarios)
+        {
+            tree.Roll(m,37,2);
+            Assert.False(string.IsNullOrWhiteSpace(tree.Item.Corruption));
+            Assert.Empty(All());
+            Assert.Null(rules.Apply(tree.Item,BootActions.Annul,new(4)));
+            tree.Undo();
+        }
+        tree.Go(tree.Count-1);
+        var draft=new ForgeDraft(Guid.NewGuid(),raw,tree.Steps.ToArray(),tree.Cursor,null,null,"");
+        var json=System.Text.Json.JsonSerializer.Serialize(draft);
+        var saved=ForgeHistory.Restore(rules,System.Text.Json.JsonSerializer.Deserialize<ForgeDraft>(json)!);
+        Assert.Equal(12m,saved.Spend);
+        Assert.Equal(tree.Item.Mods,saved.Item.Mods);
+        Assert.Equal(tree.Item.Corruption,saved.Item.Corruption);
+        saved.Go(1);
+        Assert.Equal(tree.Steps[1].Item.Offers,saved.Item.Offers);
+    }
+
     private static SaleFamily Family(int i)=>new($"f{i}","+# to stat "+i,i<3,[$"g{i}"],[new(1,1,1,20)]);
     private static ForgeRules Rules(int n=6)=>new(new("Rare",Enumerable.Range(0,n).Select(i=>
         new ForgeMod($"f{i}",i<3,"Original "+i,null)).ToArray()),Enumerable.Range(0,6).Select(Family).ToArray(),[]);

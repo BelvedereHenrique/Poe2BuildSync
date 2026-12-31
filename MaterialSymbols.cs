@@ -15,8 +15,16 @@ internal static class MaterialSymbols
     {
         bool essence=name.Contains("Essence of "),omen=name.StartsWith("Omen of ");
         bool greater=name.StartsWith("Greater "),perfect=name.StartsWith("Perfect ");
+        bool bone=name.EndsWith(" Jawbone") || name.EndsWith(" Collarbone") || name.EndsWith(" Rib");
+        bool mark=name.EndsWith(" Iron") || name.EndsWith(" Gold") || name.EndsWith(" Hide");
         var hue=name switch
         {
+            "Vaal Orb" => "#EC453E",
+            "Well of Souls" => "#96DE72",
+            "Reforging Bench" => "#8CC8DA",
+            _ when bone => "#D9CCA2",
+            _ when mark && name.EndsWith(" Iron") => "#C06952",
+            _ when mark && name.EndsWith(" Hide") => "#BE8154",
             _ when name.Contains("Body") => "#E15E65",
             _ when name.Contains("Mind") => "#5C9DEE",
             _ when essence => "#8FCC9F",
@@ -45,7 +53,23 @@ internal static class MaterialSymbols
             c.DrawRectangle(Brushes.Transparent,null,new Rect(0,0,44,44));
             void Shape(string path,Brush? fill,Brush? edge=null,double width=1) =>
                 c.DrawGeometry(fill,edge==null ? null : new Pen(edge,width),Geometry.Parse(path));
-            if (essence)
+            if (name=="Well of Souls")
+            {
+                Shape("M21 2 Q40 17 36 29 Q33 42 21 41 Q6 42 7 28 Q7 19 17 12 L16 22 Q25 15 21 2Z",gem,tint);
+                Shape("M22 18 Q34 31 22 38 Q12 34 22 18Z",shadow,shine);
+            }
+            else if (bone)
+            {
+                Shape("M6 17 Q0 10 8 8 Q13 1 17 9 L16 13 Q20 25 31 27 Q39 24 40 31 Q42 37 36 36 Q34 44 26 39 L26 34 Q13 29 10 17Z",gem,shine);
+                Shape("M10 15 Q15 27 30 32 L27 34 Q14 29 10 17Z",shadow);
+            }
+            else if (mark || name=="Reforging Bench")
+            {
+                Shape("M2 14 L41 14 Q40 23 30 24 L28 31 35 36 35 39 9 39 9 36 16 31 14 24 Q4 23 2 14Z",gem,shine);
+                Shape("M11 18 H34 L25 23 22 31 18 23Z",shadow);
+                Shape("M22 1 L24 7 30 9 24 11 22 16 20 11 14 9 20 7Z",tint,shine);
+            }
+            else if (essence)
             {
                 Shape("M7 35 L3 18 12 23 10 8 21 16 26 5 35 17 42 13 38 31 25 41Z",gem,tint);
                 Shape("M21 39 L10 23 17 11 23 2 32 19 29 32Z",gem,shine);
@@ -67,7 +91,12 @@ internal static class MaterialSymbols
                 c.DrawEllipse(gem,new Pen(tint,1.2),new Point(21,22),17.5,18.5);
                 Shape("M7 18L11 7 19 4 29 6 36 15 38 24 32 33 27 22 22 36 11 33 4 21Z",null,shine);
                 Shape("M5 23Q12 32 20 32Q32 31 38 19L35 29 26 39 15 38Z",shadow);
-                if (name.Contains("Chaos"))
+                if (name=="Vaal Orb")
+                {
+                    Shape("M6 14 L15 21 21 9 28 21 36 14 30 31 21 38 12 31Z",shadow,shine);
+                    Shape("M21 15 L26 25 21 32 16 25Z",gem,shine);
+                }
+                else if (name.Contains("Chaos"))
                 {
                     Shape("M10 15L19 19 17 23 11 21Z M32 15L23 19 25 23 31 21Z M21 21L24 27 18 27Z M13 28L21 30 29 28 25 34 17 34Z",shadow,shine,.7);
                 }
@@ -84,6 +113,8 @@ internal static class MaterialSymbols
                 Shape("M10 5L12 10 18 11 12 13 11 18 9 13 4 12 9 10Z",Brushes.White);
             }
             int grade=perfect || greater && essence ? 3 : greater || essence && !name.StartsWith("Lesser ") ? 2 : 0;
+            if (name.StartsWith("Ancient ") || name is "Sovereign Iron" or "Eternal Gold" or "Undying Hide") grade=3;
+            if (name is "Sanguine Iron" or "Auric Gold" or "Incurable Hide") grade=2;
             if (grade!=0)
             {
                 for (int i=0;i<grade;i++)

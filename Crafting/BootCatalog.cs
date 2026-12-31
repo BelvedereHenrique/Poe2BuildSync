@@ -117,8 +117,10 @@ internal sealed partial class BootCatalog
         using var rules = typeof(BootCatalog).Assembly.GetManifestResourceStream("Poe2BuildSync.Crafting.Mechanics.json");
         Rules = JsonSerializer.Deserialize<Mechanics>(rules!)!;
         if (Rules.Version != Version) throw new InvalidOperationException("Crafting data versions disagree.");
-        // Conquerors of Wraeclast forging materials. They are traded on the exchange but missing from the generated market list.
-        foreach (var item in Rules.Inventory.Where(i => i.Name is "Scarlet Hide" or "Incurable Hide" or "Undying Hide"))
+        // The generated market list omits non-armour bones and forging materials.
+        // Keep quest-only and other special variants out of the currency name index.
+        foreach (var item in Rules.Inventory.Where(i => System.Text.RegularExpressions.Regex.IsMatch(i.Id,
+            "^Metadata/Items/Currency/(ConquerorsReforge|AbyssalBenchTicket)(Weapon|Armour|Jewellery)(Low|High)?$")))
             Rules.MarketIds.TryAdd(item.Id, item.Name);
         if (slot != ArmourSlot.Boots)
         {

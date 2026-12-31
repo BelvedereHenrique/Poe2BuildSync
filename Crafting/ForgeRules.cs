@@ -4,9 +4,17 @@ using System.Text.RegularExpressions;
 
 namespace Poe2BuildSync.Crafting;
 
-internal sealed record ForgeMod(string Id,bool Prefix,string Text,int? Value,int? Tier=null);
+internal sealed record ForgeMod(string Id,bool Prefix,string Text,int? Value,int? Tier=null)
+{
+    public int? MarkFloor { get; init; }
+    public bool Fractured { get; init; }
+    public bool Desecrated { get; init; }
+}
 internal sealed record ForgeItem(string Rarity,ForgeMod[] Mods)
 {
+    public string? Corruption { get; init; }
+    public WellState? Well { get; init; }
+    public ForgeMod[] Offers { get; init; }=[];
     internal int Count(bool prefix) => Mods.Count(m=>m.Prefix==prefix);
     internal bool Hits(string family,int minimum) => Mods.Any(m=>m.Id==family && m.Value>=minimum);
 }
@@ -15,7 +23,7 @@ internal sealed record ForgeTrial(int Hits,int Blocked,int Count);
 
 // The sandbox keeps the complete natural pool. A removal can make a previously
 // occupied group legal again, including during the same Chaos Orb.
-internal sealed class ForgeRules(ForgeItem initial,SaleFamily[] families,SaleGrant[] grants)
+internal sealed partial class ForgeRules(ForgeItem initial,SaleFamily[] families,SaleGrant[] grants,ForgeEquipment? equipment=null)
 {
     internal ForgeItem Initial => initial;
     internal SaleFamily[] OpenFamilies()=>Available(initial,BootActions.Exalt).ToArray();
@@ -23,15 +31,20 @@ internal sealed class ForgeRules(ForgeItem initial,SaleFamily[] families,SaleGra
         item.Mods.Any(m=>_byId[m.Id].Groups.Intersect(goal.Groups).Any());
     internal IEnumerable<string> Materials()=>_actions
         .Where(m=>initial.Rarity=="Normal" || m.From==initial.Rarity || m.From=="Rare")
-        .SelectMany(m=>m.Materials).Distinct();
-    private readonly Dictionary<string,SaleFamily> _byId=families.ToDictionary(x=>x.Id);
+        .SelectMany(m=>m.Materials).Concat(SpecialMaterials()).Distinct();
+    private readonly Dictionary<string,SaleFamily> _byId=families.Concat(equipment?.Abyss ?? []).ToDictionary(x=>x.Id);
     private readonly CraftMethod[] _actions=BootActions.All.Where(m=>
         m.Grants==null && !m.Reveals && !(m.Draws==4 && m.Side!=null) &&
         m.Omen is not ("Omen of Light" or "Omen of Whittling"))
         .Concat(grants.Select(g=>BootActions.Regal with {Currency=g.Currency,Grants=g.Family,Floor=g.Level})).ToArray();
 
-    internal IEnumerable<CraftMethod> Choices(ForgeItem item) =>
-        _actions.Where(a=>Possible(item,a)).OrderBy(a=>a.Removes).ThenBy(a=>a.Omen!=null);
+    internal IEnumerable<CraftMethod> Choices(ForgeItem item)
+    {
+        if (item.Corruption!=null) return [];
+        if (item.Well!=null || item.Mods.Any(x=>x.MarkFloor!=null)) return SpecialChoices(item);
+        return _actions.Where(a=>Possible(item,a)).OrderBy(a=>a.Removes).ThenBy(a=>a.Omen!=null)
+            .Concat(SpecialChoices(item));
+    }
 
     private bool Possible(ForgeItem item,CraftMethod m)
     {
@@ -43,14 +56,14 @@ internal sealed class ForgeRules(ForgeItem initial,SaleFamily[] families,SaleGra
     }
 
     private static ForgeMod[] Victims(ForgeItem item,CraftMethod m) =>
-        item.Mods.Where(x=>m.Side==null || x.Prefix==(m.Side=="prefix")).ToArray();
+        item.Mods.Where(x=>!x.Fractured && (m.Side==null || x.Prefix==(m.Side=="prefix"))).ToArray();
 
-    private IEnumerable<SaleFamily> Available(ForgeItem item,CraftMethod method)
+    private IEnumerable<SaleFamily> Available(ForgeItem item,CraftMethod method,SaleFamily[]? source=null)
     {
         var occupied=item.Mods.SelectMany(m=>_byId[m.Id].Groups).ToHashSet();
         int cap=method.To=="Magic" ? 1 : 3;
         int p=item.Count(true),s=item.Mods.Length-p;
-        foreach (var f in families)
+        foreach (var f in source ?? families)
         {
             if ((f.Prefix ? p : s)>=cap || method.Side!=null && f.Prefix!=(method.Side=="prefix") ||
                 method.Grants!=null && method.Grants!=f.Id || f.Groups.Any(occupied.Contains)) continue;
@@ -95,7 +108,11 @@ internal sealed class ForgeRules(ForgeItem initial,SaleFamily[] families,SaleGra
 
     internal ForgeItem? Apply(ForgeItem item,CraftMethod method,Random random)
     {
-        if (!_actions.Contains(method) || !Possible(item,method)) return null;
+        if (item.Corruption!=null) return null;
+        if (method.Process!=ForgeProcess.Standard)
+            return SpecialChoices(item).Contains(method) ? ApplySpecial(item,method,random) : null;
+        if (item.Well!=null || item.Mods.Any(m=>m.MarkFloor!=null) ||
+            !_actions.Contains(method) || !Possible(item,method)) return null;
         var result=item with {Rarity=method.To};
         if (method.Removes)
         {
@@ -110,14 +127,25 @@ internal sealed class ForgeRules(ForgeItem initial,SaleFamily[] families,SaleGra
         }
         for (int i=0;i<method.Draws;i++)
         {
-            var rows=Pool(result,method).ToArray();
-            if (rows.Length==0) return null;
-            long pick=random.NextInt64(rows.Sum(x=>(long)x.Row.Weight));
-            var (family,row)=rows.First(x=>(pick-=x.Row.Weight)<0);
-            string text=Render(family,row,random,out var number);
-            result=result with {Mods=[..result.Mods,new(family.Id,family.Prefix,text,number,row.Rank)]};
+            if (Draw(result,method,random) is not {} added) return null;
+            result=result with {Mods=[..result.Mods,added]};
         }
         return result;
+    }
+
+    private ForgeMod? Draw(ForgeItem item,CraftMethod method,Random random)
+    {
+        var rows=Pool(item,method).ToArray();
+        if (rows.Length==0) return null;
+        long pick=random.NextInt64(rows.Sum(x=>(long)x.Row.Weight));
+        var (family,row)=rows.First(x=>(pick-=x.Row.Weight)<0);
+        return RollMod(family,row,random);
+    }
+
+    private static ForgeMod RollMod(SaleFamily family,SaleTier row,Random random)
+    {
+        string text=Render(family,row,random,out var number);
+        return new(family.Id,family.Prefix,text,number,row.Rank);
     }
 
     // Repeat the sequence from the original item. An illegal later step counts

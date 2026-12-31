@@ -122,7 +122,7 @@ public partial class ProfitView
         BaseArt.Source=art;
     }
 
-    private void RenderBranch()
+    private void RenderBranch(ForgeStep? restoreChoice=null)
     {
         if (_tree==null || _base?.Sandbox is not {} rules) return;
         _before=false;
@@ -131,14 +131,15 @@ public partial class ProfitView
         var choices=rules.Choices(_tree.Item).ToArray();
         var preferred=_tree.Cursor<0 ? _forecast?.Plans.FirstOrDefault()?.Action : FirstRollPlan?.FollowUp(_tree.Item)?.Label;
         var choice=choices.FirstOrDefault(c=>c.Label==preferred) ?? choices.FirstOrDefault();
-        if (_tree.Cursor>=0 && Goal is {} goal && Minimum is int minimum && preferred==null)
+        if (_tree.Cursor>=0 && choice?.Process==ForgeProcess.Standard &&
+            Goal is {} goal && Minimum is int minimum && preferred==null)
         {
             if (_tree.Item.Hits(goal.Id,minimum) && _tree.Item.Rarity=="Rare")
                 choice=null;
             else if (rules.Blocked(_tree.Item,goal) && _tree.Item.Rarity=="Rare")
                 choice=choices.FirstOrDefault(c=>c.Currency=="Chaos Orb" && c.Side==(goal.Prefix ? "prefix" : "suffix"));
         }
-        ShowChoices(choices,choice);
+        ShowChoices(choices,restoreChoice==null ? choice : choices.FirstOrDefault(restoreChoice.Matches) ?? choice);
         UndoRoll.IsEnabled=_tree.Cursor>=0;
         VirtualCost.Text=_tree.Cursor<0 ? "Starting item" :
             _tree.Spend is {} spent ? $"Virtual spend   ·   {Format(spent)} Ex" : "Virtual spend   ·   Missing price";
@@ -166,7 +167,7 @@ public partial class ProfitView
         UpdateForecast();
     }
 
-    private static string ShortName(string label)=>label.Split(" + ")[0].Replace("Orb of ","").Replace(" Orb","");
+    private static string ShortName(string label)=>label.Split(" · ")[0].Split(" + ")[0].Replace("Orb of ","").Replace(" Orb","");
 
     private void Before_Click(object sender,RoutedEventArgs e)
     {
@@ -191,9 +192,17 @@ public partial class ProfitView
             ToolTip=mod.Tier is int n ? $"Tier {n}   ·   T1 is the highest tier" : "Tier unavailable"
         };
         panel.Children.Add(rank);
+        var state=mod.Fractured ? "Fractured" : mod.Desecrated ? "Desecrated" : mod.MarkFloor!=null ? "Marked" : null;
+        if (state!=null)
+        {
+            var tag=Line(state+"  ","GoldBrush",12);
+            tag.Foreground=mod.Fractured ? Brushes.Wheat : mod.Desecrated ? Brushes.LightGreen : Brushes.LightSalmon;
+            tag.VerticalAlignment=VerticalAlignment.Center;
+            panel.Children.Add(tag);
+        }
         var text=Line((gained ? "＋  " : lost ? "−  " : "")+mod.Text,
             gained ? "SuccessBrush" : lost ? "DangerBrush" : "TextBrush",lost ? 13 : 14);
-        if (lost) text.TextDecorations=TextDecorations.Strikethrough;
+        if (lost || mod.MarkFloor!=null) text.TextDecorations=TextDecorations.Strikethrough;
         if (gained) panel.Background=new SolidColorBrush(Color.FromRgb(31,53,43));
         panel.Children.Add(text);
         return panel;
@@ -211,6 +220,7 @@ public partial class ProfitView
         ForgeBase.Text=$"{_base!.Name}   ·   {item.Rarity}   ·   iLvl {(_sample ? "81" : _item!.Level?.ToString())}";
         var rows=AffixList.Children;
         rows.Clear();
+        if (item.Corruption is {} result) rows.Add(Line("Corrupted   ·   "+result,"DangerBrush"));
         foreach (var text in _item?.Affixes.Where(a=>a.Section!="Modifiers").Select(a=>a.Text) ??
             ["30% increased Mana Regeneration Rate"])
         {
@@ -227,19 +237,26 @@ public partial class ProfitView
             rows.Add(label);
             foreach (var mod in item.Mods.Where(m=>m.Prefix==prefix))
             {
-                bool gained=!_before && !_tree.Before.Mods.Any(x=>ReferenceEquals(x,mod));
+                bool gained=!_before && mod.MarkFloor==null && !_tree.Before.Mods.Any(x=>ReferenceEquals(x,mod));
                 rows.Add(AffixRow(mod,gained:gained));
             }
             if (!_before)
-                foreach (var lost in _tree.Before.Mods.Where(m=>m.Prefix==prefix && !item.Mods.Any(x=>ReferenceEquals(x,m))))
+                foreach (var lost in _tree.Before.Mods.Where(m=>m.Prefix==prefix &&
+                    !item.Mods.Any(x=>ReferenceEquals(x,m) || x.MarkFloor!=null && x.Id==m.Id)))
                     rows.Add(AffixRow(lost,lost:true));
             int open=(item.Rarity=="Magic"?1:3)-item.Count(prefix);
+            if (item.Well?.Side==(prefix ? "prefix" : "suffix"))
+            {
+                rows.Add(Line("◆   Unrevealed   ·   Choose at the Well","SuccessBrush",13));
+                open--;
+            }
             if (open>0) rows.Add(Line($"◇   {open} open","MutedBrush",13));
         }
     }
 
     private decimal? Cost(CraftMethod method)
     {
+        if (method.Process is ForgeProcess.Reveal or ForgeProcess.Reforge) return 0;
         decimal price=0;
         foreach (var material in method.Materials)
         {
@@ -262,17 +279,29 @@ public partial class ProfitView
     {
         var option=Method.SelectedItem as MaterialOption;
         TryRoll.IsEnabled=Repeat.IsEnabled=option!=null && _work==null;
-        Repeat.Visibility=Show(Goal!=null);
+        Repeat.Visibility=Show(Goal!=null && option?.Action.Process==ForgeProcess.Standard &&
+            _tree!=null && !_tree.Path().Any(i=>_tree.Steps[i].Item.Corruption!=null ||
+                _tree.Steps[i].Item.Well!=null || _tree.Steps[i].Item.Mods.Any(x=>x.MarkFloor!=null)));
+        RemoveOmen.Visibility=Show(WithoutOmen(option?.Action)!=null);
+        TryRoll.Visibility=Show(_tree?.Item.Corruption==null);
+        TryRoll.Content="Simulate roll";
         if (option==null)
         {
             ActionEffect.Foreground=Ink("MutedBrush");
-            ActionEffect.Text=Method.Items.Count>0 ? "Choose a currency to keep experimenting." : "No verified roll from this state.";
+            ActionEffect.Text=_tree?.Item.Corruption!=null ? "Use Undo to try a different outcome." :
+                Method.Items.Count>0 ? "Choose a currency to keep experimenting." : "No verified roll from this state.";
             return;
         }
         var method=option.Action;
         ActionEffect.Foreground=Ink(method.Removes ? "DangerBrush" : "MutedBrush");
-        ActionEffect.Text=method.Removes ? option.Price+"   ·   "+option.Effect :
-            (method.Grants!=null ? $"{method.From} → {method.To}   ·   " : "")+option.Summary;
+        ActionEffect.Text=(method.Grants!=null ? $"{method.From} → {method.To}   ·   " : "")+option.Summary;
+        TryRoll.Content=method.Process switch
+        {
+            ForgeProcess.Mark=>"Mark modifier",ForgeProcess.Reforge=>"Reforge all marked",
+            ForgeProcess.Desecrate=>"Desecrate",ForgeProcess.Reveal=>"Take modifier",
+            ForgeProcess.Echoes=>"Reroll choices",ForgeProcess.Light=>"Remove desecration",
+            ForgeProcess.Standard=>"Simulate roll",_=>"Preview outcome"
+        };
         Repeat.Content=SelectedPlan!=null ? "Test plan × 1,000" : "Test sequence × 1,000";
         Repeat.ToolTip=SelectedPlan!=null ? "Try the selected start and its recommended follow-up, stopping when appropriate." :
             "Repeat the selected path plus this currency from the original item. Blocked attempts count as misses.";
@@ -286,6 +315,37 @@ public partial class ProfitView
         _=>Ink("DangerBrush")
     };
 
+    private bool ShowSpecialStep(ForgeItem item)
+    {
+        if (item.Corruption is {} result)
+        {
+            Aim.Text="Corruption preview";
+            Suggestion.Text="Corrupted   ·   "+result;
+            Suggestion.Foreground=Ink("DangerBrush");
+            Reason.Text="This ends the crafting branch. Other Vaal outcomes are possible.";
+            return true;
+        }
+        if (Method.SelectedValue is not CraftMethod m || m.Process==ForgeProcess.Standard) return false;
+        Aim.Text="Simulation only   ·   Profit unknown";
+        (Suggestion.Text,Reason.Text)=m.Process switch
+        {
+            ForgeProcess.Mark=>("Choose a modifier to replace",
+                "Mark one or more rolls. Reforging replaces each with a random, permanently fractured roll on the same side."),
+            ForgeProcess.Reforge=>("Reforge or mark another roll","All marked modifiers will change together. You cannot mark again after fracturing."),
+            ForgeProcess.Desecrate=>("Desecrate a "+(m.Side ?? "modifier"),
+                (m.Removes ? "Full item. A random "+(m.Side ?? "modifier")+" will be lost. " : "")+
+                "Choose a roll at the Well of Souls. The options are examples."),
+            ForgeProcess.Reveal=>("Well of Souls   ·   Choose a "+m.Side,"Take one of these example rolls. The other choices will be discarded."),
+            ForgeProcess.Echoes=>("Replace all choices","You can reroll these options once. The previous choices will be lost."),
+            ForgeProcess.Light=>("Remove the desecrated roll","Omen of Light limits Annulment to the desecrated modifier."),
+            _=>("Preview a possible Vaal outcome",m.Omen!=null
+                ? "This omen rules out no change. The result is still random and ends the branch."
+                : "In game the outcome is random. Corruption ends this branch.")
+        };
+        if (m.Removes || Category(m)==Corrupt) Suggestion.Foreground=Ink("DangerBrush");
+        return true;
+    }
+
     private void UpdateForecast()
     {
         if (_tree==null) return;
@@ -297,6 +357,9 @@ public partial class ProfitView
         Figures.Visibility=RiskBar.Visibility=Show(original && !unpriced);
         Suggestion.Foreground=Ink("TextBrush");
         Alternatives.Children.Clear();
+        bool special=ShowSpecialStep(_tree.Item);
+        OtherPaths.Visibility=Show(!special);
+        if (special) return;
         if (!original)
         {
             bool hit=goal!=null && Minimum is int min && _tree.Item.Hits(goal.Id,min);
@@ -334,7 +397,7 @@ public partial class ProfitView
         {
             var result=first.Outcome;
             Suggestion.Text=first==_forecast.Best ? first.Action : _forecast.Best==null ? "Sell now" : "Preview   ·   "+first.Action;
-            Reason.Text=(_forecast.Best==null ? "The selected plan adds no profit on average. " : "")+
+            Reason.Text=(_forecast.Best==null ? first.Action+" adds no profit on average. " : "")+
                 $"{Percent(result.Hit)} target chance   ·   {Format(scenario.Sell)} Ex now, {Format(scenario.Hit)} on hit, {Format(scenario.Salvage)} on miss.";
             AvgCost.Text=$"{result.Spend:0.##} Ex";
             AvgGain.Text=Money(result.Net)+" Ex";
@@ -364,11 +427,11 @@ public partial class ProfitView
         }
         if (original)
         {
-            var missing=_choices.Where(m=>Cost(m)==null).Select(m=>m.Label).ToArray();
+            var missing=_choices.Where(m=>m.Process==ForgeProcess.Standard && Cost(m)==null).Select(m=>m.Label).ToArray();
             if (missing.Length>0) Alternatives.Children.Add(Line("Unpriced   ·   "+string.Join(", ",missing),"PendingBrush",13));
         }
         Alternatives.Children.Add(Line("Removal and replacement can lose valuable rolls. Their resale impact is unknown.","PendingBrush",13));
-        Alternatives.Children.Add(Line("Outside this simulation   ·   Reveals, fractures, forgemarks, corruption, special grants, finishing and unverified omen combinations.","MutedBrush",13));
+        Alternatives.Children.Add(Line("Forgemarking, desecration and corruption are previews. Their odds and resale values are excluded from forecasts.","MutedBrush",13));
     }
 
     private void TryRoll_Click(object sender,RoutedEventArgs e)
@@ -384,8 +447,10 @@ public partial class ProfitView
 
     private void Undo_Click(object sender,RoutedEventArgs e)
     {
-        _tree?.Undo();
-        RenderBranch();
+        if (_tree is not {Cursor:>=0} tree) return;
+        var action=tree.Steps[tree.Cursor];
+        tree.Undo();
+        RenderBranch(action);
     }
 
     private async void Repeat_Click(object sender,RoutedEventArgs e) => await Run(RepeatPath);
@@ -395,6 +460,7 @@ public partial class ProfitView
         if (_tree==null || _base?.Sandbox is not {} rules || Method.SelectedValue is not CraftMethod method ||
             Goal is not {} goal || Minimum is not int minimum) return;
         var path=_tree.Sequence().Append(method).ToArray();
+        if (path.Any(m=>m.Process!=ForgeProcess.Standard)) return;
         var cursor=_tree.Cursor;
         var plan=SelectedPlan;
         var trial=await Task.Run(()=>rules.Repeat(path,goal.Id,minimum,1000,Random.Shared.Next(),token,plan?.FollowUp),token);

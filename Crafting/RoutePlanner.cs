@@ -3,6 +3,7 @@ namespace Poe2BuildSync.Crafting;
 internal sealed record CraftMethod(string Currency, string From, string To, string? Side = null, string? Omen = null, bool Removes = false,
     string? Grants = null, int Floor = 0, bool Replaces = false, int Draws = 1, bool Reveals = false)
 {
+    internal ForgeProcess Process { get; init; }
     // The modifier the player chooses to mark, for methods where the player picks what to replace.
     public string? Mark { get; init; }
     // Only a validated single-mark route can identify an exact roll on a scanned item.

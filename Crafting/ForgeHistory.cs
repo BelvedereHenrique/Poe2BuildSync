@@ -2,7 +2,11 @@ using System.Text.Json;
 
 namespace Poe2BuildSync.Crafting;
 
-internal sealed record ForgeStep(int Parent,string Action,int Seed,ForgeItem Item,decimal? Cost);
+internal sealed record ForgeStep(int Parent,string Action,int Seed,ForgeItem Item,decimal? Cost,string? ModifierId=null)
+{
+    // Two cards can have identical rolled text on opposite sides of the item.
+    internal bool Matches(CraftMethod method)=>method.Label==Action && method.MarkedId==ModifierId;
+}
 internal sealed record ForgeDraft(Guid Id,string Raw,ForgeStep[] Steps,int Cursor,string? Target,int? Minimum,string Budget);
 internal sealed record ForgeEntry(Guid Id,string Name,long Changed)
 {
@@ -36,12 +40,12 @@ internal sealed class ForgeHistory(ForgeRules rules)
     {
         var next=rules.Apply(Item,method,new Random(seed)) ??
             throw new InvalidOperationException("This combination has no legal roll. Choose another currency.");
-        _steps.Add(new(Cursor,method.Label,seed,next,price));
+        _steps.Add(new(Cursor,method.Label,seed,next,price,method.MarkedId));
         Cursor=_steps.Count-1;
     }
 
     internal CraftMethod[] Sequence() => Path().Reverse().Select(i=>
-        rules.Choices(At(_steps[i].Parent)).Single(m=>m.Label==_steps[i].Action)).ToArray();
+        rules.Choices(At(_steps[i].Parent)).Single(_steps[i].Matches)).ToArray();
 
     internal static ForgeHistory Restore(ForgeRules rules,ForgeDraft draft)
     {
@@ -49,12 +53,14 @@ internal sealed class ForgeHistory(ForgeRules rules)
         foreach (var step in draft.Steps)
         {
             result.Go(step.Parent);
-            var method=rules.Choices(result.Item).SingleOrDefault(m=>m.Label==step.Action);
+            var method=rules.Choices(result.Item).SingleOrDefault(step.Matches);
             if (method==null) throw Changed();
             result.Roll(method,step.Seed,step.Cost);
             // Drafts from local.29 predate tier labels. Reconstruct their tiers
             // from the item copy and seeded rolls, checking every previous field.
             if (result.Item.Rarity!=step.Item.Rarity || result.Item.Mods.Length!=step.Item.Mods.Length ||
+                result.Item.Corruption!=step.Item.Corruption || result.Item.Well!=step.Item.Well ||
+                !result.Item.Offers.SequenceEqual(step.Item.Offers) ||
                 result.Item.Mods.Zip(step.Item.Mods).Any(pair=>
                     pair.First != (pair.Second with {Tier=pair.Second.Tier ?? pair.First.Tier}))) throw Changed();
         }

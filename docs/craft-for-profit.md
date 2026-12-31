@@ -10,7 +10,20 @@ Waymark compares the item you own with a bounded set of crafting decisions. Sand
 4. Use **Advanced** to change the target, budget, filters, prices or currency costs for the original item. A blank budget has no cap. Change **On hit** from 70 to 20 and recalculate to compare selling with crafting. **Explore roll odds** shows the natural first roll.
 5. For your own equipment, choose **Profit** in Inspect, use **Last price check**, scan or paste a Ctrl+Alt+C copy. Import starts a sell-now search and, where supported, a target search. Identical queries can reuse the last five minutes of listings in this session. **Cancel** stops research. **Check market** bypasses the cache.
 6. **New item → Resume craft** restores a supported item's saved branches, selected step, target and budget for this character and league. It refreshes asking prices. Manual quotes and comparison filters are session inputs. Virtual spend never enters the armour ledger. Reimporting a real item starts a separate comparison.
-7. **Armour planner** retains the dedicated armour projects, guided real crafts and simulator.
+
+## Try the special crafts
+
+The mint check and stripe mark the active card. The bar above the action button names the materials and shows the combined cost. **Remove omen** keeps the underlying currency. For example, remove Sinistral Necromancy to keep the same bone without forcing a prefix.
+
+Start with **Improve a rare** or upgrade a magic item with a Regal Orb or essence. Select a card, then press the action button. Use **Undo** or the history links to compare branches.
+
+- **Forgemark** pairs a material with the modifier it replaces. Mark as many eligible rolls as you want before pressing **Reforge all marked**. The bench generates new same-side rolls and locks them against removal. A fracture prevents further marking. See [Forgemarks](https://poe2db.tw/us/Forgemarks) and [the Reforging Bench](https://poe2crafting.com/guides/poe2-reforging-bench-forgemarks).
+- **Desecrate** offers a Jawbone, Rib or Collarbone by equipment type. Choose a bone alone or a Necromancy pair. A full item loses an eligible random modifier first. Pick one of up to three examples at the Well of Souls. Abyssal Echoes can replace the choices once. After revealing, Light with Annulment removes the desecrated roll. See [Desecrated modifiers](https://poe2db.tw/us/Desecrated_Modifiers).
+- **Corrupt** shows separate Vaal Orb scenarios. Explore a tag alone, a modifier reroll, an enchantment or an extra socket where applicable. Omen of Corruption excludes the unchanged outcome. You cannot choose the result in PoE2. The virtual item is locked after each preview. Use **Undo** to return to the same card on the last editable step. See [Corrupted items](https://poe2db.tw/us/Corrupted_Items) and [Vaal Orbs and corruption](https://mobalytics.gg/poe-2/guides/vaal-corrupting).
+
+These are interactive previews. The Well samples distinct compatible families and Vaal cards represent possible outcomes. Actual probabilities are unknown. Neither the profit ranking nor repeated trials include these branches. Material costs count toward virtual spend. If a cost is missing, **Advanced → Currency costs in Ex** accepts a manual price. Bench and reveal steps cost no additional material.
+
+Advanced copies of supported rares with identifiable fractured or revealed desecrated affixes keep those restrictions. The market check prices only the starting item in this case. Already corrupted, ambiguous or unrevealed copies, including existing unrevealed marks, cannot start a new simulation. Saved virtual branches can resume with pending marks and Well choices.
 
 ## What is priced
 

@@ -71,18 +71,37 @@ internal static class ProfitCatalog
             return Unavailable("This rarity or item class has no supported rare upgrade model.");
         if (item.Level is not (>0 and <=100) || item.Level<Number(basis,"drop_level"))
             return Unavailable("Check the item level against the base requirement.");
-        if (item.Item.Filters.Any(f=>f.Group=="misc_filters" && f.Value is PriceOption p &&
-             (f.Field=="identified" ? p.Option=="false" : p.Option=="true")) ||
+        bool UnsupportedState(PriceFilter filter)
+        {
+            if (filter.Group!="misc_filters" || filter.Value is not PriceOption p) return false;
+            if (filter.Field=="identified") return p.Option=="false";
+            if (p.Option!="true") return false;
+            return filter.Field switch
+            {
+                "fractured_item"=>!item.Affixes.Any(a=>a.Source=="Fractured"),
+                "desecrated"=>!item.Affixes.Any(a=>a.Source=="Desecrated"),
+                _=>true
+            };
+        }
+        if (item.Item.Filters.Any(UnsupportedState) ||
             item.Item.Unsearchable.Length!=0 || item.Raw.Contains("Unrevealed",StringComparison.Ordinal))
             return Unavailable("Special, locked or unidentified items need separate rules.");
 
         var pool=new List<SaleFamily>();
+        var abyss=new List<SaleFamily>();
+        var enchants=new List<SaleFamily>();
         var byMod=root.GetProperty("tiers");
         foreach (var m in Rows("modifiers"))
         {
             var key=Field(m,"id_modifier");
-            if (Field(m,"id_mgroup")!="1" || Field(m,"affix") is not ("prefix" or "suffix") ||
-                !byMod.TryGetProperty(key,out var perBase) || perBase.ValueKind!=JsonValueKind.Object ||
+            var destination=(Field(m,"id_mgroup"),Field(m,"affix")) switch
+            {
+                ("1","prefix" or "suffix")=>pool,
+                ("10","prefix" or "suffix")=>abyss,
+                ("1","corrupted")=>enchants,
+                _=>null
+            };
+            if (destination==null || !byMod.TryGetProperty(key,out var perBase) || perBase.ValueKind!=JsonValueKind.Object ||
                 !perBase.TryGetProperty(id,out var tiers)) continue;
             // The catalogue is ordered weakest to strongest. Rank before filtering:
             // an item one level short of T1 still rolls T2 as its best tier.
@@ -93,8 +112,11 @@ internal static class ProfitCatalog
             if (rows.Length==0) continue;
             var groups=JsonSerializer.Deserialize<string[]>(Field(m,"modgroups"));
             if (groups is not {Length:>0} || rows.Any(t=>t.Weight<=0))
+            {
+                if (destination!=pool) continue;
                 return Unavailable("A modifier lacks a group or weight. Odds would be incomplete.");
-            pool.Add(new(key,Field(m,"name_modifier"),Field(m,"affix")=="prefix",groups,rows));
+            }
+            destination.Add(new(key,Field(m,"name_modifier"),Field(m,"affix")=="prefix",groups,rows));
         }
 
         int prefixes=0,suffixes=0;
@@ -102,16 +124,20 @@ internal static class ProfitCatalog
         var existing=new HashSet<string>();
         foreach (var a in item.Affixes.Where(a=>a.Section=="Modifiers"))
         {
-            if (a.Source!="Explicit" || a.Side==null)
+            if (a.Source is not ("Explicit" or "Fractured" or "Desecrated") || a.Side==null)
                 return Unavailable("Copy with Ctrl+Alt+C to include prefix and suffix details. Special modifiers need separate rules.");
-            var matches=pool.Where(f=>f.Side==a.Side && Shape(f.Text)==Shape(a.Text)).ToArray();
+            var source=a.Source=="Desecrated" ? pool.Concat(abyss) : pool;
+            var matches=source.Where(f=>f.Side==a.Side && Shape(f.Text)==Shape(a.Text)).ToArray();
             if (matches is not [var matched] || matched.Groups.Any(existing.Contains))
                 return Unavailable($"Cannot safely resolve the group for {a.Text}.");
             existing.UnionWith(matched.Groups);
-            initial.Add(new(matched.Id,matched.Prefix,a.Text,null,a.Tier));
+            initial.Add(new(matched.Id,matched.Prefix,a.Text,null,a.Tier)
+                {Fractured=a.Source=="Fractured",Desecrated=a.Source=="Desecrated"});
             if (matched.Prefix) prefixes++; else suffixes++;
         }
-        if (item.Rarity=="Normal" && prefixes+suffixes!=0 ||
+        bool special=initial.Any(x=>x.Fractured || x.Desecrated);
+        if (special && (item.Rarity!="Rare" || initial.Count(x=>x.Desecrated)>1) ||
+            item.Rarity=="Normal" && prefixes+suffixes!=0 ||
             item.Rarity=="Magic" && (prefixes>1 || suffixes>1 || prefixes+suffixes==0) ||
             item.Rarity=="Rare" && (prefixes>3 || suffixes>3 || prefixes+suffixes==0))
             return Unavailable("The copied modifiers do not match this rarity.");
@@ -140,7 +166,12 @@ internal static class ProfitCatalog
                     grants.Add(new(currency,family.Id,level));
             }
         }
-        var rules=new ForgeRules(new(item.Rarity,initial.ToArray()),natural,grants.ToArray());
+        var equipment=ForgeEquipment.For(Field(type,"id_bgroup"),Field(type,"name_base"),
+            type.TryGetProperty("is_martial",out var martial) && martial.GetString()=="1",item.Level.Value,
+            abyss.ToArray(),enchants.ToArray());
+        var rules=new ForgeRules(new(item.Rarity,initial.ToArray()),natural,grants.ToArray(),equipment);
+        if (special)
+            return Unavailable("Fractured and desecrated rolls are included in the sandbox. Only the starting item is priced.") with {Sandbox=rules};
         if (prefixes+suffixes==6 || pool.Count==0)
             return Unavailable("No room for an addition. Try a removal or replacement in the sandbox.") with {Sandbox=rules};
         return new(name,new(name,item.Rarity,prefixes,suffixes,3,pool.ToArray(),grants.ToArray()),""){Sandbox=rules};

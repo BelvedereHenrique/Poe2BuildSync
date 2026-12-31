@@ -62,8 +62,25 @@ public class ProfitTests
         Assert.Contains("Adds a prefix · Magic → Rare",CardText(view.Method));
         Assert.Contains("Adds a suffix · Magic → Rare",CardText(view.Method));
         shot("sandbox-coronation");
-        view.Orbs.IsChecked=true;
-        pump();
+        void CheckSelection()
+        {
+            pump();
+            for (int i=0;i<view.Method.Items.Count;i++)
+            {
+                var card=(ListBoxItem)view.Method.ItemContainerGenerator.ContainerFromIndex(i);
+                var tick=(FrameworkElement)card.Template.FindName("SelectedTick",card);
+                Assert.Equal(i==view.Method.SelectedIndex,tick.IsVisible);
+            }
+        }
+        CheckSelection();
+        view.Method.SelectedIndex=1;
+        CheckSelection();
+        Assert.Contains("Coronation",view.ActionEffect.Text);
+        Click(view.RemoveOmen);
+        Assert.True(view.Orbs.IsChecked);
+        Assert.False(view.RemoveOmen.IsVisible);
+        Assert.Equal(BootActions.Regal,view.Method.SelectedValue);
+        Assert.False(view.Forgemark.IsEnabled);
         Assert.True(view.Method.SelectedValue is CraftMethod {Omen:null,Grants:null});
         view.Essences.IsChecked=true;
         pump();
@@ -79,6 +96,57 @@ public class ProfitTests
         Click(view.Before);
         Assert.False(view.TryRoll.IsEnabled);
         Assert.Null(view.Method.SelectedItem);
+        Complete(view.ExampleCraft());
+        view.Forgemark.IsChecked=true;
+        CheckSelection();
+        Assert.False(view.Repeat.IsVisible);
+        Assert.False(view.Figures.IsVisible);
+        shot("sandbox-forgemark");
+        Click(view.TryRoll);
+        Assert.Equal(ForgeProcess.Reforge,((CraftMethod)view.Method.SelectedValue).Process);
+        shot("sandbox-marked");
+        Click(view.TryRoll);
+        Assert.False(view.Forgemark.IsEnabled);
+        shot("sandbox-fractured");
+        Click(view.UndoRoll);
+        Click(view.UndoRoll);
+        view.Desecrate.IsChecked=true;
+        CheckSelection();
+        view.Method.SelectedIndex=1;
+        CheckSelection();
+        shot("sandbox-bones");
+        Click(view.RemoveOmen);
+        Assert.Equal("Preserved Collarbone",((CraftMethod)view.Method.SelectedValue).Label);
+        view.Method.SelectedIndex=1;
+        Click(view.TryRoll);
+        Assert.Equal(ForgeProcess.Reveal,((CraftMethod)view.Method.SelectedValue).Process);
+        Assert.Contains("Well of Souls",view.Suggestion.Text);
+        Assert.Equal(4,view.Method.Items.Count);
+        shot("sandbox-well");
+        Click(view.TryRoll);
+        Assert.True(view.Desecrate.IsEnabled);
+        view.Desecrate.IsChecked=true;
+        Assert.Equal(ForgeProcess.Light,((CraftMethod)view.Method.SelectedValue).Process);
+        Click(view.RemoveOmen);
+        Assert.Equal(BootActions.Annul,view.Method.SelectedValue);
+        view.Corrupt.IsChecked=true;
+        view.Method.SelectedIndex=1;
+        CheckSelection();
+        Assert.Equal(ForgeProcess.Enchant,((CraftMethod)view.Method.SelectedValue).Process);
+        view.Method.SelectedIndex=3;
+        Assert.Contains("Omen of Corruption",view.ActionEffect.Text);
+        Click(view.RemoveOmen);
+        Assert.Equal(1,view.Method.SelectedIndex);
+        shot("sandbox-vaal");
+        Click(view.TryRoll);
+        Assert.Contains("Dexterity",view.Suggestion.Text);
+        Assert.False(view.TryRoll.IsVisible);
+        Assert.False(view.Categories.IsVisible);
+        shot("sandbox-corrupted");
+        Click(view.UndoRoll);
+        Assert.True(view.Categories.IsVisible);
+        Assert.True(view.Corrupt.IsChecked);
+        Assert.Equal(1,view.Method.SelectedIndex);
         Complete(view.ExampleCraft());
         Assert.False(view.Check.IsVisible);
         Assert.NotEmpty(view.Decision.Children);

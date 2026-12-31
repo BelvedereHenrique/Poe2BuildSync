@@ -193,7 +193,11 @@ public partial class ProfitView : UserControl
         var rules=new ForgeRules(new(rarity,magic ? [existing[2]] : existing),[life,mana,cold,
             new("acc","+# to Accuracy Rating",true,["acc"],[new(48,1,168,236,3)]),
             new("melee","+# to Level of all Melee Skills",false,["melee"],[new(41,1,2,2,2)]),
-            new("str","+# to Strength",false,["str"],[new(66,1,28,30,2)])],grants);
+            new("str","+# to Strength",false,["str"],[new(66,1,28,30,2)])],grants,
+            ForgeEquipment.For("1","Amulet",false,81,[
+                new("body","#% increased Armour from Equipped Body Armour",true,["body"],[new(65,1,35,50,1)]),
+                new("cdr","#% increased Cooldown Recovery Rate",false,["cdr"],[new(65,1,8,12,1)])],
+                [new("vaal-dex","+# to Dexterity",false,["dex"],[new(1,1,10,15,1)])]));
         var pool=new SalePool("Azure Amulet",rarity,rules.Initial.Count(true),rules.Initial.Count(false),3,
             rules.OpenFamilies(),grants);
         Bind(null,new("Azure Amulet",pool,""){Sandbox=rules},true);
@@ -336,7 +340,12 @@ public partial class ProfitView : UserControl
                 "Greater Essence of the Body"=>18, "Greater Essence of the Mind"=>14,
                 "Essence of the Body"=>6, "Essence of the Mind"=>5,
                 "Lesser Essence of the Body" or "Lesser Essence of the Mind"=>2,
-                "Regal Orb"=>1, "Orb of Augmentation"=>0.2m, _=>null
+                "Regal Orb"=>1, "Orb of Augmentation"=>0.2m,
+                "Omen of Sinistral Coronation" or "Omen of Dextral Coronation"=>1,
+                "Auric Gold"=>3, "Eternal Gold"=>8, "Vaal Orb"=>1,"Omen of Corruption"=>12,
+                "Preserved Collarbone"=>2, "Ancient Collarbone"=>10,
+                "Omen of Dextral Necromancy" or "Omen of Sinistral Necromancy"=>4,
+                "Omen of Abyssal Echoes"=>6, "Omen of Light"=>8, _=>null
             } : Quote.Rate(rates,_league,key,"Exalted Orb");
             box.Text=value is >0 ? Format(value.Value) : "";
         }
