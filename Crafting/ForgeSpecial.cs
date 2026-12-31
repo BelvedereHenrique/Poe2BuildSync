@@ -1,11 +1,10 @@
 namespace Poe2BuildSync.Crafting;
 
-// These are interactive branches. In particular a Vaal outcome is a scenario,
-// never a recipe or a distribution for ProfitPlanner to optimise.
+// Vaal cards preview individual results. The optimizer always evaluates the whole orb.
 internal enum ForgeProcess
 {
     Standard, Mark, Reforge, Desecrate, Reveal, Echoes, Light,
-    CorruptOnly, Socket, Enchant, Reroll
+    CorruptOnly, Socket, Enchant, Reroll, Vaal, Fracture
 }
 
 internal sealed record WellState(string Side,int Floor,bool Rerolled=false);
@@ -43,7 +42,7 @@ internal sealed partial class ForgeRules
     {
         if (equipment==null) return [];
         return equipment.Grades(true).Concat(equipment.Grades(false)).Select(x=>x.Name)
-            .Concat([Left,Right,Echoes,Light,"Vaal Orb",Corruption]);
+            .Concat([Left,Right,Echoes,Light,"Vaal Orb",Corruption,"Fracturing Orb"]);
     }
 
     private IEnumerable<CraftMethod> SpecialChoices(ForgeItem item)
@@ -70,40 +69,66 @@ internal sealed partial class ForgeRules
                         yield return new CraftMethod(name,"Rare","Rare",mod.Prefix ? "prefix" : "suffix",Floor:floor)
                             {Process=ForgeProcess.Mark,Mark=mod.Text,MarkedId=mod.Id};
             if (marked>0) yield break;
+            if (item.Mods.Length>=4 && !item.Mods.Any(x=>x.Fractured) && item.Mods.Any(x=>!x.Desecrated))
+                yield return new CraftMethod("Fracturing Orb","Rare","Rare"){Process=ForgeProcess.Fracture};
 
             if (item.Mods.Any(x=>x.Desecrated))
                 yield return BootActions.Annul with {Process=ForgeProcess.Light,Omen=Light};
             else
             {
                 bool full=item.Mods.Length==6;
-                bool HasRoom(bool prefix)=>full ? item.Mods.Any(x=>!x.Fractured && x.Prefix==prefix) : item.Count(prefix)<3;
+                bool HasRoom(bool prefix)=>item.Count(prefix)<3 || item.Mods.Any(x=>!x.Fractured && x.Prefix==prefix);
                 bool prefix=HasRoom(true),suffix=HasRoom(false);
                 if (prefix || suffix)
                     foreach (var (name,floor) in equipment.Grades(false))
                     {
                         var bone=new CraftMethod(name,"Rare","Rare",Floor:floor,Removes:full){Process=ForgeProcess.Desecrate};
                         yield return bone;
-                        if (prefix) yield return bone with {Side="prefix",Omen=Left};
-                        if (suffix) yield return bone with {Side="suffix",Omen=Right};
+                        if (prefix) yield return bone with {Side="prefix",Omen=Left,Removes=item.Count(true)==3};
+                        if (suffix) yield return bone with {Side="suffix",Omen=Right,Removes=item.Count(false)==3};
                     }
             }
         }
 
         var vaal=new CraftMethod("Vaal Orb",item.Rarity,item.Rarity);
+        yield return vaal with {Process=ForgeProcess.Vaal};
+        yield return vaal with {Process=ForgeProcess.Vaal,Omen=Corruption};
         yield return vaal with {Process=ForgeProcess.CorruptOnly,Hint="No stat change"};
         foreach (var use in new[]{vaal,vaal with {Omen=Corruption}})
         {
             if (equipment.Socket) yield return use with {Process=ForgeProcess.Socket,Hint="+1 socket"};
             if (equipment.Enchants.Length>0) yield return use with {Process=ForgeProcess.Enchant,Hint="Random Vaal enchantment"};
-            if (item.Mods.Length>=2 && item.Mods.Any(x=>!x.Fractured))
-                yield return use with {Process=ForgeProcess.Reroll,Hint="Reroll up to half the modifiers",Removes=true};
+            if (item.Mods.Any(x=>!x.Fractured))
+                yield return use with {Process=ForgeProcess.Reroll,Hint="Reroll up to three modifiers",Removes=true};
         }
     }
+
+    // Craft of Exile 1.0.1.1 uses four equiprobable equipment entries.
+    // The omen removes only the explicit no-change entry. An inapplicable
+    // socket or reroll still consumes the orb.
+    private ForgeProcess[] VaalTable(ForgeItem item,CraftMethod m)
+    {
+        var rolls=new List<ForgeProcess>();
+        if (m.Omen==null) rolls.Add(ForgeProcess.CorruptOnly);
+        rolls.Add(item.Mods.Any(x=>!x.Fractured) ? ForgeProcess.Reroll : ForgeProcess.CorruptOnly);
+        rolls.Add(equipment!.Enchants.Length>0 ? ForgeProcess.Enchant : ForgeProcess.CorruptOnly);
+        rolls.Add(equipment.Socket ? ForgeProcess.Socket : ForgeProcess.CorruptOnly);
+        return rolls.ToArray();
+    }
+
+    private ForgeItem Lock(ForgeItem item,ForgeMod mod) => item with
+    {
+        Mods=item.Mods.Select(x=>x!=mod ? x : x with
+            {Fractured=true,LockedOriginal=initial.Mods.Any(m=>ReferenceEquals(m,x))}).ToArray()
+    };
 
     private ForgeItem? ApplySpecial(ForgeItem item,CraftMethod m,Random rng)
     {
         switch (m.Process)
         {
+            case ForgeProcess.Fracture:
+                var eligible=item.Mods.Where(x=>!x.Desecrated).ToArray();
+                return Lock(item,eligible[rng.Next(eligible.Length)]);
             case ForgeProcess.Mark:
                 return item with {Mods=item.Mods.Select(x=>x.Id==m.MarkedId ? x with {MarkFloor=m.Floor} : x).ToArray()};
             case ForgeProcess.Reforge:
@@ -132,6 +157,10 @@ internal sealed partial class ForgeRules
                 return item with {Well=null,Offers=[],Mods=[..item.Mods,chosen]};
             case ForgeProcess.Light:
                 return item with {Mods=item.Mods.Where(x=>!x.Desecrated).ToArray()};
+            case ForgeProcess.Vaal:
+                var table=VaalTable(item,m);
+                var result=table[rng.Next(table.Length)];
+                return ApplySpecial(item,m with {Process=result,Hint=result==ForgeProcess.Socket ? "+1 socket" : "No stat change"},rng);
             case ForgeProcess.CorruptOnly:
             case ForgeProcess.Socket:
                 return item with {Corruption=m.Hint};
@@ -143,7 +172,7 @@ internal sealed partial class ForgeRules
             case ForgeProcess.Reroll:
                 var unlocked=Victims(item,m);
                 rng.Shuffle(unlocked.AsSpan());
-                int count=rng.Next(1,1+Math.Min(unlocked.Length,item.Mods.Length/2));
+                int count=Math.Min(unlocked.Length,rng.Next(1,4));
                 var changed=item with {Mods=item.Mods.Except(unlocked.Take(count)).ToArray()};
                 for (int i=0;i<count;i++)
                 {
@@ -161,17 +190,38 @@ internal sealed partial class ForgeRules
         return Available(item,method).Concat(Available(item,method,equipment!.Abyss));
     }
 
-    // Sample distinct options from compatible families for illustration. The
-    // real distribution of Well choices is unknown, even with natural weights.
-    private ForgeItem? Offer(ForgeItem item,WellState well,Random rng)
+    // Craft of Exile PoE2 emulator (1.0.1.1), DESECRATION_MOD_SPAWN_RATE.
+    // Number of exclusive offers among three, followed by weighted natural
+    // offers. Taking a family removes every tier of that family from this draw.
+    internal static readonly double[] WellMix=[.8464,.1472,.0064];
+    private (SaleFamily Family,SaleTier[] Rows,int Weight)[] WellFamilies(ForgeItem item,WellState well,bool exclusive)
     {
-        var options=WellPool(item,well.Side).ToArray();
-        rng.Shuffle(options.AsSpan());
-        var offers=options.DistinctBy(x=>x.Text).Take(3).Select(f=>
+        var method=BootActions.Exalt with {Side=well.Side};
+        return Available(item,method,exclusive ? equipment!.Abyss : families).Select(f=>
         {
             var rows=ProfitPlanner.Tiers(f,well.Floor).ToArray();
-            return RollMod(f,rows[rng.Next(rows.Length)],rng) with {Desecrated=true};
+            return (f,rows,rows.Sum(t=>t.Weight));
         }).ToArray();
-        return offers.Length==0 ? null : item with {Well=well,Offers=offers};
+    }
+
+    private ForgeItem? Offer(ForgeItem item,WellState well,Random rng)
+    {
+        var p=rng.NextDouble();
+        int special=p<WellMix[0] ? 1 : p<WellMix[0]+WellMix[1] ? 2 : 3;
+        var offers=new List<ForgeMod>();
+        foreach (bool exclusive in new[]{true,false})
+        {
+            var pool=WellFamilies(item,well,exclusive).ToList();
+            while (pool.Count>0 && offers.Count<(exclusive ? special : 3))
+            {
+                var pick=rng.NextInt64(pool.Sum(x=>(long)x.Weight));
+                var option=pool.First(x=>(pick-=x.Weight)<0);
+                pool.Remove(option);
+                var tier=rng.Next(option.Weight);
+                var row=option.Rows.First(t=>(tier-=t.Weight)<0);
+                offers.Add(RollMod(option.Family,row,rng) with {Desecrated=true});
+            }
+        }
+        return offers.Count==0 ? null : item with {Well=well,Offers=offers.ToArray()};
     }
 }

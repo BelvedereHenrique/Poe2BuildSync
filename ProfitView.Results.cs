@@ -48,6 +48,8 @@ public partial class ProfitView
         var league=_league;
         _forecast=null;
         _scenario=null;
+        RefreshAdvice();
+        RefreshMaterials();
         Origin.Text="Virtual rolls only   ·   Your item stays unchanged";
         UpdateForecast();
         Decision.Children.Clear();
@@ -120,17 +122,28 @@ public partial class ProfitView
 
     private async Task Calculate(CancellationToken token)
     {
-        if (_base?.Pool is not {} pool || Target.SelectedItem is not SaleFamily target ||
+        if (_base?.Sandbox is not {} rules || Target.SelectedItem is not SaleFamily target ||
             Tier.SelectedItem is not Threshold tier) return;
         Decision.Children.Clear();
         var costs=_prices.Where(p=>!string.IsNullOrWhiteSpace(p.Value.Text))
             .ToDictionary(p=>p.Key,p=>Read(p.Value,p.Key+" cost"));
+        var vaal=new Dictionary<ForgeProcess,decimal>();
+        foreach (var (kind,field) in new[]{(ForgeProcess.CorruptOnly,VaalUnchanged),(ForgeProcess.Socket,VaalSocket),
+            (ForgeProcess.Enchant,VaalEnchant),(ForgeProcess.Reroll,VaalReroll)})
+            if (!string.IsNullOrWhiteSpace(field.Text)) vaal[kind]=Read(field,"Vaal resale price");
+        var anchors=_filters.Where(x=>x.Check.IsChecked==true).Select(x=>x.Filter.RolledText).ToHashSet();
         var scenario=new SaleScenario(target,tier.Row.Low!.Value,Read(Sell,"sell now value"),Read(Hit,"hit price"),
-            Read(Miss,"miss price"),string.IsNullOrWhiteSpace(Budget.Text) ? 10_000_000_000m : Read(Budget,"spend cap"),costs);
+            Read(Miss,"miss price"),string.IsNullOrWhiteSpace(Budget.Text) ? 10_000_000_000m : Read(Budget,"spend cap"),costs)
+        {
+            Depth=(int)Depth.SelectedItem,
+            Retained=rules.Initial.Mods.Where(x=>x.Text.Split('\n').Any(anchors.Contains)).Select(x=>x.Id).ToArray(),
+            LostHit=string.IsNullOrWhiteSpace(LostHit.Text) ? null : Read(LostHit,"lost modifier resale price"),
+            Corruption=vaal
+        };
         if (scenario.Salvage>scenario.Sell) throw new ArgumentException("On miss cannot exceed Sell now in this model.");
         if (scenario.Hit<=0) throw new ArgumentException("Enter a positive price for a successful craft.");
         Status.Text="Comparing paths and outcomes…";
-        var report=await Task.Run(()=>new ProfitPlanner(pool,scenario,token).Solve(),token);
+        var report=await Task.Run(()=>rules.Optimize(scenario,token),token);
         token.ThrowIfCancellationRequested();
         Display(report,scenario);
         ReportScroll.ScrollToTop();
@@ -164,13 +177,15 @@ public partial class ProfitView
 
     private static string Money(double n) => n is >0 and <.005 ? "<0.005" : n is <0 and >-.005 ? "−<0.005" :
         n.ToString("+#,0.##;-#,0.##;0",CultureInfo.InvariantCulture);
-    private static string Percent(double p) => p is >0 and <.0005 ? "<0.05%" : (100*p).ToString("0.#",CultureInfo.InvariantCulture)+"%";
+    private static string Percent(double p) => p is >0 and <.0005 ? "<0.05%" :
+        p is >.9995 and <.999999999999 ? ">99.95%" : (100*p).ToString("0.#",CultureInfo.InvariantCulture)+"%";
 
     private void Display(SaleReport report,SaleScenario scenario)
     {
         _forecast=report;
         _scenario=scenario;
-        if (_tree?.Cursor<0 && report.Plans.FirstOrDefault() is {} lead) SelectMaterial(lead.Action);
+        RefreshAdvice();
+        RefreshMaterials();
         UpdateForecast();
         Limits.IsExpanded=report.Plans.Length==0;
         var best=report.Best;
@@ -189,8 +204,7 @@ public partial class ProfitView
             if (best!=null && result.Loss>=.5)
                 summary.Children.Add(Line("High risk. At least half the outcomes lose money compared with selling now.","PendingBrush"));
             summary.Children.Add(Line($"First spend {first.FirstCost:0.####} Ex   ·   Average spend {result.Spend:0.####} Ex   ·   Worst result {Money(result.Worst)} Ex","MutedBrush"));
-            double threshold=((double)scenario.Sell+result.Spend-(1-result.Hit)*(double)scenario.Salvage)/result.Hit;
-            summary.Children.Add(Line($"This path breaks even at {threshold:N2} Ex per hit.","MutedBrush"));
+            summary.Children.Add(Line($"Estimate   ·   Up to {report.Depth} paid steps"+(report.Limited ? "   ·   Search limit reached" : ""),"MutedBrush"));
         }
         else summary.Children.Add(Line("Check your spend cap and expand Currency costs to price missing materials."));
         Decision.Children.Add(new Border {Background=Ink("PanelBrush"),BorderBrush=Ink(accent),
@@ -220,6 +234,7 @@ public partial class ProfitView
         var extra=report.Missing.Length>0 ? $"Missing costs   ·   {string.Join(", ",report.Missing)}" : "";
         if (!_sample) Coverage.Text=Model+"\n\n"+extra;
         string counts=report.Missing.Length==0 ? "" : $"   ·   {report.Missing.Length} missing costs";
+        if (report.Limited) counts+=$"   ·   Compared {report.Depth} of {scenario.Depth} steps";
         if (report.OverBudget>0) counts+=$"   ·   {report.OverBudget} above cap";
         Status.Text=(_sample ? "Example only" : "Based on the entered prices")+"   ·   "+report.Plans.Length+
             (report.Plans.Length==1 ? " priced start" : " priced starts")+counts;
@@ -240,7 +255,7 @@ public partial class ProfitView
         var groups=ProfitPlanner.Rolls(pool,grade.Floor).GroupBy(x=>x.Family)
             .OrderByDescending(g=>g.Key==goal).ThenByDescending(g=>g.Sum(r=>r.Probability)).ToList();
         PoolRows.Children.Clear();
-        PoolHint.Text=$"One roll   ·   {groups.Count} available modifier families   ·   Expand a family to see its required levels and weights.";
+        PoolHint.Text=groups.Count==0 ? "All slots filled. Compare replacement paths above." : $"One roll   ·   {groups.Count} available modifier families   ·   Expand a family to see its required levels and weights.";
         foreach (var group in groups)
         {
             var detail=new StackPanel {Margin=new(12,0,0,6)};

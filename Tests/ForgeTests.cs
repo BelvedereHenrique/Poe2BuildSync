@@ -34,7 +34,7 @@ public class ForgeTests
             +"\n{ Desecrated Prefix Modifier (Tier: 1) }\n40(35-50)% increased Armour from Equipped Body Armour";
         var sale=ProfitCatalog.Read(ItemSnapshot.Parse(raw)!,data);
         Assert.True(sale.Sandbox!=null,sale.Note);
-        Assert.Null(sale.Pool);
+        Assert.NotNull(sale.Pool);
         var rules=sale.Sandbox!;
         var initial=rules.Initial;
         var locked=Assert.Single(initial.Mods,x=>x.Fractured);
@@ -152,8 +152,8 @@ public class ForgeTests
         Assert.Contains(choice,tree.Item.Mods);
         Assert.DoesNotContain(All(),m=>m.Process==ForgeProcess.Mark && m.MarkedId==choice.Id);
         var scenarios=All().Where(m=>m.Currency=="Vaal Orb").ToArray();
-        Assert.Equal(4,scenarios.Count(m=>m.Omen==null));
-        Assert.Equal(3,scenarios.Count(m=>m.Omen=="Omen of Corruption"));
+        Assert.Equal(5,scenarios.Count(m=>m.Omen==null));
+        Assert.Equal(4,scenarios.Count(m=>m.Omen=="Omen of Corruption"));
         Assert.DoesNotContain(scenarios,m=>m.Process==ForgeProcess.CorruptOnly && m.Omen!=null);
         foreach (var m in scenarios)
         {
@@ -172,6 +172,109 @@ public class ForgeTests
         Assert.Equal(tree.Item.Corruption,saved.Item.Corruption);
         saved.Go(1);
         Assert.Equal(tree.Steps[1].Item.Offers,saved.Item.Offers);
+    }
+
+    [Fact]
+    public void FullAmuletComparesAllLegalStartsAndFinishesFreeActions()
+    {
+        var goal=Family(6) with {Prefix=true};
+        var eq=ForgeEquipment.For("1","Amulet",false,81,[Family(7) with {Prefix=true}],[Family(8)])!;
+        var rules=new ForgeRules(Rules().Initial,[..Enumerable.Range(0,6).Select(Family),goal],[],eq);
+        var prices=rules.Materials().ToDictionary(x=>x,x=>1m);
+        var sale=new SaleScenario(goal,1,1,100,0,2,prices){Depth=1};
+        var report=rules.Optimize(sale);
+        var all=rules.Choices(rules.Initial).Where(m=>m.Currency!="Vaal Orb" || m.Process==ForgeProcess.Vaal).ToArray();
+        Assert.Equal(all.Length,report.Plans.Length);
+        Assert.All(all,m=>Assert.Single(report.Plans,p=>p.Start==m));
+        Assert.All(report.Plans,p=>
+        {
+            Assert.Equal(1,p.Branches.Sum(b=>b.Chance),8);
+            Assert.Equal((double)p.FirstCost,p.Outcome.Spend,8);
+            Assert.InRange(p.Outcome.Loss,0,1.0000001);
+        });
+        var chaos=report.Plans.Single(p=>p.Action=="Chaos Orb");
+        Assert.Equal(.25,chaos.Outcome.Hit,8);
+        var forge=report.Plans.Single(p=>p.Start!.MarkedId=="f0" && p.Start.Currency=="Auric Gold");
+        Assert.Equal(.5,forge.Outcome.Hit,8);
+        Assert.Equal(ForgeProcess.Reforge,forge.FollowUp(rules.Apply(rules.Initial,forge.Start!,new(2))!)!.Process);
+        var lost=rules.Optimize(sale with {Retained=["f0"]}).Plans.Single(p=>p.Start==forge.Start);
+        Assert.Equal(1,lost.Outcome.Loss,8);
+        var bone=report.Plans.Single(p=>p.Start!.Currency=="Preserved Collarbone" && p.Start.Side=="prefix");
+        Assert.Equal(1,bone.Outcome.Hit,8);
+        Assert.Equal(ForgeProcess.Desecrate,report.Best!.Start!.Process);
+        Assert.Equal(1000,rules.RepeatPolicy(bone,sale,1000,123,default).Hits);
+        var vaal=rules.Optimize(sale with {Corruption=new Dictionary<ForgeProcess,decimal>{{ForgeProcess.Enchant,600}}});
+        Assert.Equal("Vaal Orb + Omen of Corruption",vaal.Best!.Action);
+        Assert.Equal(1d/3,vaal.Best.Branches.Single(x=>x.Roll=="Enchantment").Chance,8);
+        Assert.Equal(2,vaal.Plans.Count(x=>x.Start!.Currency=="Vaal Orb"));
+        Assert.Empty(rules.Optimize(sale with {Budget=0}).Plans);
+        Assert.Equal("Chaos Orb",rules.Optimize(sale with {Costs=new Dictionary<string,decimal>{{"Chaos Orb",1}}}).Best!.Action);
+    }
+
+    [Fact]
+    public void CommunityWeightsIncludeSpecialPathsForActualEquipment()
+    {
+        if (Environment.GetEnvironmentVariable("WAYMARK_PROFIT_CATALOG") is not {} path) return;
+        var basis=ProfitCatalog.Read(ItemSnapshot.Parse(ItemSnapshotTests.Amulet)!,File.ReadAllText(path));
+        var goal=basis.Pool!.Targets[0];
+        var rules=basis.Sandbox!;
+        var sale=new SaleScenario(goal,goal.Tiers.Last().Low!.Value,10,200,0,10_000_000_000,
+            rules.Materials().ToDictionary(x=>x,x=>1m));
+        var report=rules.Optimize(sale);
+        Assert.Contains(report.Plans,p=>p.Action=="Chaos Orb");
+        foreach (var kind in new[]{ForgeProcess.Vaal,ForgeProcess.Desecrate,ForgeProcess.Mark})
+            Assert.Contains(report.Plans,p=>p.Start!.Process==kind);
+        Assert.All(report.Plans,p=>Assert.InRange(p.Outcome.Spend,.999999,6.0001));
+        var plan=report.Plans[0];
+        var trial=rules.RepeatPolicy(plan,sale,2000,111,default);
+        Assert.Equal(0,trial.Blocked);
+        Assert.InRange(trial.Hits/2000d,plan.Outcome.Hit-.06,plan.Outcome.Hit+.06);
+    }
+
+    [Fact]
+    public void WhittlingFractureAndAlchemyOmensUseTheSameRollRulesInTrials()
+    {
+        var pool=Enumerable.Range(0,8).Select(i=>Family(i) with {Tiers=[new(i+1,1,1,20,1)]}).ToArray();
+        var eq=ForgeEquipment.For("1","Amulet",false,81,[],[]);
+        var normal=new ForgeRules(new("Normal",[]),pool,[],eq);
+        var prices=normal.Materials().ToDictionary(x=>x,x=>1m);
+        var sale=new SaleScenario(pool[2],1,1,30,0,2,prices){Depth=1};
+        var alch=normal.Optimize(sale).Plans.Single(x=>x.Start!.Omen=="Omen of Sinistral Alchemy");
+        Assert.Equal(1,alch.Outcome.Hit,8);
+        var crafted=normal.Apply(normal.Initial,alch.Start!,new(1))!;
+        Assert.Equal(3,crafted.Count(true));
+        Assert.Equal(1,crafted.Count(false));
+        var rare=new ForgeRules(crafted,pool,[],eq);
+        var report=rare.Optimize(sale with {Target=pool[7]});
+        var whittle=report.Plans.Single(x=>x.Start!.Omen=="Omen of Whittling");
+        var fractured=report.Plans.Single(x=>x.Start!.Process==ForgeProcess.Fracture);
+        var locked=rare.Apply(crafted,fractured.Start!,new(6))!;
+        Assert.True(Assert.Single(locked.Mods,x=>x.Fractured).LockedOriginal);
+        Assert.DoesNotContain(rare.Choices(locked),m=>m.Process==ForgeProcess.Fracture);
+        var changed=rare.Apply(crafted,whittle.Start!,new(6))!;
+        Assert.All(crafted.Mods.Where(x=>x.Id!="f0"),m=>Assert.Contains(m,changed.Mods));
+        Assert.DoesNotContain(changed.Mods,m=>ReferenceEquals(m,crafted.Mods.Single(x=>x.Id=="f0")));
+    }
+
+    [Fact]
+    public void WellUsesExclusiveMixAndPaysForEchoesOnlyAfterMissing()
+    {
+        var eq=ForgeEquipment.For("1","Amulet",false,81,
+            Enumerable.Range(6,3).Select(i=>Family(i) with {Prefix=true}).ToArray(),[]);
+        var item=new ForgeItem("Rare",Rules().Initial.Mods.Where(x=>!x.Prefix).ToArray());
+        var rules=new ForgeRules(item,Enumerable.Range(0,6).Select(Family).ToArray(),[],eq);
+        var prices=new Dictionary<string,decimal>{{"Preserved Collarbone",2},{"Omen of Abyssal Echoes",1}};
+        var sale=new SaleScenario(Family(2),1,1,100,0,3,prices){Depth=2};
+        double p=(2*.8464+.1472)/3;
+        var one=Assert.Single(rules.Optimize(sale with {Budget=2}).Plans);
+        Assert.Equal(p,one.Outcome.Hit,8);
+        var reroll=Assert.Single(rules.Optimize(sale).Plans);
+        Assert.Equal(p+(1-p)*p,reroll.Outcome.Hit,8);
+        Assert.Equal(2+1-p,reroll.Outcome.Spend,8);
+        var trial=rules.RepeatPolicy(reroll,sale,3000,54,default);
+        Assert.Equal(0,trial.Blocked);
+        Assert.InRange(trial.Hits/3000d,reroll.Outcome.Hit-.03,reroll.Outcome.Hit+.03);
+        Assert.Throws<OperationCanceledException>(()=>rules.Optimize(sale,new(true)));
     }
 
     private static SaleFamily Family(int i)=>new($"f{i}","+# to stat "+i,i<3,[$"g{i}"],[new(1,1,1,20)]);
@@ -284,7 +387,7 @@ public class ForgeTests
         Assert.Equal(6,tree.Item.Mods.Length);
         var full=ProfitCatalog.Read(ItemSnapshot.Parse(raw+"\n{ Prefix Modifier \"Healthy\" (Tier: 1) }\n+150 to maximum Life")!,data);
         Assert.NotNull(full.Sandbox);
-        Assert.Null(full.Pool);
+        Assert.NotNull(full.Pool);
         Assert.Contains(BootActions.Annul,full.Sandbox.Choices(full.Sandbox.Initial));
         Assert.Null(ProfitCatalog.Read(ItemSnapshot.Parse(raw+"\n--------\nCorrupted")!,data).Sandbox);
     }

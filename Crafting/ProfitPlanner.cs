@@ -1,16 +1,29 @@
 namespace Poe2BuildSync.Crafting;
 
 internal sealed record SaleScenario(SaleFamily Target, int Minimum, decimal Sell, decimal Hit,
-    decimal Salvage, decimal Budget, IReadOnlyDictionary<string,decimal> Costs,bool Cautious=false);
+    decimal Salvage, decimal Budget, IReadOnlyDictionary<string,decimal> Costs,bool Cautious=false)
+{
+    internal int Depth {get;init;}=3;
+    internal string[] Retained {get;init;}=[];
+    internal decimal? LostHit {get;init;}
+    internal IReadOnlyDictionary<ForgeProcess,decimal> Corruption {get;init;}=new Dictionary<ForgeProcess,decimal>();
+}
 internal sealed record SaleOutcome(double Hit, double Spend, double Net, double Loss, double Worst, double Score);
 internal sealed record SaleBranch(string Roll, string Next, double Chance);
 internal sealed record SalePlan(string Action, decimal FirstCost, SaleOutcome Outcome, SaleBranch[] Branches)
 {
     internal required Func<ForgeItem,CraftMethod?> FollowUp { get; init; }
+    internal CraftMethod? Start {get;init;}
+    internal bool Estimated {get;init;}
+    internal Func<ForgeItem,int,decimal,CraftMethod?>? ContinueWith {get;init;}
+    internal bool Matches(CraftMethod m)=>Start==m || Start==null && Action==m.Label ||
+        m.Currency=="Vaal Orb" && Start?.Currency==m.Currency && Start.Omen==m.Omen;
 }
 internal sealed record SaleReport(SalePlan[] Plans, string[] Missing, int OverBudget)
 {
     internal SalePlan? Best => Plans.FirstOrDefault(p=>p.Outcome.Score>1e-8);
+    internal bool Limited {get;init;}
+    internal int Depth {get;init;}
 }
 
 // Finite-horizon stochastic control. Each first action competes with selling now.

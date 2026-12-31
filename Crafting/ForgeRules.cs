@@ -8,6 +8,7 @@ internal sealed record ForgeMod(string Id,bool Prefix,string Text,int? Value,int
 {
     public int? MarkFloor { get; init; }
     public bool Fractured { get; init; }
+    public bool LockedOriginal { get; init; }
     public bool Desecrated { get; init; }
 }
 internal sealed record ForgeItem(string Rarity,ForgeMod[] Mods)
@@ -34,8 +35,7 @@ internal sealed partial class ForgeRules(ForgeItem initial,SaleFamily[] families
         .SelectMany(m=>m.Materials).Concat(SpecialMaterials()).Distinct();
     private readonly Dictionary<string,SaleFamily> _byId=families.Concat(equipment?.Abyss ?? []).ToDictionary(x=>x.Id);
     private readonly CraftMethod[] _actions=BootActions.All.Where(m=>
-        m.Grants==null && !m.Reveals && !(m.Draws==4 && m.Side!=null) &&
-        m.Omen is not ("Omen of Light" or "Omen of Whittling"))
+        m.Grants==null && !m.Reveals && m.Omen!="Omen of Light")
         .Concat(grants.Select(g=>BootActions.Regal with {Currency=g.Currency,Grants=g.Family,Floor=g.Level})).ToArray();
 
     internal IEnumerable<CraftMethod> Choices(ForgeItem item)
@@ -55,8 +55,21 @@ internal sealed partial class ForgeRules(ForgeItem initial,SaleFamily[] families
         return Available(item,m).Any();
     }
 
-    private static ForgeMod[] Victims(ForgeItem item,CraftMethod m) =>
-        item.Mods.Where(x=>!x.Fractured && (m.Side==null || x.Prefix==(m.Side=="prefix"))).ToArray();
+    private ForgeMod[] Victims(ForgeItem item,CraftMethod m)
+    {
+        var candidates=item.Mods.Where(x=>!x.Fractured && (m.Side==null || x.Prefix==(m.Side=="prefix"))).ToArray();
+        if (m.Omen!="Omen of Whittling" || candidates.Length==0) return candidates;
+        int? Level(ForgeMod x)=>x.Desecrated ? 1 :
+            x.Tier is {} rank ? _byId[x.Id].Tiers.FirstOrDefault(t=>t.Rank==rank)?.Level : null;
+        var levels=candidates.Select(x=>(Mod:x,Level:Level(x))).ToArray();
+        if (levels.Any(x=>x.Level==null)) return [];
+        int? lowest=levels.Min(x=>x.Level);
+        return levels.Where(x=>x.Level==lowest).Select(x=>x.Mod).ToArray();
+    }
+
+    // Alchemy omens fill three slots on the chosen side and one on the other.
+    private static CraftMethod DrawStep(CraftMethod m,int remaining) =>
+        m.Draws==4 && remaining==1 && m.Side!=null ? m with {Side=m.Side=="prefix" ? "suffix" : "prefix"} : m;
 
     private IEnumerable<SaleFamily> Available(ForgeItem item,CraftMethod method,SaleFamily[]? source=null)
     {
@@ -127,7 +140,7 @@ internal sealed partial class ForgeRules(ForgeItem initial,SaleFamily[] families
         }
         for (int i=0;i<method.Draws;i++)
         {
-            if (Draw(result,method,random) is not {} added) return null;
+            if (Draw(result,DrawStep(method,method.Draws-i),random) is not {} added) return null;
             result=result with {Mods=[..result.Mods,added]};
         }
         return result;

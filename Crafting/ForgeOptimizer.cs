@@ -1,0 +1,416 @@
+namespace Poe2BuildSync.Crafting;
+
+internal sealed partial class ForgeRules
+{
+    // One policy per first purchase. Free bench and reveal decisions do not
+    // consume a paid step. Prices are compared to selling the original once.
+    internal SaleReport Optimize(SaleScenario sale,CancellationToken cancel=default) =>
+        new PolicySearch(this,sale,cancel).Solve();
+
+    internal ForgeTrial RepeatPolicy(SalePlan plan,SaleScenario sale,int count,int seed,CancellationToken cancel)
+    {
+        var rng=new Random(seed);
+        int hit=0,blocked=0;
+        for (int i=0;i<count;i++)
+        {
+            cancel.ThrowIfCancellationRequested();
+            ForgeItem? current=Initial;
+            int paid=0;
+            decimal spent=0;
+            for (var m=plan.Start;m!=null;m=plan.ContinueWith?.Invoke(current,paid,spent))
+            {
+                if (m.Process is not (ForgeProcess.Reveal or ForgeProcess.Reforge))
+                {
+                    spent+=m.Materials.Sum(name=>sale.Costs[name]);
+                    if (++paid>sale.Depth || spent>sale.Budget) { current=null; break; }
+                }
+                current=Apply(current,m,rng);
+                if (current==null || current.Corruption!=null) break;
+            }
+            if (current==null) blocked++;
+            else if (current.Rarity=="Rare" && current.Hits(sale.Target.Id,sale.Minimum)) hit++;
+        }
+        return new(hit,blocked,count);
+    }
+
+    private sealed class PolicySearch(ForgeRules rules,SaleScenario sale,CancellationToken cancel)
+    {
+        private sealed record Transition(ForgeItem Item,double Probability,string Outcome,ForgeProcess? Vaal=null);
+        private sealed record Move(CraftMethod Method,decimal Cost,Transition[] Results);
+        private readonly record struct End(bool Hit,decimal Price,decimal Cost);
+        private sealed record Policy(Move? Move,Dictionary<End,double> Ends)
+        {
+            internal double Value {get;}=Ends.Sum(x=>x.Value*(double)(x.Key.Price-x.Key.Cost));
+        }
+        private readonly record struct State(string Shape,int Depth,decimal Credit);
+        private readonly Dictionary<State,Policy> _best=[];
+        private readonly Dictionary<string,Move[]> _moves=[];
+        private readonly HashSet<string> _missing=[];
+        private readonly Dictionary<(string Shape,string? Side,int Floor,string? Grant), (ForgeMod Mod,double P)[]> _rolls=[];
+        private readonly Dictionary<(string Shape,WellState Well), (ForgeMod Mod,double P)[]> _offers=[];
+        private readonly Dictionary<string,int> _original=rules.Initial.Mods.Select((x,i)=>(x.Id,i)).ToDictionary(x=>x.Id,x=>x.i);
+        private readonly Dictionary<string,bool> _blocks=rules._byId.Values.ToDictionary(x=>x.Id,
+            x=>x.Groups.Intersect(sale.Target.Groups).Any());
+        private readonly HashSet<string> _retained=sale.Retained.ToHashSet();
+        private int _over;
+        private int _horizon;
+        private sealed class SearchLimitReached : Exception;
+        private readonly Dictionary<State,CraftMethod> _policy=[];
+
+        private bool Success(ForgeItem item)=>item.Rarity=="Rare" && item.Hits(sale.Target.Id,sale.Minimum);
+        private bool Original(ForgeMod m)=>_original.TryGetValue(m.Id,out var i) && (m.LockedOriginal || ReferenceEquals(m,rules.Initial.Mods[i]));
+        private decimal Resale(ForgeItem item,ForgeProcess? vaal=null)
+        {
+            if (vaal is {} kind && sale.Corruption.TryGetValue(kind,out var price)) return price;
+            if (!Success(item)) return sale.Salvage;
+            if (_retained.Count!=0 && item.Mods.Count(m=>Original(m) && _retained.Contains(m.Id))!=_retained.Count)
+                return sale.LostHit ?? sale.Salvage;
+            return sale.Hit;
+        }
+
+        // Preserve original identities, slot types, target locks and tiers,
+        // fractures and mark grades. Collapse unrelated new rolls by side.
+        // On small pools, keep each family distinct for exact continuations.
+        private string Role(ForgeMod m)
+        {
+            string f=Original(m) ? "i"+_original[m.Id] :
+                m.Id==sale.Target.Id ? (m.Value>=sale.Minimum ? "hit" : "low") :
+                rules._byId.Count<=9 ? "f"+m.Id : _blocks[m.Id] ? "block" : "other";
+            return (m.Prefix ? "p" : "s")+f+(m.Fractured ? "!" : m.Desecrated ? "~" :
+                m.MarkFloor is {} floor ? ":"+floor : "");
+        }
+        private string Shape(ForgeItem item)
+        {
+            string key=item.Rarity+string.Join("|",item.Mods.Select(Role).Order(StringComparer.Ordinal));
+            if (item.Well is {} w)
+                key+=$"/{w.Side}/{w.Floor}/{w.Rerolled}/"+(item.Offers.Any(Target) ? "hit" : "miss");
+            return key;
+        }
+        private ForgeMod Pick(ForgeMod[] offers)=>offers.OrderByDescending(x=>x.Id==sale.Target.Id && x.Value>=sale.Minimum)
+            .ThenBy(x=>_blocks[x.Id]).First();
+        private State Key(ForgeItem item,int depth,decimal credit)=>new(Shape(item),depth,
+            sale.Budget>=10_000_000_000m ? decimal.MaxValue : credit);
+        private static int Steps(CraftMethod m)=>m.Process is ForgeProcess.Reveal or ForgeProcess.Reforge ? 0 : 1;
+        private static bool Preview(CraftMethod m)=>m.Process is ForgeProcess.Enchant or ForgeProcess.CorruptOnly
+            or ForgeProcess.Reroll or ForgeProcess.Socket;
+
+        private Move[] Moves(ForgeItem item,string key)
+        {
+            if (_moves.TryGetValue(key,out var found)) return found;
+            var moves=new List<Move>();
+            foreach (var m in rules.Choices(item))
+            {
+                cancel.ThrowIfCancellationRequested();
+                if (Preview(m)) continue;
+                decimal cost=0;
+                bool known=true;
+                if (Steps(m)>0)
+                    foreach (var name in m.Materials)
+                        if (sale.Costs.TryGetValue(name,out var price) && price>0) cost+=price;
+                        else { _missing.Add(name); known=false; }
+                if (!known || cost>sale.Budget)
+                {
+                    if (known && item==rules.Initial) _over++;
+                    continue;
+                }
+                var results=Outcomes(item,m).ToArray();
+                if (results.Length==0 || Math.Abs(results.Sum(t=>t.Probability)-1)>1e-7) continue;
+                moves.Add(new(m,cost,results));
+            }
+            return _moves[key]=moves.ToArray();
+        }
+
+        private Policy Stop(ForgeItem item,ForgeProcess? vaal=null)=>
+            new(null,new(){{new(Success(item),Resale(item,vaal),0),1}});
+
+        private Policy Best(ForgeItem item,int depth,decimal credit)
+        {
+            cancel.ThrowIfCancellationRequested();
+            bool pending=item.Well!=null || item.Mods.Any(x=>x.MarkFloor!=null);
+            if (!pending && (depth==0 || credit==0 || Success(item) && !sale.Corruption.Values.Any(v=>v>Resale(item))))
+                return Stop(item);
+            if (pending && (depth==0 || credit==0))
+            {
+                // A last-step bone or mark always includes its free result. Avoid
+                // generating any paid alternatives at this terminal boundary.
+                var finish=rules.Choices(item).First(m=>Steps(m)==0);
+                return Evaluate(new(finish,0,Outcomes(item,finish).ToArray()),depth,credit,null);
+            }
+            var key=Key(item,depth,credit);
+            if (_best.TryGetValue(key,out var cached)) return cached;
+            if (_best.Count>=6000 || _moves.Count>=1800) throw new SearchLimitReached();
+            var best=pending ? null : Stop(item);
+            foreach (var move in Moves(item,key.Shape))
+            {
+                if (move.Cost>credit || Steps(move.Method)>depth) continue;
+                var plan=Evaluate(move,depth,credit,null);
+                if (best==null || plan.Value>best.Value+1e-9) best=plan;
+            }
+            return _best[key]=best ?? Stop(item);
+        }
+
+        private Policy Evaluate(Move move,int depth,decimal credit,Dictionary<(string,string),double>? branches)
+        {
+            var ends=new Dictionary<End,double>();
+            foreach (var t in move.Results)
+            {
+                var policy=t.Vaal!=null ? Stop(t.Item,t.Vaal) :
+                    Best(t.Item,depth-Steps(move.Method),credit-move.Cost);
+                foreach (var (end,p) in policy.Ends)
+                {
+                    var terminal=end with {Cost=end.Cost+move.Cost};
+                    ends[terminal]=ends.GetValueOrDefault(terminal)+t.Probability*p;
+                }
+                if (branches!=null)
+                {
+                    var next=policy.Move?.Method.Label ?? (Success(t.Item) ? "Sell at target" : "Stop");
+                    var key=(t.Outcome,next);
+                    branches[key]=branches.GetValueOrDefault(key)+t.Probability;
+                }
+            }
+            return new(move,ends);
+        }
+
+        // Translate representative roll IDs back to the actual virtual item.
+        // This lookup is read-only and can also drive the 1,000-trial control.
+        private CraftMethod? Continue(ForgeItem item,int paid,decimal spend)
+        {
+            if (item.Corruption!=null) return null;
+            var state=Key(item,_horizon-paid,sale.Budget-spend);
+            var method=_policy.GetValueOrDefault(state);
+            if (item.Well!=null && method?.Process!=ForgeProcess.Echoes)
+            {
+                var pick=Pick(item.Offers);
+                return rules.Choices(item).First(x=>x.MarkedId==pick.Id);
+            }
+            if (method==null) return rules.Choices(item).FirstOrDefault(x=>x.Process==ForgeProcess.Reforge);
+            var choices=rules.Choices(item);
+            if (method.Process==ForgeProcess.Mark)
+            {
+                var match=choices.FirstOrDefault(x=>x.Currency==method.Currency && x.MarkedId==method.MarkedId);
+                if (match!=null) return match;
+                return choices.FirstOrDefault(x=>x.Currency==method.Currency && x.Side==method.Side &&
+                    x.MarkedId!=null && !_retained.Contains(x.MarkedId));
+            }
+            return choices.FirstOrDefault(x=>x==method);
+        }
+
+        internal SaleReport Solve()
+        {
+            if (sale.Depth is <1 or >6 || sale.Budget<0 || sale.Sell<0 || sale.Hit<=0 ||
+                sale.Salvage<0 || sale.Salvage>sale.Sell || sale.LostHit<0 || sale.Corruption.Values.Any(x=>x<0))
+                throw new ArgumentException("Check step limit, budget and sale prices.");
+            // Iterative deepening keeps the comparison fair. If a later
+            // layer exceeds the state budget, discard that entire layer.
+            SalePlan[] completed=[];
+            for (int depth=1;depth<=sale.Depth;depth++)
+            {
+                try { completed=Compare(depth); }
+                catch (SearchLimitReached) when (depth>1) { break; }
+                _horizon=depth;
+            }
+            foreach (var (key,policy) in _best)
+                if (policy.Move!=null && key.Depth<_horizon) _policy[key]=policy.Move.Method;
+            _moves.Clear();
+            _rolls.Clear();
+            _offers.Clear();
+            _best.Clear();
+            return new(completed,_missing.Order().ToArray(),_over){Limited=_horizon<sale.Depth,Depth=_horizon};
+        }
+
+        private SalePlan[] Compare(int depth)
+        {
+            var plans=new List<SalePlan>();
+            foreach (var move in Moves(rules.Initial,Shape(rules.Initial)))
+            {
+                var branches=new Dictionary<(string,string),double>();
+                var result=Evaluate(move,depth,sale.Budget,branches);
+                double net=result.Value-(double)sale.Sell;
+                var outcome=new SaleOutcome(result.Ends.Sum(x=>x.Key.Hit ? x.Value : 0),
+                    result.Ends.Sum(x=>x.Value*(double)x.Key.Cost),net,
+                    result.Ends.Sum(x=>x.Key.Price-x.Key.Cost<sale.Sell ? x.Value : 0),
+                    (double)result.Ends.Keys.Min(x=>x.Price-x.Cost-sale.Sell),net);
+                plans.Add(new(move.Method.Label,move.Cost,outcome,
+                    branches.Select(b=>new SaleBranch(b.Key.Item1,b.Key.Item2,b.Value)).OrderByDescending(x=>x.Chance).ToArray())
+                    {Start=move.Method,Estimated=true,FollowUp=item=>Continue(item,1,move.Cost),ContinueWith=Continue});
+            }
+            return plans.OrderByDescending(p=>p.Outcome.Score).ThenBy(p=>p.Outcome.Loss)
+                .ThenBy(p=>p.Outcome.Spend).ToArray();
+        }
+
+        private bool Target(ForgeMod m)=>m.Id==sale.Target.Id && m.Value>=sale.Minimum;
+
+        private (ForgeMod Mod,double P)[] Rolls(ForgeItem item,CraftMethod m)
+        {
+            var key=(string.Join(',',item.Mods.Select(x=>x.Id).Order())+":"+item.Rarity,m.Side,m.Floor,m.Grants);
+            if (_rolls.TryGetValue(key,out var rows)) return rows;
+            var groups=new Dictionary<string,(ForgeMod Mod,double Weight,double Largest)>();
+            double total=0;
+            void Add(ForgeMod mod,double weight)
+            {
+                if (weight<=0) return;
+                var role=Role(mod);
+                var prev=groups.GetValueOrDefault(role);
+                groups[role]=(prev.Largest>=weight ? prev.Mod : mod,prev.Weight+weight,Math.Max(prev.Largest,weight));
+                total+=weight;
+            }
+            foreach (var (family,row) in rules.Pool(item,m))
+            {
+                var mod=new ForgeMod(family.Id,family.Prefix,family.Text,row.Low,row.Rank);
+                if (family.Id==sale.Target.Id && row.Low<sale.Minimum && row.High>=sale.Minimum)
+                {
+                    double p=(row.High.Value-sale.Minimum+1d)/(row.High.Value-row.Low.Value+1d);
+                    Add(mod with {Value=sale.Minimum},row.Weight*p);
+                    Add(mod,row.Weight*(1-p));
+                }
+                else Add(mod,row.Weight);
+            }
+            return _rolls[key]=groups.Values.Select(x=>(x.Mod,x.Weight/total)).ToArray();
+        }
+
+        private IEnumerable<Transition> Draws(ForgeItem item,CraftMethod m,int count, ForgeMod[]? marks=null)
+        {
+            cancel.ThrowIfCancellationRequested();
+            if (marks!=null)
+            {
+                var mark=marks[^count];
+                m=BootActions.Exalt with {Side=mark.Prefix ? "prefix" : "suffix",Floor=mark.MarkFloor!.Value};
+            }
+            foreach (var (mod,p) in Rolls(item,DrawStep(m,count)))
+            {
+                var next=item with {Mods=[..item.Mods,marks==null ? mod : mod with {Fractured=true}]};
+                if (count==1) yield return new(next,p,next.Hits(sale.Target.Id,sale.Minimum) ? "Target rolled" :
+                    mod.Prefix ? "Other prefix" : "Other suffix");
+                else foreach (var t in Draws(next,m,count-1,marks)) yield return t with {Probability=t.Probability*p};
+            }
+        }
+
+        private IEnumerable<ForgeItem> Remove(ForgeItem item,CraftMethod m,int count)
+        {
+            if (count==0) { yield return item; yield break; }
+            var victims=rules.Victims(item,m);
+            for (int mask=1;mask<(1<<victims.Length);mask++)
+            {
+                if (System.Numerics.BitOperations.PopCount((uint)mask)!=count) continue;
+                var lost=victims.Where((_,i)=>(mask & (1<<i))!=0);
+                yield return item with {Mods=item.Mods.Except(lost).ToArray()};
+            }
+        }
+
+        // Draw up to three distinct families, then choose the target when offered.
+        private (ForgeMod Mod,double P)[] Offers(ForgeItem item,WellState well)
+        {
+            var key=(Shape(item with {Well=null,Offers=[]}),well);
+            if (_offers.TryGetValue(key,out var cached)) return cached;
+            var natural=rules.WellFamilies(item,well,false);
+            var special=rules.WellFamilies(item,well,true);
+            var all=special.Concat(natural).ToArray();
+            if (all.Length==0) return [];
+            var goal=all.FirstOrDefault(x=>x.Family.Id==sale.Target.Id);
+            double hit=0;
+            if (goal.Family!=null)
+            {
+                var exclusive=special.Contains(goal);
+                var pool=exclusive ? special : natural;
+                double total=pool.Sum(x=>x.Weight);
+                double first=goal.Weight/total,second=0,third=0;
+                foreach (var a in pool.Where(x=>x.Family!=goal.Family))
+                {
+                    second+=a.Weight/total*goal.Weight/(total-a.Weight);
+                    if (exclusive || special.Length==0)
+                        foreach (var b in pool.Where(x=>x.Family!=goal.Family && x.Family!=a.Family))
+                            third+=a.Weight/total*b.Weight/(total-a.Weight)*goal.Weight/(total-a.Weight-b.Weight);
+                }
+                for (int i=0;i<WellMix.Length;i++)
+                {
+                    int take=Math.Min(special.Length,i+1);
+                    int n=exclusive ? take : Math.Min(natural.Length,3-take);
+                    hit+=WellMix[i]*(n switch {1=>first,2=>first+second,3=>first+second+third,_=>0});
+                }
+                hit*=goal.Rows.Sum(t=>t.Low>=sale.Minimum ? t.Weight :
+                    t.High>=sale.Minimum && t.Low!=null ? t.Weight*(t.High.Value-sale.Minimum+1d)/(t.High.Value-t.Low.Value+1d) : 0d)/goal.Weight;
+            }
+            var offers=new List<(ForgeMod,double)>();
+            if (hit>0)
+                offers.Add((new ForgeMod(sale.Target.Id,sale.Target.Prefix,sale.Target.Text,sale.Minimum){Desecrated=true},hit));
+            if (hit<1-1e-12)
+            {
+                var other=all.OrderBy(x=>_blocks[x.Family.Id]).First();
+                var f=other.Family;
+                offers.Add((new ForgeMod(f.Id,f.Prefix,f.Text,other.Rows.Min(r=>r.Low)){Desecrated=true},1-hit));
+            }
+            return _offers[key]=offers.ToArray();
+        }
+
+        private IEnumerable<Transition> Well(ForgeItem item,CraftMethod m)
+        {
+            var bases=Remove(item,m,m.Removes ? 1 : 0).ToArray();
+            foreach (var basis in bases)
+            {
+                WellState[] wells=item.Well is {} w ? [w with {Rerolled=true}] :
+                    new[]{"prefix","suffix"}.Where(s=>(m.Side==null || s==m.Side) &&
+                        basis.Count(s=="prefix")<3 && rules.WellPool(basis,s).Any()).Select(s=>new WellState(s,m.Floor)).ToArray();
+                foreach (var well in wells)
+                    foreach (var (mod,p) in Offers(basis,well))
+                        yield return new(basis with {Well=well,Offers=[mod]},p/bases.Length/wells.Length,
+                            Target(mod) ? "Target offered" : "Other offers");
+            }
+        }
+
+        private IEnumerable<Transition> Vaal(ForgeItem item,CraftMethod m)
+        {
+            var table=rules.VaalTable(item,m);
+            foreach (var kind in table)
+            {
+                if (kind!=ForgeProcess.Reroll)
+                {
+                    yield return new(item,1d/table.Length,kind switch {ForgeProcess.Socket=>"Socket",
+                        ForgeProcess.Enchant=>"Enchantment",_=>"No change"},kind);
+                    continue;
+                }
+                // Vaal is terminal, so only target presence and resale matter after the reroll.
+                var results=new Dictionary<(bool,decimal),Transition>();
+                for (int i=1;i<=3;i++)
+                {
+                    int n=Math.Min(i,rules.Victims(item,m).Length);
+                    var bases=Remove(item,m,n).ToArray();
+                    foreach (var basis in bases)
+                        foreach (var t in Draws(basis,m,n))
+                        {
+                            var key=(Success(t.Item),Resale(t.Item,kind));
+                            double p=t.Probability/(3*table.Length*bases.Length);
+                            results[key]=new(t.Item,(results.GetValueOrDefault(key)?.Probability ?? 0)+p,"Reroll",kind);
+                        }
+                }
+                foreach (var t in results.Values) yield return t;
+            }
+        }
+
+        private IEnumerable<Transition> Outcomes(ForgeItem item,CraftMethod m)
+        {
+            switch (m.Process)
+            {
+                case ForgeProcess.Fracture:
+                    var eligible=item.Mods.Where(x=>!x.Desecrated).ToArray();
+                    return eligible.Select(x=>new Transition(rules.Lock(item,x),1d/eligible.Length,"Locked "+x.Text));
+                case ForgeProcess.Vaal: return Vaal(item,m);
+                case ForgeProcess.Desecrate:
+                case ForgeProcess.Echoes: return Well(item,m);
+                case ForgeProcess.Reforge:
+                    var marks=item.Mods.Where(x=>x.MarkFloor!=null).ToArray();
+                    return Draws(item with {Mods=item.Mods.Except(marks).ToArray()},BootActions.Exalt,marks.Length,marks);
+                case ForgeProcess.Standard:
+                    var next=item with {Rarity=m.To};
+                    if (!m.Removes) return Draws(next,m,m.Draws);
+                    var bases=Remove(next,m,m.Draws).ToArray();
+                    if (!m.Replaces) return bases.Select(b=>new Transition(b,1d/bases.Length,"Modifier removed"));
+                    return bases.SelectMany(b=>Draws(b,BootActions.Exalt with {Floor=m.Floor},1)
+                        .Select(t=>t with {Probability=t.Probability/bases.Length}));
+                default:
+                    var after=rules.ApplySpecial(item,m,new Random(0));
+                    return after==null ? [] : [new(after,1,m.Process switch
+                        {ForgeProcess.Mark=>"Marked",ForgeProcess.Light=>"Desecration removed",_=>"Revealed"})];
+            }
+        }
+    }
+}

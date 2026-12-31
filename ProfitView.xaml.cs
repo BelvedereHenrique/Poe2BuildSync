@@ -34,7 +34,7 @@ public partial class ProfitView : UserControl
     private bool _binding,_sample;
     private readonly Dictionary<string,TextBox> _prices=new();
     private readonly List<(PriceFilter Filter,CheckBox Check,TextBox? Box)> _filters=[];
-    private const string Model="One positive, single-value modifier on a rare item. Up to two actions using Transmutation, Augmentation, Regal, Exalted, their graded versions, single-result essences, selected omens or a four-roll Alchemy. Group conflicts and side limits apply. No removals, desecration, corruption, stacked omens or finishing steps. Other rolls share the same assumed resale value. Weights are community estimates.";
+    private const string Model="Waymark compares priced sandbox actions within the step and spending limits. Craft of Exile supplies modifier weights, the Well offer mix and Vaal outcomes. Estimates group similar rolls. Vaal cards share one forecast per omen choice. Checked modifiers count toward the sale price. Adjust special resale estimates above.";
     private sealed record Threshold(SaleTier Row)
     {
         public override string ToString() => $"At least {Row.Low}   ·   roll {Row.Low}–{Row.High}   ·   iLvl {Row.Level}";
@@ -44,7 +44,10 @@ public partial class ProfitView : UserControl
     {
         InitializeComponent();
         IsVisibleChanged+=(_,_)=>{ if (!IsVisible) Abort(); };
-        foreach (var box in new[]{Sell,Hit,Miss,Budget}) box.TextChanged+=PriceChanged;
+        foreach (var box in new[]{Sell,Hit,Miss,Budget,LostHit,VaalUnchanged,VaalReroll,VaalEnchant,VaalSocket}) box.TextChanged+=PriceChanged;
+        Depth.ItemsSource=new[]{1,2,3,4,5,6};
+        Depth.SelectedItem=3;
+        Depth.SelectionChanged+=PriceChanged;
         foreach (var box in new[]{MinLevel,MaxLevel,Sellers}) box.TextChanged+=FilterChanged;
     }
 
@@ -159,7 +162,7 @@ public partial class ProfitView : UserControl
             }
         }
         token.ThrowIfCancellationRequested();
-        if (basis.Pool is {} pool && (pool.Targets.Length==0 || pool.Families.Length>64))
+        if (basis.Pool is {} pool && pool.Targets.Length==0)
             basis=basis with {Pool=null,Note="No supported numeric targets on the available sides."};
         if (draft!=null && basis.Sandbox==null && draft.Steps.Length>0)
             throw new InvalidOperationException("Could not restore the sandbox. "+basis.Note);
@@ -213,6 +216,8 @@ public partial class ProfitView : UserControl
             _item=item;
             _base=basis;
             _tree=tree;
+            _choices=[];
+            _suggested=null;
             _draftId=draft?.Id ?? Guid.NewGuid();
             _forecast=null;
             _scenario=null;
@@ -251,6 +256,9 @@ public partial class ProfitView : UserControl
             Hit.Text=sample ? "70" : "";
             Miss.Text=sample ? "2" : "0";
             Budget.Text=draft?.Budget ?? "";
+            Depth.SelectedItem=3;
+            foreach (var box in new[]{LostHit,VaalUnchanged,VaalReroll,VaalEnchant,VaalSocket}) box.Clear();
+            ScenarioOptions.IsExpanded=false;
             Coverage.Text=sample ? "Illustrative pool. Try lowering On hit to 20 Ex, then recalculate." : Model;
             Limits.IsExpanded=false;
             _filters.Clear();
@@ -328,6 +336,8 @@ public partial class ProfitView : UserControl
     }
 
     private static string Format(decimal amount)=>amount.ToString("0.########",CultureInfo.InvariantCulture);
+    private static string DisplayCost(decimal amount)=>amount is >0 and <0.001m ? "<0.001" :
+        amount.ToString(amount<1 ? "0.###" : "0.##",CultureInfo.InvariantCulture);
     private void SetCosts(ExchangeHour? rates)
     {
         foreach (var (key,box) in _prices)
@@ -342,6 +352,7 @@ public partial class ProfitView : UserControl
                 "Lesser Essence of the Body" or "Lesser Essence of the Mind"=>2,
                 "Regal Orb"=>1, "Orb of Augmentation"=>0.2m,
                 "Omen of Sinistral Coronation" or "Omen of Dextral Coronation"=>1,
+                "Fracturing Orb"=>7, "Omen of Whittling"=>12,
                 "Auric Gold"=>3, "Eternal Gold"=>8, "Vaal Orb"=>1,"Omen of Corruption"=>12,
                 "Preserved Collarbone"=>2, "Ancient Collarbone"=>10,
                 "Omen of Dextral Necromancy" or "Omen of Sinistral Necromancy"=>4,
@@ -368,16 +379,18 @@ public partial class ProfitView : UserControl
         Evidence.Children.Clear();
         _forecast=null;
         _scenario=null;
+        RefreshAdvice();
         Trials.Children.Clear();
         SaveDraft();
         if (!_sample) { Sell.Clear(); Hit.Clear(); }
         Status.Text=_sample ? "Recalculate with the new target." : "Filters changed. Check market again or enter your estimates.";
     }
-    private void PriceChanged(object sender,TextChangedEventArgs e)
+    private void PriceChanged(object sender,RoutedEventArgs e)
     {
         if (_binding || _base==null || _work!=null) return;
         _forecast=null;
         _scenario=null;
+        RefreshAdvice();
         Trials.Children.Clear();
         if (!_sample) Origin.Text="Virtual rolls only   ·   Check your price assumptions";
         if (sender==Budget) SaveDraft();

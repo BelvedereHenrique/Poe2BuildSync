@@ -17,7 +17,7 @@ public partial class ProfitView
     private readonly SemaphoreSlim _artSlots=new(4);
 
     private sealed record MaterialOption(CraftMethod Action,string Title,string Effect,string Price,Brush Tone,
-        ImageSource Artwork,ImageSource? SecondArtwork,int? Rank,Brush TierTone)
+        ImageSource Artwork,ImageSource? SecondArtwork,int? Rank,Brush TierTone,bool Suggested)
     {
         public string Primary=>Action.Omen ?? Action.Currency;
         public string? Secondary=>Action.Omen==null ? null : Action.Currency;
@@ -27,7 +27,7 @@ public partial class ProfitView
             Secondary!=null ? Secondary+"  ·  "+Price :
             Action.Grants==null && Action.Floor>0 ? $"{Price}  ·  Prefers mod level {Action.Floor}+" : Price;
         public string Summary=>Action.Label+"   ·   "+Price;
-        public string Label=>Primary+"   ·   "+Tier+Effect+"   ·   "+Detail;
+        public string Label=>(Suggested ? "Waymark suggestion   ·   " : "")+Primary+"   ·   "+Tier+Effect+"   ·   "+Detail;
     }
 
     private void MaterialColumns_Changed(object sender,SizeChangedEventArgs e) =>
@@ -36,6 +36,7 @@ public partial class ProfitView
     private RadioButton Category(CraftMethod m)=>m.Process switch
     {
         ForgeProcess.Mark or ForgeProcess.Reforge=>Forgemark,
+        ForgeProcess.Fracture=>Orbs,
         ForgeProcess.Desecrate or ForgeProcess.Reveal or ForgeProcess.Echoes or ForgeProcess.Light=>Desecrate,
         ForgeProcess.Standard=>m.Omen!=null ? Omens : m.Grants!=null ? Essences : Orbs,
         _=>Corrupt
@@ -47,7 +48,7 @@ public partial class ProfitView
 
     private void RemoveOmen_Click(object sender,RoutedEventArgs e)
     {
-        if (WithoutOmen(Method.SelectedValue as CraftMethod) is {} plain) SelectMaterial(plain.Label);
+        if (WithoutOmen(Method.SelectedValue as CraftMethod) is {} plain) SelectMaterial(plain);
     }
 
     private void ShowChoices(CraftMethod[] choices,CraftMethod? selected)
@@ -76,10 +77,22 @@ public partial class ProfitView
     private void Category_Changed(object sender,RoutedEventArgs e)
     {
         if (_changingChoices || sender is not RadioButton tab) return;
-        var options=_choices.Where(m=>Category(m)==tab).ToArray();
-        var recommended=_tree?.Cursor<0 ? _forecast?.Best?.Action : null;
-        ShowCategory(tab,options.FirstOrDefault(m=>m.Label==recommended) ?? options.FirstOrDefault());
+        ShowCategory(tab,null);
         UpdateForecast();
+    }
+
+    private void Card_PreviewMouseLeftButtonDown(object sender,System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (sender is not ListBoxItem {IsSelected:true} card ||
+            ItemsControl.ItemsControlFromItemContainer(card)!=Method) return;
+        e.Handled=true;
+        card.Focus();
+        Method.SelectedIndex=-1;
+    }
+
+    private void UseAdvice_Click(object sender,RoutedEventArgs e)
+    {
+        if (_suggested!=null) SelectMaterial(_suggested);
     }
 
     private void RefreshMaterials()
@@ -89,12 +102,15 @@ public partial class ProfitView
         ShowCategory(tab,Method.SelectedValue as CraftMethod);
     }
 
-    private void SelectMaterial(string label)
+    private void SelectMaterial(CraftMethod choice)
     {
-        if (_choices.FirstOrDefault(m=>m.Label==label) is not {} choice) return;
+        if (!_choices.Contains(choice)) return;
         ShowCategory(Category(choice),choice);
         UpdateForecast();
         BenchScroll.ScrollToTop();
+        Method.UpdateLayout();
+        if (Method.ItemContainerGenerator.ContainerFromItem(Method.SelectedItem) is ListBoxItem card)
+            card.BringIntoView();
     }
 
     private void ShowCategory(RadioButton tab,CraftMethod? selected)
@@ -121,12 +137,17 @@ public partial class ProfitView
         switch (method.Process)
         {
             case ForgeProcess.Mark: return method.Mark!;
+            case ForgeProcess.Vaal: return "Roll a random Vaal outcome";
+            case ForgeProcess.Fracture: return "Lock a random modifier";
             case ForgeProcess.Desecrate: return (method.Removes ? "Replace a random " : "Add a ")+side;
             case ForgeProcess.Light: return "Remove the desecrated modifier";
             case ForgeProcess.Echoes: return "Reroll all choices once";
             case ForgeProcess.Standard: break;
             default: return method.Hint!;
         }
+        if (method.Omen=="Omen of Whittling") return "Replace a lowest-level modifier";
+        if (method.Draws==4 && method.Side!=null) return method.Side=="prefix" ?
+            "Roll 3 prefixes and 1 suffix" : "Roll 1 prefix and 3 suffixes";
         if (method.Replaces)
             return method.Side==null ? "Replaces a random modifier" : $"Removes a random {side}, then rolls a new modifier";
         if (method.Removes)
@@ -141,7 +162,7 @@ public partial class ProfitView
         if (choice.Omen=="Omen of Corruption") title=choice.Omen;
         if (choice.Process is ForgeProcess.Mark or ForgeProcess.Reveal)
             title+=(choice.Side=="prefix" ? "  ·  Prefix" : "  ·  Suffix");
-        string cost=Cost(choice) switch {0=>"Free",decimal price=>Format(price)+" Ex",_=>"Unpriced"};
+        string cost=Cost(choice) switch {0=>"Free",decimal price=>DisplayCost(price)+" Ex",_=>"Unpriced"};
         var preview=_base?.Sandbox?.PreviewGrant(choice);
         var rank=choice.Process switch
         {
@@ -157,7 +178,7 @@ public partial class ProfitView
         }
         return new(choice,title,preview?.Text ?? RollEffect(choice),cost,Ink(choice.Removes ? "DangerBrush":"TextBrush"),
             Art(choice.Omen ?? choice.Currency),choice.Omen==null ? null : Art(choice.Currency),
-            rank,TierInk(rank));
+            rank,TierInk(rank),_suggested==choice);
     }
 
     private async void MaterialArt_Loaded(object sender,RoutedEventArgs e)

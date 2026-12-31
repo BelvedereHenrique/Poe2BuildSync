@@ -37,6 +37,7 @@
       </Setter>
     </Style>
     <Style TargetType="ListBoxItem" x:Key="CraftChoice">
+      <EventSetter Event="PreviewMouseLeftButtonDown" Handler="Card_PreviewMouseLeftButtonDown"/>
       <Setter Property="Margin" Value="2"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="AutomationProperties.Name" Value="{Binding Label}"/>
@@ -47,7 +48,9 @@
             <Border x:Name="Face" BorderThickness="1" CornerRadius="3" Padding="6,4"
                     Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource LineBrush}">
               <Grid>
-                <ContentPresenter VerticalAlignment="Center"/>
+                <ContentPresenter x:Name="CardContent" VerticalAlignment="Center"/>
+                <Path x:Name="SuggestedStar" Visibility="Collapsed" Data="M7 0 L9 5 14 5 10 8.5 11 14 7 11 3 14 4 8.5 0 5 5 5Z"
+                      VerticalAlignment="Top" HorizontalAlignment="Right" Fill="{StaticResource GoldBrush}" IsHitTestVisible="False"/>
                 <Border x:Name="SelectionRail" Width="4" Margin="-6,-4,0,-4" HorizontalAlignment="Left"
                         Background="#92E6CD" CornerRadius="2,0,0,2" Visibility="Collapsed" IsHitTestVisible="False"/>
                 <Border x:Name="SelectedTick" Width="18" Height="18" HorizontalAlignment="Left" VerticalAlignment="Top"
@@ -60,6 +63,10 @@
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="BorderBrush" Value="{StaticResource GoldDimBrush}"/></Trigger>
+              <DataTrigger Binding="{Binding Suggested}" Value="True">
+                <Setter TargetName="SuggestedStar" Property="Visibility" Value="Visible"/>
+                <Setter TargetName="CardContent" Property="Margin" Value="0,0,17,0"/>
+              </DataTrigger>
               <Trigger Property="IsSelected" Value="True">
                 <Setter TargetName="Face" Property="Background" Value="#1B3934"/>
                 <Setter TargetName="Face" Property="BorderBrush" Value="#67BDA9"/>
@@ -183,6 +190,18 @@
           </ScrollViewer>
         </Border>
         <DockPanel Grid.Column="1">
+          <Border DockPanel.Dock="Top" x:Name="Advice" Background="#30281D" BorderThickness="3,0,0,0"
+                  BorderBrush="{StaticResource GoldBrush}" Padding="11,7" Margin="14,10,14,1">
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Content="Show" x:Name="UseAdvice" Click="UseAdvice_Click"
+                      VerticalAlignment="Center" Margin="8,0,0,0" ToolTip="Go to the suggested craft"/>
+              <StackPanel>
+                <TextBlock x:Name="AdviceLabel" FontSize="12" Foreground="{StaticResource GoldBrush}" FontWeight="SemiBold"/>
+                <TextBlock x:Name="AdviceTitle" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" MaxHeight="48"
+                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
+              </StackPanel>
+            </DockPanel>
+          </Border>
           <Border DockPanel.Dock="Bottom" BorderThickness="0,1,0,0" BorderBrush="{StaticResource LineBrush}" Padding="18,2,12,8">
             <StackPanel>
               <DockPanel Margin="0,5,0,6">
@@ -198,7 +217,6 @@
           </Border>
           <ScrollViewer x:Name="BenchScroll" VerticalScrollBarVisibility="Auto">
           <StackPanel Margin="20,12,18,10">
-            <TextBlock Text="Crafting sandbox" Style="{StaticResource Title}" FontSize="24"/>
             <TextBlock x:Name="Origin" Style="{StaticResource Note}" Margin="0,2,0,0"/>
             <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="0,8,0,9">
               <StackPanel>
@@ -304,6 +322,19 @@
                 <StackPanel><TextBlock Text="Budget" FontSize="13"/><TextBox x:Name="Budget" Tag="No cap" AutomationProperties.Name="Optional maximum spend in Ex"/></StackPanel>
               </UniformGrid>
               <TextBlock x:Name="PriceHint" Style="{StaticResource Note}"/>
+              <Expander x:Name="ScenarioOptions" Header="Special outcomes and search depth" Margin="0,2,0,6">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource Note}" Text="Optional resale estimates in Ex. A blank Vaal outcome pays the usual hit or miss price. A lost comparison modifier defaults to On miss."/>
+                  <UniformGrid Columns="3">
+                    <StackPanel Margin="0,3,7,3"><TextBlock Text="Lost modifier" FontSize="13"/><TextBox x:Name="LostHit" Tag="On miss" ToolTip="Sale on hitting the target after losing a checked comparison modifier"/></StackPanel>
+                    <StackPanel Margin="0,3,7,3"><TextBlock Text="Vaal · unchanged" FontSize="13"/><TextBox x:Name="VaalUnchanged" Tag="Auto"/></StackPanel>
+                    <StackPanel Margin="0,3,7,3"><TextBlock Text="Vaal · reroll" FontSize="13"/><TextBox x:Name="VaalReroll" Tag="Auto"/></StackPanel>
+                    <StackPanel Margin="0,3,7,3"><TextBlock Text="Vaal · enchant" FontSize="13"/><TextBox x:Name="VaalEnchant" Tag="Auto"/></StackPanel>
+                    <StackPanel Margin="0,3,7,3"><TextBlock Text="Vaal · socket" FontSize="13"/><TextBox x:Name="VaalSocket" Tag="Auto"/></StackPanel>
+                    <StackPanel Margin="0,3,7,3"><TextBlock Text="Paid steps" FontSize="13"/><ComboBox x:Name="Depth" Style="{DynamicResource Picker}" ToolTip="Maximum paid steps. Reforging and taking a Well offer cost no extra steps."/></StackPanel>
+                  </UniformGrid>
+                </StackPanel>
+              </Expander>
             </StackPanel>
             <StackPanel x:Name="Decision" Margin="0,8,0,0"/>
             <Expander x:Name="Rolls" Header="Explore roll odds" Margin="0,8,0,0" Expanded="Rolls_Expanded">

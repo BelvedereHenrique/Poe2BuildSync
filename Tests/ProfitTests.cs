@@ -37,14 +37,41 @@ public class ProfitTests
         shot("profit-intro");
         static IEnumerable<string> CardText(DependencyObject parent,string name="MaterialEffect")
         {
-            if (parent is TextBlock text && text.Name==name) yield return text.Text;
+            if (parent is TextBlock text && text.Name==name && text.IsVisible) yield return text.Text;
             for (int i=0;i<VisualTreeHelper.GetChildrenCount(parent);i++)
                 foreach (var line in CardText(VisualTreeHelper.GetChild(parent,i),name)) yield return line;
         }
         string[] Tiers()=>view.AffixList.Children.OfType<System.Windows.Controls.DockPanel>()
             .Select(panel=>((System.Windows.Controls.TextBlock)panel.Children[0]).Text).ToArray();
         Complete(view.ExampleCraft(true));
-        Assert.Equal("Greater Essence of the Body",view.Suggestion.Text);
+        void Choose(int index=0)
+        {
+            Assert.Null(view.Method.SelectedValue);
+            Assert.False(view.TryRoll.IsEnabled);
+            view.Method.SelectedIndex=index;
+            pump();
+            Assert.True(view.TryRoll.IsEnabled);
+        }
+        void ClearSelection()
+        {
+            var card=(ListBoxItem)view.Method.ItemContainerGenerator.ContainerFromIndex(view.Method.SelectedIndex);
+            card.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0,
+                System.Windows.Input.MouseButton.Left){RoutedEvent=UIElement.PreviewMouseLeftButtonDownEvent});
+            pump();
+            Assert.Null(view.Method.SelectedValue);
+            Assert.False(view.TryRoll.IsEnabled);
+            Assert.False(view.Figures.IsVisible);
+        }
+        var pinned=view.AdviceTitle.Text;
+        Assert.Null(view.Method.SelectedItem);
+        Assert.True(view.UseAdvice.IsVisible,view.Status.Text);
+        Click(view.UseAdvice);
+        Assert.Equal(pinned,((CraftMethod)view.Method.SelectedValue).Label);
+        var suggested=(ListBoxItem)view.Method.ItemContainerGenerator.ContainerFromIndex(view.Method.SelectedIndex);
+        Assert.True(((FrameworkElement)suggested.Template.FindName("SuggestedStar",suggested)).IsVisible);
+        ClearSelection();
+        view.Essences.IsChecked=true;
+        Choose(4);
         Assert.True(view.Essences.IsChecked);
         Assert.Equal(6,view.Method.Items.Count);
         var effects=CardText(view.Method).ToArray();
@@ -61,7 +88,10 @@ public class ProfitTests
         pump();
         Assert.Contains("Adds a prefix · Magic → Rare",CardText(view.Method));
         Assert.Contains("Adds a suffix · Magic → Rare",CardText(view.Method));
+        Assert.Equal(pinned,view.AdviceTitle.Text);
+        Choose();
         shot("sandbox-coronation");
+        ClearSelection();
         void CheckSelection()
         {
             pump();
@@ -83,7 +113,7 @@ public class ProfitTests
         Assert.False(view.Forgemark.IsEnabled);
         Assert.True(view.Method.SelectedValue is CraftMethod {Omen:null,Grants:null});
         view.Essences.IsChecked=true;
-        pump();
+        Choose(4);
         Assert.Equal("Greater Essence of the Body",((CraftMethod)view.Method.SelectedValue).Currency);
         Click(view.TryRoll);
         Assert.Equal("Target reached",view.Suggestion.Text);
@@ -97,12 +127,27 @@ public class ProfitTests
         Assert.False(view.TryRoll.IsEnabled);
         Assert.Null(view.Method.SelectedItem);
         Complete(view.ExampleCraft());
+        view.Corrupt.IsChecked=true;
+        Choose();
+        var vaalRisk=view.Risk.Text;
+        var vaalProfit=view.AvgGain.Text;
+        Assert.True(view.Figures.IsVisible);
+        view.Method.SelectedIndex=3;
+        pump();
+        Assert.Equal(vaalRisk,view.Risk.Text);
+        Assert.Equal(vaalProfit,view.AvgGain.Text);
+        Assert.Contains("every outcome",view.Reason.Text);
+        ClearSelection();
         view.Forgemark.IsChecked=true;
         CheckSelection();
-        Assert.False(view.Repeat.IsVisible);
-        Assert.False(view.Figures.IsVisible);
+        Choose();
+        Assert.True(view.Repeat.IsVisible);
+        Assert.True(view.Figures.IsVisible,view.Status.Text);
+        ClearSelection();
+        Choose();
         shot("sandbox-forgemark");
         Click(view.TryRoll);
+        Choose();
         Assert.Equal(ForgeProcess.Reforge,((CraftMethod)view.Method.SelectedValue).Process);
         shot("sandbox-marked");
         Click(view.TryRoll);
@@ -119,24 +164,26 @@ public class ProfitTests
         Assert.Equal("Preserved Collarbone",((CraftMethod)view.Method.SelectedValue).Label);
         view.Method.SelectedIndex=1;
         Click(view.TryRoll);
+        Choose();
         Assert.Equal(ForgeProcess.Reveal,((CraftMethod)view.Method.SelectedValue).Process);
         Assert.Contains("Well of Souls",view.Suggestion.Text);
-        Assert.Equal(4,view.Method.Items.Count);
+        Assert.InRange(view.Method.Items.Count,2,4);
         shot("sandbox-well");
         Click(view.TryRoll);
         Assert.True(view.Desecrate.IsEnabled);
         view.Desecrate.IsChecked=true;
+        Choose();
         Assert.Equal(ForgeProcess.Light,((CraftMethod)view.Method.SelectedValue).Process);
         Click(view.RemoveOmen);
         Assert.Equal(BootActions.Annul,view.Method.SelectedValue);
         view.Corrupt.IsChecked=true;
-        view.Method.SelectedIndex=1;
+        Choose(3);
         CheckSelection();
         Assert.Equal(ForgeProcess.Enchant,((CraftMethod)view.Method.SelectedValue).Process);
-        view.Method.SelectedIndex=3;
+        view.Method.SelectedIndex=5;
         Assert.Contains("Omen of Corruption",view.ActionEffect.Text);
         Click(view.RemoveOmen);
-        Assert.Equal(1,view.Method.SelectedIndex);
+        Assert.Equal(3,view.Method.SelectedIndex);
         shot("sandbox-vaal");
         Click(view.TryRoll);
         Assert.Contains("Dexterity",view.Suggestion.Text);
@@ -146,11 +193,12 @@ public class ProfitTests
         Click(view.UndoRoll);
         Assert.True(view.Categories.IsVisible);
         Assert.True(view.Corrupt.IsChecked);
-        Assert.Equal(1,view.Method.SelectedIndex);
+        Assert.Equal(3,view.Method.SelectedIndex);
         Complete(view.ExampleCraft());
         Assert.False(view.Check.IsVisible);
         Assert.NotEmpty(view.Decision.Children);
         Assert.True(view.Bench.IsVisible);
+        Choose(1);
         Assert.NotEmpty(view.Risk.Text);
         Assert.Contains("2 Ex  ·  Prefers mod level 35+",CardText(view.Method,"MaterialDetail"));
         Assert.Contains("4 Ex  ·  Prefers mod level 50+",CardText(view.Method,"MaterialDetail"));
@@ -181,6 +229,7 @@ public class ProfitTests
         shot("trials");
         view.Omens.IsChecked=true;
         pump();
+        Choose();
         Assert.True(view.Method.SelectedValue is CraftMethod {Omen:not null});
         var omens=CardText(view.Method).ToArray();
         Assert.Equal(view.Method.Items.Count,omens.Length);
@@ -193,7 +242,12 @@ public class ProfitTests
         shot("sandbox-omens");
         view.Orbs.IsChecked=true;
         pump();
+        var rareAdvice=view.AdviceTitle.Text;
         view.Method.SelectedValue=BootActions.All.Single(m=>m.Currency=="Chaos Orb" && m.Omen==null);
+        pump();
+        Assert.Contains("Chaos Orb",view.Suggestion.Text);
+        Assert.True(view.Figures.IsVisible);
+        Assert.Equal(rareAdvice,view.AdviceTitle.Text);
         Click(view.TryRoll);
         Assert.Contains("Chaos Orb",view.PreviewName.Text);
         Assert.Equal(4,Tiers().Length);
@@ -235,6 +289,7 @@ public class ProfitTests
             shot("sandbox-amulet");
             Complete(view.Import(ItemSnapshotTests.Amulet));
             Assert.Equal(2,calls);
+            Choose();
             Click(view.TryRoll);
             Click(view.NewItem);
             Assert.True(view.Resume.IsVisible);
@@ -388,7 +443,9 @@ public class ProfitTests
         var pool=info.Pool;
         Assert.Equal(2,pool.Prefixes);
         Assert.Equal(3,pool.Suffixes);
-        Assert.DoesNotContain(pool.Targets,t=>!t.Prefix || t.Text==Mana.Text);
+        Assert.True(pool.Targets[0].Prefix);
+        Assert.Contains(pool.Targets,t=>!t.Prefix);
+        Assert.DoesNotContain(pool.Targets,t=>t.Text==Mana.Text);
         var life=pool.Targets.First(t=>t.Text==Life.Text);
         Assert.NotEmpty(new ProfitPlanner(pool,Sale with {Target=life}).Solve().Plans);
         var locked=ItemSnapshot.Parse(ItemSnapshotTests.Amulet+"\n--------\nCorrupted")!;

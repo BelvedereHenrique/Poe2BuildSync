@@ -22,11 +22,12 @@ internal sealed record SaleGrant(string Currency, string Family, int Level);
 internal sealed record SalePool(string Base, string Rarity, int Prefixes, int Suffixes, int Limit,
     SaleFamily[] Families, SaleGrant[] Grants)
 {
-    internal SaleFamily[] Targets => Families.Where(f => (f.Prefix ? Prefixes : Suffixes) < Limit &&
+    internal SaleFamily[] Targets => Families.Where(f =>
         f.Text.Count(c=>c=='#') == 1 && f.Tiers.All(t => t.Low > 0) &&
         !f.Text.Contains("reduced",StringComparison.OrdinalIgnoreCase) &&
         !f.Text.Contains("less ",StringComparison.OrdinalIgnoreCase))
-        .OrderBy(f=>f.Text switch { "+# to maximum Life" => 0, "+# to maximum Energy Shield" => 1,
+        .OrderBy(f=>(f.Prefix ? Prefixes : Suffixes)>=Limit)
+        .ThenBy(f=>f.Text switch { "+# to maximum Life" => 0, "+# to maximum Energy Shield" => 1,
             "#% increased Movement Speed" => 2, _ => 3 }).ThenBy(f=>f.Text).ToArray();
 }
 
@@ -107,7 +108,7 @@ internal static class ProfitCatalog
             // an item one level short of T1 still rolls T2 as its best tier.
             int count=tiers.GetArrayLength();
             var rows=tiers.EnumerateArray().Select((t,i)=>(Tier:t,Rank:count-i))
-                .Where(x=>Number(x.Tier,"ilvl")<=item.Level)
+                .Where(x=>destination==abyss || Number(x.Tier,"ilvl")<=item.Level)
                 .Select(x=>ReadTier(x.Tier) with {Rank=x.Rank}).ToArray();
             if (rows.Length==0) continue;
             var groups=JsonSerializer.Deserialize<string[]>(Field(m,"modgroups"));
@@ -170,9 +171,7 @@ internal static class ProfitCatalog
             type.TryGetProperty("is_martial",out var martial) && martial.GetString()=="1",item.Level.Value,
             abyss.ToArray(),enchants.ToArray());
         var rules=new ForgeRules(new(item.Rarity,initial.ToArray()),natural,grants.ToArray(),equipment);
-        if (special)
-            return Unavailable("Fractured and desecrated rolls are included in the sandbox. Only the starting item is priced.") with {Sandbox=rules};
-        if (prefixes+suffixes==6 || pool.Count==0)
+        if (pool.Count==0)
             return Unavailable("No room for an addition. Try a removal or replacement in the sandbox.") with {Sandbox=rules};
         return new(name,new(name,item.Rarity,prefixes,suffixes,3,pool.ToArray(),grants.ToArray()),""){Sandbox=rules};
     }
