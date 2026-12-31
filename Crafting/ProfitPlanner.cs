@@ -1,5 +1,7 @@
 namespace Poe2BuildSync.Crafting;
 
+internal sealed record PricedRoll(SaleFamily Family,int Minimum,decimal Price);
+
 internal sealed record SaleScenario(SaleFamily Target, int Minimum, decimal Sell, decimal Hit,
     decimal Salvage, decimal Budget, IReadOnlyDictionary<string,decimal> Costs,bool Cautious=false)
 {
@@ -9,6 +11,9 @@ internal sealed record SaleScenario(SaleFamily Target, int Minimum, decimal Sell
     internal ForgeItem? Current {get;init;}
     internal string[] Retained {get;init;}=[];
     internal decimal? LostHit {get;init;}
+    internal PricedRoll[] Alternatives {get;init;}=[];
+    internal bool Reached(ForgeItem item)=>item.Rarity=="Rare" && (item.Hits(Target.Id,Minimum) ||
+        Alternatives.Any(q=>item.Hits(q.Family.Id,q.Minimum)));
     internal IReadOnlyDictionary<ForgeProcess,decimal> Corruption {get;init;}=new Dictionary<ForgeProcess,decimal>();
 }
 internal sealed record SaleOutcome(double Hit, double Spend, double Net, double Loss, double Worst, double Score)

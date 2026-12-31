@@ -16,6 +16,8 @@ internal enum PriceStatScope { Unknown, Local, Global }
 internal sealed record PriceFilter(string Label, string Group, string Field, object? Value, bool Default = false)
 {
     internal bool Numeric { get; init; }
+    // Only the profit planner sets this. Required item rolls stay in the AND group.
+    internal bool AnyUpgrade { get; init; }
     internal bool Perfect { get; init; }
     internal string? Source { get; init; }
     internal string? AffixSide { get; init; }
@@ -443,6 +445,7 @@ internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? Bas
         var query = new Dictionary<string, object?> { ["status"] = new { option = seller } };
         var groups = new Dictionary<string, Dictionary<string,object?>>();
         var modifiers = new List<object>();
+        var upgrades = new List<object>();
         var combined = new Dictionary<string,(string[] Ids,object? Range)>();
         var inputs=selected.ToArray();
         var unique = inputs.FirstOrDefault(f => f.Group == "identity" && f.Field == "name")?.Value as string;
@@ -497,12 +500,17 @@ internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? Bas
                     }
                     if (id==null && scoped && VerifiedTradeStats.EquivalentIds(stats,stat) is { Length: >1 } ids)
                     {
+                        if (filter.AnyUpgrade)
+                        {
+                            foreach (var alternative in ids) upgrades.Add(new { id=alternative, value });
+                            continue;
+                        }
                         combined[string.Join('|',ids)]=(ids,value);
                         continue;
                     }
                     if (string.IsNullOrEmpty(id))
                         throw new NotSupportedException($"No unambiguous trade filter for {filter.Label}. Clear that filter to search.");
-                    modifiers.Add(value == null ? (object)new { id } : new { id, value });
+                    (filter.AnyUpgrade ? upgrades : modifiers).Add(value == null ? (object)new { id } : new { id, value });
                 }
                 catch (NotSupportedException error)
                 {
@@ -524,6 +532,7 @@ internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? Bas
             else statGroups.Add(new { type="count",value=new { min=1 },filters=ids.Select(Bound).ToArray() });
         }
         if (count == 0) throw new NotSupportedException("Select at least one filter.");
+        if (upgrades.Count>0) statGroups.Add(new { type="count", value=new { min=1 }, filters=upgrades });
         if (!string.IsNullOrEmpty(currency)) groups["trade_filters"] = new() { ["price"] = new { option = currency } };
         query["filters"] = groups.ToDictionary(g => g.Key, g => new { filters = g.Value });
         if (modifiers.Count>0 || statGroups.Count==0) statGroups.Insert(0,new { type="and",filters=modifiers });

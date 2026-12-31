@@ -1,3 +1,4 @@
+using System.IO;
 using Poe2BuildSync.Crafting;
 using Xunit;
 
@@ -9,6 +10,63 @@ public class ForgeRouteTests
     private static readonly SaleFamily Life=Stat("Life"),Mana=Stat("Mana",8),Armour=Stat("Armour");
     private static readonly ForgeRules Rules=new(new("Rare",[]),[Life,Mana,Armour],[]);
     private static SaleScenario Sale=>new(Life,1,10,20,0,1,new Dictionary<string,decimal>{{"Exalted Orb",1}}){Depth=1};
+
+    [Fact]
+    public void AutomaticAdviceCountsOtherValuableRollsAndNeverStacksPrices()
+    {
+        var premium=Sale with {Hit=55};
+        var cheap=Sale with {Target=Mana,Hit=15};
+        var routes=ForgeRoutes.Evaluate(Rules,[cheap,premium],default,combine:true);
+        var conservative=routes.Automatic(false)!;
+        var plan=conservative.Report.Best!;
+        // 10% at 55, 80% at 15, 10% at zero, less 10 as-is and 1 cost.
+        Assert.Equal(6.5,plan.Outcome.Net,8);
+        Assert.Equal(.9,plan.Outcome.Hit,8);
+        Assert.Equal(.1,plan.Outcome.Loss,8);
+        Assert.Equal(1,routes.Conservative[0].Outcome!.Net,8);
+        Assert.Equal(7.6,routes.Automatic(true)!.Report.Best!.Outcome.Score,8);
+        var trial=Rules.RepeatPolicy(plan,conservative.Scenario,5000,876,default);
+        Assert.InRange(trial.Hits,4380,4620);
+        var overlapping=premium with {Alternatives=[new(Life,1,16),new(Mana,1,15)]};
+        Assert.Equal(6.5,Rules.Optimize(overlapping).Best!.Outcome.Net,8);
+    }
+
+    [Fact]
+    public void ActualBootsCanPriceMultipleRollsAcrossAvailableMechanics()
+    {
+        if (Environment.GetEnvironmentVariable("WAYMARK_PROFIT_CATALOG") is not {} path) return;
+        var basis=ProfitCatalog.Read(ItemSnapshot.Parse(ProfitTests.PandemoniumSpur)!,File.ReadAllText(path));
+        var rules=basis.Sandbox!;
+        var targets=basis.Pool!.Targets;
+        var life=targets.Single(f=>f.Text=="+# to maximum Life");
+        var sale=new SaleScenario(life,140,2,9,0,10_000_000_000,rules.Materials().ToDictionary(x=>x,x=>1m))
+        {
+            Alternatives=targets.Where(f=>f.Text.Contains("Cold Resistance") || f.Text.Contains("Fire Resistance") ||
+                f.Text.Contains("increased Evasion and Energy Shield"))
+                .Select(f=>new PricedRoll(f,f.Tiers.Max(t=>t.Low!.Value),50)).ToArray()
+        };
+        Assert.Equal(3,sale.Alternatives.Length);
+        var report=rules.Optimize(sale);
+        Assert.Contains(report.Plans,p=>p.Action=="Chaos Orb");
+        foreach (var kind in new[]{ForgeProcess.Vaal,ForgeProcess.Desecrate,ForgeProcess.Mark})
+            Assert.Contains(report.Plans,p=>p.Start!.Process==kind);
+        var best=report.Plans.First();
+        var trial=rules.RepeatPolicy(best,sale,3000,71,default);
+        Assert.Equal(0,trial.Blocked);
+        Assert.InRange(trial.Hits/3000d,best.Outcome.Hit-.05,best.Outcome.Hit+.05);
+    }
+
+    [Fact]
+    public void MultipleOffersAtTheWellPriceOnlyTheBestAvailableRoll()
+    {
+        var well=ForgeEquipment.For("1","Amulet",false,81,[],[]);
+        var rules=new ForgeRules(new("Rare",[]),[Life,Mana,Armour],[],well);
+        var rib=rules.Choices(rules.Initial).First(m=>m.Process==ForgeProcess.Desecrate && m.Omen==null);
+        var priced=Sale with {Costs=new Dictionary<string,decimal>{{rib.Currency,1}},Hit=50,Alternatives=[new(Mana,1,40)]};
+        var outcome=rules.Optimize(priced).Plans.Single(x=>x.Start==rib).Outcome;
+        Assert.Equal(1,outcome.Hit,8);
+        Assert.Equal(39,outcome.Net,8);
+    }
 
     [Fact]
     public void ProfitableTailCanBeatSellingOnlyForTheGambler()

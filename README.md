@@ -84,7 +84,7 @@ The gold suggestion stays visible while you compare crafts. Click a card to prev
 
 Try **Improve a rare → Compare 3 upgrades** offline. **Conservative** chooses between the highest average gain and selling now. **Gamble** pursues valuable target hits within budget and shows the average result including losses. Click **Preview step** to find the suggested currency. Each simulated roll updates both routes. After a real craft, copy the item, choose **Paste upgrade** and confirm the step cost to recheck the market.
 
-On your own rares Waymark looks for additional targets in comparable listings and shows the seller evidence. Choose a row to keep that target. **Advanced** offers up to two extra searches per check. See [Craft for profit](docs/craft-for-profit.md) for the assumptions. The old armour planner has been retired. Its saved projects remain on disk, separate from sandbox drafts.
+Waymark searches for comparable items and groups possible upgrades into trade searches. The guide shows how many modifiers have prices and counts those outcomes together when estimating profit. Choose a comparison row to focus on one upgrade. **Advanced** can also check lower tiers. See [Craft for profit](docs/craft-for-profit.md) for pricing assumptions and coverage. The old armour planner has been retired. Its saved projects remain on disk, separate from sandbox drafts.
 
 ## Gear dashboard
 

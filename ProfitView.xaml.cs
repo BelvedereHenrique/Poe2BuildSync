@@ -108,6 +108,11 @@ public partial class ProfitView : UserControl
         _work.Cancel();
         _work=null;
         Status.Text="Cancelled. No currency spent.";
+        if (_tree!=null && _forecast==null)
+        {
+            RefreshAdvice();
+            UpdateForecast();
+        }
         RefreshControls();
     }
 
@@ -121,7 +126,15 @@ public partial class ProfitView : UserControl
         catch (OperationCanceledException) when(cts.IsCancellationRequested) { }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            if (_work==cts) Status.Text=ex is OperationCanceledException ? "Request timed out. Try again." : ex.Message;
+            if (_work==cts)
+            {
+                Status.Text=ex is OperationCanceledException ? "Request timed out. Try again." : ex.Message;
+                if (_tree!=null && _forecast==null)
+                {
+                    AdviceTitle.Text="Couldn’t finish the comparison";
+                    AdviceLabel.Text=Status.Text;
+                }
+            }
         }
         finally
         {
@@ -312,6 +325,22 @@ public partial class ProfitView : UserControl
             if (item!=null)
                 foreach (var f in item.Item.Filters.Where(f=>f.Group is "stat:explicit" or "stat:fractured" or "stat:desecrated" or "stat:crafted"))
                     AddAnchor(f);
+            if (basis.Sandbox is {} model && item?.Rarity=="Rare")
+            {
+                // Fill up to two comparison slots with the strongest copied rolls.
+                // The player can untick either before requesting a wider sample.
+                int room=Math.Max(0,2-_filters.Count(f=>f.Check.IsChecked==true));
+                foreach (var mod in model.Initial.Mods.Where(m=>!m.Crafted && m.Tier is 1 or 2)
+                    .OrderBy(m=>m.Tier))
+                {
+                    if (room==0) break;
+                    var match=_filters.FirstOrDefault(f=>f.Box!=null && f.Check.IsChecked!=true &&
+                        f.Filter.RolledText==mod.Text);
+                    if (match.Check==null) continue;
+                    match.Check.IsChecked=true;
+                    room--;
+                }
+            }
             RetainLabel.Visibility=_filters.Count==0 ? Visibility.Collapsed : Visibility.Visible;
             _prices.Clear();
             CostRows.Children.Clear();

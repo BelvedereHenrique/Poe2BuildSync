@@ -385,7 +385,10 @@ public partial class ProfitView
         var minimum=active?.Scenario.Minimum ?? Minimum;
         string aim=active?.Report.Best==null ? "Upgrade checked" : "Aim for";
         if (active==null) aim="Upgrade";
-        Aim.Text=goal!=null ? aim+"   "+goal.Text.Replace("#",minimum?.ToString()) : "Explore a replacement";
+        Aim.Text=active==null && !_sample && AutoPick.IsChecked==true ? "" :
+            goal!=null ? aim+"   "+goal.Text.Replace("#",minimum?.ToString()) : "Explore a replacement";
+        if (active?.Scenario.Alternatives.Length>0) Aim.Text=UpgradeSummary(active.Scenario);
+        Aim.Visibility=Show(Aim.Text.Length>0);
         var original=_tree.Cursor<0;
         RollPreview.Visibility=Show(!original || Method.SelectedValue!=null);
         ValueChange.Visibility=Show(active!=null && original);
@@ -458,7 +461,8 @@ public partial class ProfitView
             var next=first.Branches.Select(b=>b.Next).Distinct().ToArray();
             if (!special && next is [var step] && step is not ("Stop" or "Sell at target"))
                 hint="Then "+step;
-            Reason.Text=$"{length}   ·   {Percent(result.Hit)} to reach target   ·   "+hint;
+            string goalText=scenario.Alternatives.Length>0 ? "to hit a priced roll" : "to reach target";
+            Reason.Text=$"{length}   ·   {Percent(result.Hit)} {goalText}   ·   "+hint;
         }
         else
         {
@@ -521,7 +525,8 @@ public partial class ProfitView
         token.ThrowIfCancellationRequested();
         if (_tree.Cursor!=cursor || !ReferenceEquals(Method.SelectedValue,method) || Goal!=goal || Minimum!=minimum) return;
         Trials.Children.Clear();
-        Trials.Children.Add(Line($"{trial.Hits:N0} / {trial.Count:N0} reached the rare target","SuccessBrush",15));
+        string result=plan!=null && scenario?.Alternatives.Length>0 ? "hit a priced upgrade" : "reached the rare target";
+        Trials.Children.Add(Line($"{trial.Hits:N0} / {trial.Count:N0} {result}","SuccessBrush",15));
         var bar=new Grid {Height=7,Margin=new(0,4,0,5),Background=Ink("LineBrush")};
         int column=0;
         foreach (var (n,brush) in new[]{(trial.Hits,"SuccessBrush"),(trial.Count-trial.Hits-trial.Blocked,"LineBrush"),(trial.Blocked,"PendingBrush")})

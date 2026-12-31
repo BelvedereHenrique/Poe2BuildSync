@@ -9,10 +9,13 @@ internal sealed record SaleForecast(SaleScenario Scenario,SaleReport Report)
 internal sealed record ForgeRoutes(SaleForecast[] Conservative,SaleForecast[] Gamble,string? Stop=null)
 {
     internal SaleForecast[] For(bool gamble)=>gamble ? Gamble : Conservative;
+    private SaleForecast? JointConservative {get;init;}
+    private SaleForecast? JointGamble {get;init;}
+    internal SaleForecast? Automatic(bool gamble)=>(gamble ? JointGamble : JointConservative) ?? For(gamble).FirstOrDefault();
 
     // Compare the same set of targets under each objective. A search limit
     // shortens all candidates for that objective to the same completed depth.
-    internal static ForgeRoutes Evaluate(ForgeRules rules,SaleScenario[] prices,CancellationToken cancel)
+    internal static ForgeRoutes Evaluate(ForgeRules rules,SaleScenario[] prices,CancellationToken cancel,bool combine=false)
     {
         SaleForecast[] Rank(bool gamble)
         {
@@ -34,7 +37,21 @@ internal sealed record ForgeRoutes(SaleForecast[] Conservative,SaleForecast[] Ga
                 .ThenByDescending(r=>r.Outcome?.Score).ThenByDescending(r=>r.Outcome?.HitValue)
                 .ThenByDescending(r=>r.Outcome?.Net).ThenBy(r=>r.Outcome?.Loss).ThenBy(r=>r.Outcome?.Spend).ToArray();
         }
-        return new(Rank(false),Rank(true));
+        // The individual comparisons remain available when the player pins a
+        // target. Automatic advice optimizes a single policy over all quotes.
+        SaleForecast? Joint(SaleForecast[] ranked)
+        {
+            if (!combine || ranked.Length<2) return null;
+            var scenario=ranked[0].Scenario with
+            {
+                Alternatives=ranked.Skip(1).Select(r=>new PricedRoll(r.Scenario.Target,
+                    r.Scenario.Minimum,r.Scenario.Hit)).ToArray()
+            };
+            return new(scenario,rules.Optimize(scenario,cancel));
+        }
+        var conservative=Rank(false);
+        var gamble=Rank(true);
+        return new(conservative,gamble){JointConservative=Joint(conservative),JointGamble=Joint(gamble)};
     }
 
     // Snapshot the branch on the UI thread. The solver never reads mutable
@@ -75,7 +92,7 @@ internal sealed record ForgeRoutes(SaleForecast[] Conservative,SaleForecast[] Ga
             {
                 Current=item,Budget=depth<=0 ? 0 : credit,Depth=Math.Max(1,depth),
                 Sell=exit,Salvage=Math.Min(exit,p.Salvage)
-            }).ToArray(),cancel);
+            }).ToArray(),cancel,manual==null && JointConservative!=null);
         };
     }
 }

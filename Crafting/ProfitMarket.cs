@@ -21,6 +21,7 @@ internal sealed record SaleSample(MarketCheck Check,decimal[] Prices)
 internal sealed partial record ProfitMarket(ItemSnapshot Item,string Base,int MinimumLevel,int MaximumLevel,
     PriceFilter[] Retained, SaleFamily? Target,int Minimum)
 {
+    internal bool RequireSide {get;init;}
     internal PriceFilter[] Filters(bool finished)
     {
         if (string.IsNullOrWhiteSpace(Base) || MinimumLevel is <1 or >100 ||
@@ -77,7 +78,7 @@ internal sealed partial record ProfitMarket(ItemSnapshot Item,string Base,int Mi
         foreach (var offer in Offers(check,finished,rates))
         {
             var mods=offer.Listing.Details.Modifiers;
-            if (finished && Target!=null && !(VerifiedRoll(mods,Target)>=Minimum))
+            if (finished && Target!=null && !(VerifiedRoll(mods,Target,RequireSide)>=Minimum))
             {
                 unverified++;
                 continue;

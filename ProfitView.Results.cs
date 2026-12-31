@@ -44,6 +44,8 @@ public partial class ProfitView
             f.Filter with {Value=new PriceRange(Read(f.Box,"minimum for "+f.Filter.Label,true))}).ToArray();
         var market=new ProfitMarket(_item,_base.Name,Level(MinLevel),Level(MaxLevel),filters,
             Target.SelectedItem as SaleFamily,(Tier.SelectedItem as Threshold)?.Row.Low ?? 0);
+        bool automatic=AutoPick.IsChecked==true && _base.Pool!=null;
+        if (automatic) market=market with {Target=null,Minimum=0};
         var current=market.Filters(false);
         var league=_league;
         _forecast=null;
@@ -53,6 +55,11 @@ public partial class ProfitView
         RefreshMaterials();
         Origin.Text="Virtual rolls only   ·   Your item stays unchanged";
         UpdateForecast();
+        if (automatic)
+        {
+            AdviceTitle.Text="Checking comparable items…";
+            AdviceLabel.Text=MatchSummary();
+        }
         Decision.Children.Clear();
         Evidence.Children.Clear();
         Trials.Children.Clear();
@@ -77,9 +84,8 @@ public partial class ProfitView
         token.ThrowIfCancellationRequested();
         SetCosts(rates);
         var oldest=DateTimeOffset.MaxValue;
-        async Task<SaleSample> Get(ProfitMarket scope,PriceFilter[] query,bool finished)
+        async Task<MarketCheck> Get(PriceFilter[] query,string label)
         {
-            string label=finished ? scope.Target!.Text.Replace("#",scope.Minimum.ToString()) : "Sell now";
             Status.Text="Searching trade   ·   "+label;
             var now=DateTimeOffset.UtcNow;
             _quotes.RemoveAll(x=>x.Result.League!=league || x.Result.Checked>now ||
@@ -98,70 +104,107 @@ public partial class ProfitView
                 _quotes.Add((query,check));
             }
             if (check.Checked<oldest) oldest=check.Checked;
-            var sample=scope.Summarize(check,finished,rates,count);
-            ShowSample(label,sample);
-            return sample;
+            return check;
         }
-        var baseline=await Get(market,current,false);
+        var baseline=market.Summarize(await Get(current,"Current item"),false,rates,count);
+        ShowSample("Current item",baseline);
         if (baseline.Estimate is {} nowPrice) Sell.Text=Format(nowPrice);
-        if (market.Target==null)
+        if (_base.Pool is not {} pool)
         {
             if (_tree!=null && Sell.Text.Length>0) Origin.Text=$"Virtual rolls only   ·   Current ask {Sell.Text} Ex at {oldest.LocalDateTime:HH:mm}";
             Status.Text="Sale comparison only. No craft evaluated.";
             return;
         }
-        var pool=_base.Pool!;
-        async Task<SaleSample?> TryTarget(ProfitMarket scope)
+        if (baseline.Estimate==null)
         {
-            try { return await Get(scope,scope.Filters(true),true); }
-            catch (NotSupportedException ex) when (!token.IsCancellationRequested)
-            {
-                Evidence.Children.Add(Line($"Unavailable   ·   {scope.Target!.Text}   ·   {ex.Message}","PendingBrush"));
-                return null;
-            }
-        }
-        var asks=new List<TargetAsk>();
-        var primary=await TryTarget(market);
-        token.ThrowIfCancellationRequested();
-        if (primary?.Forecast is {} hit)
-        {
-            Hit.Text=Format(hit);
-            asks.Add(new(market.Target,((Threshold)Tier.SelectedItem).Row,primary,"Target search"));
-        }
-        var observed=market.Discover(pool,baseline.Check,rates,count);
-        asks.AddRange(observed.Take(2));
-        if (MoreResearch.IsChecked==true && baseline.Estimate!=null)
-        {
-            foreach (var (family,tier) in market.FollowUps(pool,primary,asks).Take(2))
-            {
-                token.ThrowIfCancellationRequested();
-                var scope=market with {Target=family,Minimum=tier.Low!.Value};
-                try
-                {
-                    var extra=await TryTarget(scope);
-                    if (extra?.Forecast!=null)
-                        asks.Add(new(family,tier,extra,family==market.Target ? "One tier lower" : "Target search"));
-                }
-                catch (Exception ex) when (!token.IsCancellationRequested && ex is HttpRequestException or MarketDelay)
-                {
-                    Evidence.Children.Add(Line("Extra research stopped   ·   "+ex.Message,"PendingBrush"));
-                    break;
-                }
-            }
-        }
-        token.ThrowIfCancellationRequested();
-        _asks.AddRange(asks);
-        if (Sell.Text.Length==0 || Hit.Text.Length==0 && (_asks.Count==0 || AutoPick.IsChecked!=true))
-        {
-            bool unsupported=primary==null && Sell.Text.Length>0;
-            Status.Text=Sell.Text.Length>0 && _asks.Count>0 ? "Other upgrades have prices. Turn on Let Waymark choose and recalculate." :
-                unsupported ? "Target filter unavailable. Choose a different target or enter a price in Advanced." :
-                "Fewer than three comparable sellers. Broaden the filters or enter the missing price in Advanced.";
-            AdviceTitle.Text=unsupported ? "Target filter unavailable" : "Too few comparable sellers";
-            AdviceLabel.Text="Open Advanced to change the upgrade or prices.";
-            Notice.Text=Status.Text;
+            AdviceTitle.Text="Too few comparable sellers";
+            Notice.Text=Status.Text=AdviceLabel.Text="Clear a roll or widen the item levels, then check again.";
             return;
         }
+        var asks=new List<TargetAsk>();
+        int verified=0;
+        var unavailable=new HashSet<string>();
+        async Task SearchBatch(ProfitMarket[] batch,string label)
+        {
+            var pending=batch.Where(s=>!unavailable.Contains(s.Target!.Id)).ToArray();
+            while (pending.Length>0)
+            {
+                token.ThrowIfCancellationRequested();
+                var query=automatic ? ProfitMarket.BatchFilters(pending) : pending[0].Filters(true);
+                MarketCheck check;
+                try { check=await Get(query,label); }
+                catch (NotSupportedException ex) when (!token.IsCancellationRequested)
+                {
+                    Evidence.Children.Add(Line("Unavailable   ·   "+ex.Message,"PendingBrush"));
+                    int index=ex.Data[nameof(PriceFilter)] is PriceFilter {AnyUpgrade:true} failed ?
+                        Array.IndexOf(query,failed) : -1;
+                    if (index>=query.Length-pending.Length)
+                    {
+                        // Only the unresolved optional stat may be removed.
+                        // This fails during query construction, before a search is sent.
+                        var skip=pending[index-(query.Length-pending.Length)];
+                        unavailable.Add(skip.Target!.Id);
+                        pending=pending.Where(p=>p!=skip).ToArray();
+                        continue;
+                    }
+                    return;
+                }
+                verified+=pending.Length;
+                foreach (var scope in pending)
+                {
+                    var family=scope.Target!;
+                    var tier=family.Tiers.First(t=>t.Low==scope.Minimum);
+                    var sample=scope.Summarize(check,true,rates,count);
+                    var ask=new TargetAsk(family,tier,sample,automatic ? "Market comparison" : "Chosen upgrade");
+                    if (sample.Forecast!=null)
+                    {
+                        asks.Add(ask);
+                        if (!automatic) Hit.Text=Format(sample.Forecast.Value);
+                    }
+                    ShowSample(ask.Label,sample);
+                }
+                return;
+            }
+        }
+        if (automatic)
+        {
+            asks.AddRange(market.Discover(pool,baseline.Check,rates,count));
+            var batches=market.Batches(pool,baseline,rates,asks);
+            _eligible=batches.Sum(b=>b.Length)+asks.Count(a=>a.Tier.Low==a.Family.Tiers.Max(t=>t.Low));
+            try
+            {
+                for (int i=0;i<batches.Length;i++)
+                {
+                    AdviceTitle.Text=$"Comparing upgrades   ·   {i+1} of {batches.Length}";
+                    AdviceLabel.Text=$"{asks.Count} priced so far   ·   {MatchSummary()}";
+                    await SearchBatch(batches[i],AdviceTitle.Text);
+                }
+                if (MoreResearch.IsChecked==true)
+                    foreach (var batch in ProfitMarket.Widen(batches,asks))
+                    {
+                        AdviceTitle.Text="Checking more rolls…";
+                        await SearchBatch(batch,AdviceTitle.Text);
+                    }
+            }
+            catch (Exception ex) when (!token.IsCancellationRequested && ex is HttpRequestException or MarketDelay)
+            {
+                _interrupted=true;
+                Evidence.Children.Add(Line("Search stopped   ·   "+ex.Message,"PendingBrush"));
+                if (asks.Count==0) throw;
+            }
+        }
+        else await SearchBatch([market],"Chosen upgrade");
+        token.ThrowIfCancellationRequested();
+        if (asks.Count==0)
+        {
+            AdviceTitle.Text=verified==0 ? "Target filter unavailable" : "Too few comparable sellers";
+            Notice.Text=Status.Text=AdviceLabel.Text=verified==0 ? "Check the trade filters in Advanced." :
+                "No upgrade had three comparable sellers. Clear a roll or widen the search in Advanced.";
+            return;
+        }
+        _asks.AddRange(asks);
+        AdviceTitle.Text="Comparing crafting costs and odds…";
+        AdviceLabel.Text=MarketCoverage();
         await Calculate(token);
         Origin.Text=$"Virtual rolls only   ·   Asking prices as of {oldest.LocalDateTime:HH:mm}";
     }
@@ -250,7 +293,8 @@ public partial class ProfitView
         var title=Line(best?.Action ?? (first==null || report.Gamble ? "No priced path to this upgrade" : "Skip this craft"),accent,21);
         title.FontFamily=(System.Windows.Media.FontFamily)FindResource("SerifFont");
         summary.Children.Add(title);
-        summary.Children.Add(Line((best==null ? "Upgrade checked   " : "Aim for   ")+scenario.Target.Text.Replace("#",scenario.Minimum.ToString()),"TextBrush",15));
+        summary.Children.Add(Line(scenario.Alternatives.Length>0 ? UpgradeSummary(scenario) :
+            (best==null ? "Upgrade checked   " : "Aim for   ")+scenario.Target.Text.Replace("#",scenario.Minimum.ToString()),"TextBrush",15));
         summary.Children.Add(Line(SaleValues(scenario),"TextBrush",15));
         if (first!=null && best==null && !report.Gamble)
             summary.Children.Add(Line(SellReason(report,scenario,first),"TextBrush",14));
@@ -296,8 +340,8 @@ public partial class ProfitView
         string counts=report.Missing.Length==0 ? "" : $"   ·   {report.Missing.Length} missing costs";
         if (report.Limited) counts+=$"   ·   Compared {report.Depth} of {scenario.Depth} steps";
         if (report.OverBudget>0) counts+=$"   ·   {report.OverBudget} above cap";
-        Status.Text=(_sample ? "Example only" : _asks.Count>0 ? "Based on asking prices" : "Based on the entered prices")+"   ·   "+report.Plans.Length+
-            (report.Plans.Length==1 ? " craft priced" : " crafts priced")+counts;
+        Status.Text=(_sample ? "Example only" : _asks.Count>0 ? MarketCoverage() : "Based on the entered prices")+"   ·   "+report.Plans.Length+
+            (report.Plans.Length==1 ? " starting action" : " starting actions")+counts;
     }
 
     private void Grade_Changed(object sender,SelectionChangedEventArgs e)

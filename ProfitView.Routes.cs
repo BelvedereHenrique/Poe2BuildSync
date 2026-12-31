@@ -12,10 +12,10 @@ public partial class ProfitView
 
     private SaleForecast? Active(bool gamble)
     {
-        if (_tree is {Cursor:>=0}) return _branch?.For(gamble).FirstOrDefault();
+        if (_tree is {Cursor:>=0}) return _branch?.Automatic(gamble);
         var rows=_routes?.For(gamble);
         if (rows==null) return null;
-        return AutoPick.IsChecked==true ? rows.FirstOrDefault() :
+        return AutoPick.IsChecked==true ? _routes?.Automatic(gamble) :
             rows.FirstOrDefault(x=>x.Matches(Goal,Minimum)) ?? rows.FirstOrDefault();
     }
 
@@ -29,14 +29,26 @@ public partial class ProfitView
         return n==0 ? "Base only. No rolls required." : $"{n} of {_filters.Count} rolls required.";
     }
 
-    private static string SaleValues(SaleScenario s)=>
-        $"As is  {DisplayCost(s.Sell)} Ex     →     With upgrade  {DisplayCost(s.Hit)} Ex";
+    private static string SaleValues(SaleScenario s)
+    {
+        if (s.Alternatives.Length==0) return $"As is  {DisplayCost(s.Sell)} Ex     →     With upgrade  {DisplayCost(s.Hit)} Ex";
+        var quotes=s.Alternatives.Select(q=>q.Price).Append(s.Hit).ToArray();
+        string range=quotes.Min()==quotes.Max() ? DisplayCost(s.Hit) : $"{DisplayCost(quotes.Min())}–{DisplayCost(quotes.Max())}";
+        return $"As is  {DisplayCost(s.Sell)} Ex     →     Priced upgrades  {range} Ex";
+    }
+
+    private static string UpgradeSummary(SaleScenario s)
+    {
+        var rolls=s.Alternatives.Prepend(new(s.Target,s.Minimum,s.Hit));
+        return string.Join("   ·   ",rolls.Take(2).Select(q=>q.Family.Text.Replace("#",q.Minimum.ToString())))+
+            (s.Alternatives.Length>1 ? $"   +{s.Alternatives.Length-1} more" : "");
+    }
 
     private static string SellReason(SaleReport report,SaleScenario price,SalePlan craft)
     {
         if (report.OverRisk) return $"Every profitable plan exceeds your {Percent(report.MaxLossRisk)} loss risk limit.";
         var increase=price.Hit-price.Sell;
-        if (craft.Outcome.Hit>0 && craft.Outcome.Win==0 && increase>=0 && increase<craft.FirstCost)
+        if (price.Alternatives.Length==0 && craft.Outcome.Hit>0 && craft.Outcome.Win==0 && increase>=0 && increase<craft.FirstCost)
             return $"The upgrade adds {DisplayCost(increase)} Ex in estimated value. {craft.Action} costs {DisplayCost(craft.FirstCost)} Ex.";
         if (craft.Outcome.Net<0)
             return $"{craft.Action} loses {Money(-craft.Outcome.Net).TrimStart('+')} Ex on average compared with selling now.";
@@ -94,6 +106,7 @@ public partial class ProfitView
         var forecast=Active(IsGamble);
         var best=forecast?.Report.Best;
         bool broad=!branch && !_sample && _asks.Count>0 && _filters.Count>0 && !_filters.Any(f=>f.Check.IsChecked==true);
+        bool partial=!branch && _eligible>0 && (_interrupted || _asks.Select(a=>a.Family.Id).Distinct().Count()<_eligible);
         var free=branch && (_tree!.Item.Well!=null || _tree.Item.Mods.Any(m=>m.MarkFloor!=null));
         if (free) best??=forecast?.Report.Plans.FirstOrDefault(x=>x.FirstCost==0);
         _suggested=best?.Start;
@@ -108,7 +121,8 @@ public partial class ProfitView
             if (row.Report.Best is {} plan) return plan.Action;
             if (free) return "Finish this step";
             if (row.Report.Plans.Length==0) return "Check budget";
-            return gamble ? "No target hit" : broad ? "Skip this craft" : "Sell now";
+            return gamble ? "No target hit" : row.Report.OverRisk ? "Above risk limit" :
+                partial ? "No profit found yet" : broad ? "Skip this craft" : "Sell now";
         }
         ConservativeRoute.Tag=Caption(false);
         GambleRoute.Tag=Caption(true);
@@ -135,6 +149,12 @@ public partial class ProfitView
             AdviceLabel.Text=$"Avg. profit {Money(r.Net)} Ex   ·   {Percent(r.Loss)} chance of loss";
             AdviceOdds.Text=IsGamble ? GambleSummary(r) : $"{Percent(r.Hit)} chance of success   ·   {r.Spend:0.##} Ex average cost";
             AdviceOdds.Foreground=IsGamble && r.Win==0 ? Ink("DangerBrush") : RiskColor(r.Loss);
+        }
+        if (partial && forecast!=null && !waiting && ending==null)
+        {
+            if (!IsGamble && best==null && forecast.Report.Plans.Length>0)
+                AdviceTitle.Text=forecast.Report.OverRisk ? "Above your risk limit" : "No profit found yet";
+            AdviceLabel.Text=MarketCoverage()+"   ·   "+AdviceLabel.Text;
         }
         UseAdvice.Visibility=Show(_suggested!=null);
     }

@@ -27,8 +27,7 @@ internal sealed record SalePool(string Base, string Rarity, int Prefixes, int Su
         !f.Text.Contains("reduced",StringComparison.OrdinalIgnoreCase) &&
         !f.Text.Contains("less ",StringComparison.OrdinalIgnoreCase))
         .OrderBy(f=>(f.Prefix ? Prefixes : Suffixes)>=Limit)
-        .ThenBy(f=>f.Text switch { "+# to maximum Life" => 0, "+# to maximum Energy Shield" => 1,
-            "#% increased Movement Speed" => 2, _ => 3 }).ThenBy(f=>f.Text).ToArray();
+        .ThenBy(f=>f.Text,StringComparer.Ordinal).ToArray();
 }
 
 internal sealed record SaleBase(string Name, SalePool? Pool, string Note)

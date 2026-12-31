@@ -48,8 +48,8 @@ internal sealed partial record ProfitMarket
         return false;
     }
 
-    // Only the baseline query has no target bias. An item in a Life search
-    // can suggest another filter, but can't supply its independent asking price.
+    // Only the baseline query has no target bias. A targeted listing cannot
+    // supply an independent price for an unrelated modifier on the same item.
     internal TargetAsk[] Discover(SalePool pool,MarketCheck baseline,ExchangeHour? rates,int count)
     {
         if (Item.Rarity!="Rare") return [];
@@ -75,23 +75,51 @@ internal sealed partial record ProfitMarket
                 break;
             }
         }
-        return found.OrderByDescending(x=>x.Sample.Forecast).ThenByDescending(x=>x.Sample.Prices.Length).ToArray();
+        return found.ToArray();
     }
 
-    internal IEnumerable<(SaleFamily Family,SaleTier Tier)> FollowUps(SalePool pool,SaleSample? primary,
+    // Divide the eligible pool across paced searches. Each batch asks for ANY
+    // of its upgrades, keeping every player-selected roll mandatory. Avoid one
+    // very common roll filling every page of the ten cheapest listings.
+    internal ProfitMarket[][] Batches(SalePool pool,SaleSample baseline,ExchangeHour? rates,
         IReadOnlyList<TargetAsk> priced)
     {
-        if (Target==null) yield break;
-        // A sparse search may widen one tier without silently dropping any
-        // existing filters. Other goals always get their own targeted query.
-        if (primary is {Forecast:null} && Target.Tiers.Where(t=>t.Low<Minimum).MaxBy(t=>t.Low) is {} lower &&
-            !priced.Any(x=>x.Matches(Target,lower.Low))) yield return (Target,lower);
-        var mods=primary?.Check.Listings.SelectMany(l=>l.Details.Modifiers).ToArray() ?? [];
-        var other=pool.Targets.Where(f=>f.Id!=Target.Id && !priced.Any(q=>q.Family.Id==f.Id) &&
-            !Retained.Any(r=>r.Field==TradeMarket.Normalize(f.Text)))
-            .Select(f=>(Family:f,Seen:mods.Count(m=>Roll(m,f)!=null)))
-            .OrderByDescending(x=>x.Seen);
-        foreach (var (family,_) in other)
-            yield return (family,family.Tiers.MaxBy(t=>t.Low)!);
+        var offers=Offers(baseline.Check,false,rates).ToArray();
+        var targets=pool.Targets;
+        var duplicate=targets.GroupBy(f=>TradeMarket.Normalize(f.Text)).Where(g=>g.Count()>1).Select(g=>g.Key).ToHashSet();
+        var candidates=targets.Where(f=>!Retained.Any(r=>r.Field==TradeMarket.Normalize(f.Text)))
+            .Select(f=>
+            {
+                var top=f.Tiers.MaxBy(t=>t.Low)!;
+                var scope=this with {Target=f,Minimum=top.Low!.Value,RequireSide=duplicate.Contains(TradeMarket.Normalize(f.Text))};
+                var premium=offers.Where(o=>VerifiedRoll(o.Listing.Details.Modifiers,f)!=null)
+                    .Select(o=>o.Price).Order().ToArray();
+                // This is a scheduling hint only. The solver receives prices
+                // from independently verified sellers, never this proxy.
+                decimal lift=premium.Length==0 ? 0 : Math.Max(0,premium[(premium.Length-1)/2]-(baseline.Estimate ?? 0));
+                return (Scope:scope,Open:(f.Prefix ? pool.Prefixes : pool.Suffixes)<pool.Limit,
+                    Signal:lift*top.Weight,Seen:premium.Length,top.Weight);
+            })
+            .Where(x=>!priced.Any(a=>a.Matches(x.Scope.Target,x.Scope.Minimum)))
+            .OrderByDescending(x=>x.Open).ThenByDescending(x=>x.Signal).ThenByDescending(x=>x.Seen)
+            .ThenByDescending(x=>x.Weight).ThenBy(x=>x.Scope.Target!.Id,StringComparer.Ordinal)
+            .Select(x=>x.Scope).ToArray();
+        int batches=Math.Max(Math.Min(3,candidates.Length),(candidates.Length+11)/12);
+        return Enumerable.Range(0,batches).Select(i=>candidates.Where((_,n)=>n%batches==i).ToArray()).ToArray();
+    }
+
+    internal static PriceFilter[] BatchFilters(IReadOnlyList<ProfitMarket> batch)
+    {
+        var first=batch[0].Filters(true);
+        return [..first[..^1],..batch.Select(s=>s.Filters(true)[^1] with {AnyUpgrade=true})];
+    }
+
+    internal static IEnumerable<ProfitMarket[]> Widen(IEnumerable<ProfitMarket[]> batches,IReadOnlyList<TargetAsk> priced)
+    {
+        var pending=batches.SelectMany(b=>b).Where(s=>!priced.Any(a=>a.Family.Id==s.Target!.Id))
+            .Select(s=>s.Target!.Tiers.Where(t=>t.Low<s.Minimum).MaxBy(t=>t.Low) is {} lower ?
+                s with {Minimum=lower.Low!.Value} : s).ToArray();
+        if (pending.Length>0) return pending.Chunk(Math.Min(12,(pending.Length+1)/2)).Take(2);
+        return [];
     }
 }

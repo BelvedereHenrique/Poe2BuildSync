@@ -418,12 +418,13 @@ public class ProfitTests
                 return Task.FromResult(new MarketCheck(league,"","",5,listings,DateTimeOffset.UtcNow));
             };
             Complete(view.Import(ItemSnapshotTests.Amulet));
-            Assert.Equal(2,calls);
+            int batchCalls=calls;
+            Assert.True(batchCalls>=4,view.Status.Text);
             Assert.True(view.Bench.IsVisible);
             Assert.Equal(new[]{"T6","T3","T4","T2","T2"},Tiers());
             shot("sandbox-amulet");
             Complete(view.Import(ItemSnapshotTests.Amulet));
-            Assert.Equal(2,calls);
+            Assert.Equal(batchCalls,calls);
             Choose();
             Click(view.TryRoll);
             Click(view.NewItem);
@@ -443,7 +444,7 @@ public class ProfitTests
             pump();
             shot("profit-rolls");
             view.Rolls.IsExpanded=false;
-            Assert.Equal(2,calls);
+            Assert.Equal(batchCalls,calls);
             Assert.Equal("10",view.Sell.Text);
             Assert.Equal("1000",view.Hit.Text);
             Assert.True(view.Decision.Children.Count>0,view.Status.Text);
@@ -480,16 +481,17 @@ public class ProfitTests
                 return Task.FromResult(new MarketCheck(league,"","",offers.Length,offers,DateTimeOffset.UtcNow));
             };
             Complete(view.CheckMarket());
-            Assert.Equal(2,made);
+            int autoCalls=made;
+            Assert.True(made>=4,view.Status.Text);
             Assert.Equal(alternate,view.Target.SelectedItem);
             Assert.Equal("50000",view.Hit.Text);
-            Assert.Equal(2,view.Comparison.Children.OfType<System.Windows.Controls.Button>().Count());
+            Assert.True(view.Comparison.Children.OfType<System.Windows.Controls.Button>().Count()>=2);
             Assert.Equal(previewBefore,view.Method.SelectedValue);
             shot("observed-targets");
             view.MoreResearch.IsChecked=true;
             made=0;
             Complete(view.CheckMarket());
-            Assert.Equal(4,made);
+            Assert.InRange(made,autoCalls+1,autoCalls+2);
             Assert.True(view.Comparison.Children.OfType<System.Windows.Controls.Button>().Count()>=3,view.Status.Text);
             view.MoreResearch.IsChecked=false;
             view.Target.SelectedItem=view.Target.Items.OfType<SaleFamily>().First(f=>f.Text==Life.Text);
@@ -533,24 +535,40 @@ public class ProfitTests
             Assert.Equal(2,made);
             // Same advanced copy passed from F8 → Profit. Use actual catalog
             // weights with offline trade responses to exercise both layouts.
-            int withSpeed=0;
+            var requests=new List<PriceFilter[]>();
             view.Search=(league,filters,_,_)=>
             {
-                if (filters.Any(f=>f.RolledText=="30% increased Movement Speed")) withSpeed++;
-                var target=filters.LastOrDefault(f=>f.Group=="stat:explicit" && f.RolledText!="30% increased Movement Speed");
-                var listings=Enumerable.Range(1,5).Select(i=>new MarketListing(target==null?0.66515006m:1m,"exalted",default,
-                    "Test","Quickslip Shoes",80){Seller="seller"+i,FrameType=2,
-                        Details=target==null ? TradeItemDetails.Empty : Matching(filters)}).ToArray();
-                return Task.FromResult(new MarketCheck(league,"","",5,listings,DateTimeOffset.UtcNow));
+                requests.Add(filters);
+                var hits=filters.Where(f=>f.AnyUpgrade && (f.Field.Contains("maximum life") ||
+                    f.Field.Contains("cold resistance"))).ToArray();
+                MarketListing Offer(int i,decimal price,TradeItemDetails details)=>new(price,"exalted",default,
+                    "Test","Quickslip Shoes",80){Seller="seller"+i,FrameType=2,Details=details};
+                var listings=filters.Any(f=>f.AnyUpgrade)
+                    ? hits.SelectMany(h=>Enumerable.Range(1,5).Select(i=>Offer(i,h.Field.Contains("life")?9:5000,Matching([h])))).ToArray()
+                    : Enumerable.Range(1,5).Select(i=>Offer(i,filters[^1].Group=="stat:explicit" &&
+                        filters[^1].Field.Contains("cold resistance")?5000:2,Matching(filters))).ToArray();
+                return Task.FromResult(new MarketCheck(league,"","",listings.Length,listings,DateTimeOffset.UtcNow));
             };
             Complete(view.Import(PandemoniumSpur));
             Assert.True(view.Bench.IsVisible,view.Notice.Text);
             Assert.True(view.Routes.IsVisible,view.Status.Text);
             Assert.True(view.Orbs.IsEnabled);
             Assert.False(view.RollPreview.IsVisible);
-            Assert.Contains("Base only",view.MatchHint.Text);
-            Assert.Contains("0.335 Ex",view.AdviceOdds.Text);
-            Assert.Contains("1 Ex",view.AdviceOdds.Text);
+            Assert.Contains("2 of 3",view.MatchHint.Text);
+            Assert.Equal(4,requests.Count);
+            Assert.All(requests,q=>{
+                Assert.Contains(q,f=>!f.AnyUpgrade && f.RolledText=="30% increased Movement Speed");
+                Assert.Contains(q,f=>!f.AnyUpgrade && f.RolledText=="+39% to Lightning Resistance");
+            });
+            Assert.Contains(requests.SelectMany(q=>q),f=>f.AnyUpgrade && f.Field.Contains("increased evasion and energy shield"));
+            Assert.Contains("modifiers priced",view.Status.Text);
+            Assert.Contains("maximum Life",view.Aim.Text);
+            Assert.Contains("Cold Resistance",view.Aim.Text);
+            ChangeRoute(true);
+            Assert.Contains("Cold Resistance",view.Aim.Text);
+            Assert.Equal("5000",view.Hit.Text);
+            Assert.Contains("2 upgrades",view.CompareTargets.Content.ToString());
+            ChangeRoute(false);
             shot("boots-guide");
             Click(view.SwitchMode);
             Assert.False(view.Values.IsExpanded);
@@ -564,16 +582,20 @@ public class ProfitTests
             pump();
             Assert.True(view.ManualGoal.IsVisible);
             Click(view.SwitchMode);
+            Assert.DoesNotContain("maximum Life",view.Aim.Text);
             var matches=view.AffixList.Children.OfType<DockPanel>().SelectMany(row=>row.Children.OfType<CheckBox>()).ToArray();
             Assert.Equal(3,matches.Length);
-            matches[0].IsChecked=true;
+            requests.Clear();
+            matches[2].IsChecked=false;
             pump();
             Assert.Contains("1 of 3",view.MatchHint.Text);
             Assert.False(view.ValueChange.IsVisible);
             Assert.False(view.UseAdvice.IsVisible);
-            Assert.Equal(0,withSpeed);
+            Assert.Empty(requests);
             Complete(view.CheckMarket());
-            Assert.Equal(2,withSpeed);
+            Assert.Equal(2,requests.Count);
+            Assert.All(requests,q=>Assert.Contains(q,f=>f.RolledText=="30% increased Movement Speed"));
+            Assert.DoesNotContain(requests.SelectMany(q=>q),f=>f.AnyUpgrade);
             Assert.True(view.ValueChange.IsVisible,view.Status.Text);
             ChangeRoute(true);
             Assert.True(view.UseAdvice.IsVisible,view.AdviceTitle.Text);
@@ -750,6 +772,32 @@ public class ProfitTests
     }
 
     [Fact]
+    public void GroupedUpgradesRequireAnyNewRollAndAllOfThePlayersFilters()
+    {
+        var item=ItemSnapshot.Parse(ItemSnapshotTests.Amulet)!;
+        var anchor=new PriceFilter("Strength","stat:explicit","# to strength",new PriceRange(29)){RolledText="+29 to Strength"};
+        var market=new ProfitMarket(item,"Azure Amulet",75,85,[anchor],Life,140);
+        var query=ProfitMarket.BatchFilters([market,market with {Target=Cold,Minimum=10}]);
+        var stats=new Dictionary<string,TradeStat[]>
+        {
+            ["explicit:# to strength"]=[new("explicit.1","+# to Strength")],
+            ["explicit:# to maximum life"]=[new("explicit.2","+# to maximum Life")],
+            ["explicit:#% to cold resistance"]=[new("explicit.3","+#% to Cold Resistance")]
+        };
+        using var doc=JsonDocument.Parse(PriceItem.Query(query,stats));
+        var groups=doc.RootElement.GetProperty("query").GetProperty("stats");
+        Assert.Equal(2,groups.GetArrayLength());
+        Assert.Equal("and",groups[0].GetProperty("type").GetString());
+        Assert.Equal("explicit.1",Assert.Single(groups[0].GetProperty("filters").EnumerateArray()).GetProperty("id").GetString());
+        Assert.Equal("count",groups[1].GetProperty("type").GetString());
+        Assert.Equal(1,groups[1].GetProperty("value").GetProperty("min").GetInt32());
+        Assert.Equal(new[]{140,10},groups[1].GetProperty("filters").EnumerateArray().Select(f=>f.GetProperty("value").GetProperty("min").GetInt32()));
+        stats.Remove("explicit:# to strength");
+        var failure=Assert.Throws<NotSupportedException>(()=>PriceItem.Query(query,stats));
+        Assert.Same(anchor,failure.Data[nameof(PriceFilter)]);
+    }
+
+    [Fact]
     public void DiscoverUsesOnlyDistinctComparableSellersAndKeepsTheFilterSet()
     {
         var item=ItemSnapshot.Parse(ItemSnapshotTests.Amulet)!;
@@ -776,8 +824,10 @@ public class ProfitTests
         Assert.Equal(30,ask.Sample.Optimistic);
         Assert.Empty(scope.Discover(Rare,market with {Listings=market.Listings[..3]},null,5));
         var empty=new SaleSample(market,[]);
-        Assert.Equal(Life.Tiers[0],scope.FollowUps(Rare,empty,[ask]).First().Tier);
-        Assert.DoesNotContain(scope.FollowUps(Rare,empty,[ask]),candidate=>candidate.Family==Cold);
+        var batches=scope.Batches(Rare,empty,null,[ask]);
+        var wider=ProfitMarket.Widen(batches,[ask]).SelectMany(x=>x).ToArray();
+        Assert.Contains(wider,x=>x.Target==Life && x.Minimum==Life.Tiers[0].Low);
+        Assert.DoesNotContain(wider,x=>x.Target==Cold);
         var retained=scope with {Retained=[new("Cold","stat:explicit","#% to cold resistance",new PriceRange(10))]};
         Assert.Empty(retained.Discover(Rare,market,null,5));
         TradeModifier high=new("Explicit","+149 to maximum Life","Prefix");
