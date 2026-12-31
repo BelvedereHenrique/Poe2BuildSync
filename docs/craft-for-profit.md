@@ -1,6 +1,6 @@
 # Craft for profit
 
-Waymark compares the item you own with a bounded set of crafting decisions. The armour project planner still handles its own exact goals, simulator and rules. Profit is an independent workspace on desktop and in the overlay. It never uses an in-game currency or lists an item.
+Waymark compares the item you own with a bounded set of crafting decisions. Sandbox and Advanced share one item on desktop and in the overlay. Older armour projects remain stored separately. It never uses an in-game currency or lists an item.
 
 ## Try it locally
 
@@ -16,7 +16,7 @@ Waymark compares the item you own with a bounded set of crafting decisions. The 
 
 The comparison uses the same base type, level range, selected modifiers and relevant states on both searches. The finished search adds a numeric threshold and requires a rare. Uniques use the exact name. Pricing uses the existing trade resolver and shared pacing. Each query fetches at most ten listings. Waymark drops bulk and anonymous offers, mismatched base types, levels and rarities, and offers without a current conversion. It takes one lowest asking price per seller, then the median of up to the requested number of cheapest sellers. Fewer than three distinct usable sellers leaves the value blank. A trade count is not the sample size.
 
-Prices are in Exalted Orbs. Other currencies use the most recent completed exchange hour for the selected league. Currency and omen costs are added together. Missing or zero material values exclude that method. Checking the market replaces manual prices. Recalculation with manual prices is available without a trade request. The filters are sent to trade only when requested. Loading the roll data uses the same public [Craft of Exile PoE2 dataset](https://www.craftofexile.com/json/poe2/main/poec_data.json) as the armour planner. The file stays in memory for up to twelve hours and is excluded from distribution.
+Prices are in Exalted Orbs. Other currencies use the most recent completed exchange hour for the selected league. Currency and omen costs are added together. Missing or zero material values exclude that method. Checking the market replaces manual prices. Recalculation with manual prices is available without a trade request. The filters are sent to trade only when requested. Loading the roll data uses the same public [Craft of Exile PoE2 dataset](https://www.craftofexile.com/json/poe2/main/poec_data.json). The file stays in memory for up to twelve hours and is excluded from distribution.
 
 ## How to read the decision
 
@@ -61,7 +61,7 @@ Show the loss percentage beside the colour. Use green below 25%, yellow from 25%
 ### Agreed market research behaviour
 
 1. **Find valuable combinations.** Compare the item as it stands with reachable outcomes. Research individual modifiers and combinations. Use listings with similar surrounding rolls to estimate how much a change adds. Account for other valuable modifiers on the listed item.
-2. **Widen a sparse search gradually.** Start close to the item. Relax secondary requirements and compare neighbouring tiers while preserving the valuable combination. Show which requirements changed in the details. Profit comparisons can use these broader matches. The armour planner still requires exact targets for a verified purchase.
+2. **Widen a sparse search gradually.** Start close to the item. Relax secondary requirements and compare neighbouring tiers while preserving the valuable combination. Show which requirements changed in the details. Profit comparisons can use these broader matches.
 3. **Estimate three asking prices.** Offer quick-sale, market and optimistic prices. Use a conservative market price to forecast profit. Listing age is one signal of how hard an item may be to sell. It cannot establish when a sale will happen. Count independent sellers and distinguish available offers from confirmed sales.
 4. **Value different outcomes separately.** A Life target can miss and produce valuable Energy Shield. Price that result on its own merits. After an accepted rescan, compare selling the resulting item with continuing toward the original or another destination. Preserve confirmed costs.
 5. **Separate market confidence and loss risk.** The strength of pricing evidence is distinct from the chance of losing money on a craft. Strong evidence can support a high-risk forecast. The illustrative confidence percentage used in the interview is not a calibrated probability.

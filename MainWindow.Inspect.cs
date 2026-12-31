@@ -19,7 +19,10 @@ public partial class MainWindow
     private static BootCatalog? InspectBootRules()
     {
         try { return ProjectStore.Tablets.LoadRules(); }
-        catch (Exception ex) when (CraftingView.RuleFailure(ex)) { return null; }
+        catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or IOException or
+            UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException or
+            InvalidDataException or System.Security.Cryptography.CryptographicException or FormatException or
+            System.Net.Http.HttpRequestException or OperationCanceledException) { return null; }
     }
 
     private void AttachInspector(InspectView view,ItemAnalysisOverlay? overlay)
@@ -28,20 +31,11 @@ public partial class MainWindow
         view.Connect(_inspection,Shortcut(OverlayAction.Inspect));
         if (overlay!=null) overlay.Closed+=(_,_)=>view.Disconnect();
 
-        view.ReviewRequested+=item=>
+        view.ProfitRequested+=async item=>
         {
             if (overlay!=null) OpenCrafting(overlay.DashboardAnchor);
             else NavCrafting.IsChecked=true;
-            GetOverlay().Crafting.ShowPlanner();
-            GetOverlay().Crafting.ReviewScan(item.Raw);
-        };
-        view.ProfitRequested+=item=>
-        {
-            if (overlay!=null) OpenCrafting(overlay.DashboardAnchor);
-            else NavCrafting.IsChecked=true;
-            var craft=GetOverlay().Crafting;
-            craft.ShowProfit();
-            craft.ReviewScan(item.Raw);
+            await GetOverlay().Crafting.Profit.Import(item.Raw);
         };
         view.PriceRequested+=item=>
         {
@@ -88,7 +82,7 @@ public partial class MainWindow
         steps.Add(new(()=>view.UniquePanel,"Read a unique",
             "Expand the drop label to see how many variable modifiers contributed. Click a Position bar to choose lower, higher or undecided.",true));
         steps.Add(new(()=>view.Potential,"Check crafting potential",
-            "Expand this line for slot limits and item level requirements. On supported armour, Review in Crafting opens a preview without saving a project.",true));
+            "Expand this line for slot limits and item level requirements. Choose Profit to open the item in Crafting and check comparable listings.",true));
         steps.Add(new(()=>view.BasisPanel,"Compare the base",
             "Expand Base comparison to see which unmodified bases lead each stat. The comparison includes every required level.",true));
         steps.Add(new(()=>view.ProjectionPanel,"Preview upgrades",

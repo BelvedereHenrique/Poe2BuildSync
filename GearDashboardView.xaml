@@ -8,10 +8,7 @@
     <DataTemplate x:Key="GearCard">
       <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="1" Padding="12" Margin="4">
         <StackPanel>
-          <DockPanel>
-            <Button Content="Craft this item" DockPanel.Dock="Right" Visibility="{Binding CraftVisibility}" Click="Craft_Click"/>
-            <TextBlock Text="{Binding Slot}" Foreground="{StaticResource GoldBrush}" FontSize="17" VerticalAlignment="Center"/>
-          </DockPanel>
+          <TextBlock Text="{Binding Slot}" Foreground="{StaticResource GoldBrush}" FontSize="17" VerticalAlignment="Center"/>
           <DockPanel Margin="0,6,0,9">
             <Image Source="{Binding Image}" Width="42" Height="48" Margin="0,0,8,0"/>
             <StackPanel>

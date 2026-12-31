@@ -35,10 +35,7 @@ public partial class ItemAnalysisOverlay : Window
         RewardsLink.Content = Toolbar[ToolPage.Rewards].ToolTip;
         TrialsLink.Content = Toolbar[ToolPage.Trials].ToolTip;
         CampaignLink.Content = Toolbar[ToolPage.Campaign].ToolTip;
-        Crafting.ScanKey.Text = scan;
-        var hint = $"Hover over armour in PoE2 and press {scan} within 45 seconds. {crafting} cancels.";
-        Crafting.StartScan.ToolTip = Crafting.ScanExisting.ToolTip = hint;
-        System.Windows.Automation.AutomationProperties.SetAcceleratorKey(Crafting.StartScan, scan);
+        Crafting.SetShortcuts(scan, crafting);
     }
 
     internal event Action? Opening;
@@ -189,7 +186,6 @@ public partial class ItemAnalysisOverlay : Window
     {
         Opening?.Invoke();
         Crafting.Open(profile, league);
-        Crafting.ShowProfit();
         PresentExpanded(anchor, true);
     }
 
@@ -283,7 +279,7 @@ public partial class ItemAnalysisOverlay : Window
     private void Home_Click(object sender, RoutedEventArgs e) => HomeRequested?.Invoke();
     private void Crafting_Click(object sender, RoutedEventArgs e)
     {
-        if (CraftingOpen) { Crafting.SelectSection(false); Crafting.ShowProfit(); }
+        if (CraftingOpen) Crafting.SelectSection(false);
         else CraftingRequested?.Invoke();
     }
     private void Back_Click(object sender, RoutedEventArgs e)
@@ -697,7 +693,6 @@ public partial class ItemAnalysisOverlay : Window
             picker.IsDropDownOpen = false;
             return;
         }
-        if (Crafting.Visibility == Visibility.Visible && Crafting.TryCloseTopDialog()) return;
         if (Dashboard.Visibility == Visibility.Visible && Dashboard.ProfileEditor.Visibility == Visibility.Visible)
         {
             Dashboard.CloseProfileEditor();

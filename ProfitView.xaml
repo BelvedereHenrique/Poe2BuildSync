@@ -65,7 +65,6 @@
     <Border DockPanel.Dock="Top" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Background="{StaticResource HeaderBrush}" Padding="14,9,10,9">
       <DockPanel>
         <TextBlock Text="Craft for profit" Style="{StaticResource Title}" VerticalAlignment="Center" Margin="0,0,18,0"/>
-        <Button Content="Armour planner" Click="Back_Click" x:Name="Back" ToolTip="Open armour projects or start from scratch"/>
         <Button Content="New item" x:Name="NewItem" Click="NewItem_Click" Visibility="Collapsed"/>
         <Button Content="Advanced" x:Name="SwitchMode" Click="Mode_Click" Visibility="Collapsed"/>
         <TextBlock x:Name="LeagueName" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" HorizontalAlignment="Right"
@@ -111,8 +110,6 @@
               <ComboBox x:Name="DraftPicker" Style="{DynamicResource Picker}" AutomationProperties.Name="Saved crafts"/>
             </DockPanel>
           </StackPanel>
-          <TextBlock Text="Start from scratch" Style="{StaticResource Title}" Margin="4,22,4,5" FontSize="18"/>
-          <Button Content="Plan armour" Click="Back_Click" Margin="4,4,4,12" HorizontalAlignment="Left"/>
           <TextBlock Style="{StaticResource Note}" Margin="4,10,4,0" Text="Importing saves a local draft and checks trade for comparable items. The sandbox example runs offline."/>
         </StackPanel>
       </ScrollViewer>

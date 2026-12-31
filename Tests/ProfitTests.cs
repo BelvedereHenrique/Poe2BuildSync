@@ -29,10 +29,9 @@ public class ProfitTests
             pump();
         }
         var session=craft.Session;
-        craft.ShowProfit();
         var view=craft.Profit;
         pump();
-        Assert.True(craft.Session.Profit);
+        Assert.False(craft.Session.Tablets);
         Assert.True(view.IsVisible);
         Assert.Contains(ToolGuides.Crafting(craft),tip=>tip.Find()==view.Example);
         shot("profit-intro");
@@ -204,10 +203,12 @@ public class ProfitTests
             Assert.Empty(view.Evidence.Children);
             Assert.Empty(view.Decision.Children);
         }
-        view.Back.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
-        pump();
+        Click(view.NewItem);
         Assert.Equal(session,craft.Session);
-        Assert.True(craft.StartPage.IsVisible);
+        Assert.True(view.Intro.IsVisible);
+        Assert.False(view.SwitchMode.IsVisible);
+        Assert.False(view.Workspace.IsVisible);
+        Assert.False(view.Bench.IsVisible);
     }
 
     private static readonly SaleFamily Life=new("life","+# to maximum Life",true,["life"],

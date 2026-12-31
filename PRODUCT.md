@@ -24,7 +24,7 @@ Use WPF controls and the existing desktop and overlay hosts for app work. HTML p
 
 - Sync Mobalytics builds, choose a variant, review equipped gear and compare or inspect items. Keep character-specific projects, observations and spend with their owner.
 - Search listings by item properties and selected affixes. Distinguish asking prices, exchange rates, estimates and recorded transactions. Retain the last results while filters change.
-- Plan armour crafts from a base, an item or a target. Group tiers by modifier and keep simulated outcomes separate from the item. Use the crafting milestone documents for supported mechanics and tests. The selected guide supplies goals, never odds.
+- Open Crafting on the sandbox. Keep virtual rolls separate from the copied item. Use Advanced for targets, market assumptions and forecasts. Follow the [crafting guide](docs/craft-for-profit.md) for coverage.
 - Analyze tablet combinations and expose coverage, pending work and the age of the evidence. Respect request pacing, cooldowns and pause controls.
 - Track merchant listings, compare currencies and review recorded movements. Check fixed stash slot prices and compare visible Remnant rewards. Let players correct recognition errors.
 - In Sekhemas, track relic effects and plan routes for each floor. Room tags describe revealed information. Require review before a scan replaces a saved floor.

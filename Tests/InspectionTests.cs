@@ -42,7 +42,7 @@ public class InspectionTests
     public void VisibleWorkbenchScansDirectlyWithoutLeavingARequestForTheNextItem()
     {
         var gate = new ScanGate();
-        var session = new ScanSession(Guid.NewGuid(), Guid.NewGuid(), 7);
+        var session = new ScanSession(Guid.NewGuid(), "League", Guid.NewGuid());
         Assert.Equal(session,gate.Take(session,session.Profile,10,craftingOpen:true));
         Assert.Null(gate.Take(session,session.Profile,11));
         Assert.Null(gate.Take(session,Guid.NewGuid(),12,craftingOpen:true));
@@ -53,7 +53,7 @@ public class InspectionTests
     public void ScanGateIsSingleUseAndRejectsLateOrMisdirectedRequests()
     {
         var gate = new ScanGate();
-        var session = new ScanSession(Guid.Empty, null, null);
+        var session = new ScanSession(Guid.Empty, "League", null);
         gate.Arm(session, 100);
         Assert.Equal(session, gate.Take(session, Guid.Empty, 101));
         Assert.Null(gate.Take(session, Guid.Empty, 102));
@@ -62,7 +62,10 @@ public class InspectionTests
         gate.Arm(session, 100);
         Assert.Null(gate.Take(session, Guid.NewGuid(), 101));
         gate.Arm(session, 100);
-        Assert.Null(gate.Take(session with { Revision = 8 }, Guid.Empty, 101));
+        Assert.Null(gate.Take(session with { Draft = Guid.NewGuid() }, Guid.Empty, 101));
+        gate.Arm(session, 100);
+        Assert.Null(gate.Take(session with { League = "Another" }, Guid.Empty, 101));
+        Assert.Null(gate.Take(session with { Tablets = true }, Guid.Empty, 101, craftingOpen:true));
         gate.Arm(session, 100);
         gate.Cancel();
         Assert.Null(gate.Take(session, Guid.Empty, 101));

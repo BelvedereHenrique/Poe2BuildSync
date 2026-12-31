@@ -325,7 +325,7 @@ public partial class MainWindow
             else if (overlay.StartPanel.IsVisible)
                 overlay.Guide.Start([Tip(overlay.Toolbar[ToolPage.Price],"Price Check","Open a recent check or hover an item and press "+Shortcut(OverlayAction.PriceCheck)+"."),
                     Tip(overlay.StashLink,"Use the visible game panel","Open your stash, Runic Remnants or the Sekhemas map in game first, then choose its tool. Campaign opens your guide directly."),
-                    Tip(overlay.Toolbar[ToolPage.Crafting],"Plan a craft","Set your targets or resume a saved project.")],_settings.ReduceMotion);
+                    Tip(overlay.Toolbar[ToolPage.Crafting],"Plan a craft","Try a sandbox roll, set your target or resume a saved craft.")],_settings.ReduceMotion);
             else if (overlay.ItemPanel.IsVisible)
                 overlay.Guide.Start([Tip(overlay.ItemText,"Compare an item","Check that Waymark detected the correct item."),
                     Tip(overlay.Comparisons,"Compare against your build","Review matching modifiers before saving as equipped."),
@@ -347,17 +347,6 @@ public partial class MainWindow
             if (_settings.ToursDisabled || !overlay.Trading.IsVisible || overlay.Trading.Touring) return;
             GuideTrading(DesktopHost.Children.Contains(overlay.Trading) ? Guide : overlay.Guide,overlay.Trading);
         };
-        // A refresh can reopen Rules after a bundle change. Only a deliberate
-        // visit or explicit replay should start a tour.
-        var craft = overlay.Crafting;
-        void RulesGuide(bool replay)
-        {
-            if ((!replay && _settings.ToursDisabled) || !craft.RulesPanel.IsVisible) return;
-            var host = DesktopHost.Children.Contains(craft) ? Guide : overlay.Guide;
-            host.Start(ToolGuides.Crafting(craft), _settings.ReduceMotion, craft.RulesPanel);
-        }
-        craft.RulesButton.Click += (_, _) => RulesGuide(false);
-        craft.RulesTour.Click += (_, _) => RulesGuide(true);
         var pages=ToolGuides.Pages(overlay.Crafting);
         foreach (var page in pages)
             page.IsVisibleChanged+=(_,_) =>
@@ -383,7 +372,7 @@ public partial class MainWindow
         var gear = overlay.Dashboard;
         var craft = overlay.Crafting;
         var page = gear.IsVisible ? (FrameworkElement)gear :
-            craft.RulesPanel.IsVisible ? craft.RulesPanel : ToolGuides.Pages(craft).FirstOrDefault(p => p.IsVisible);
+            ToolGuides.Pages(craft).FirstOrDefault(p => p.IsVisible);
         var steps = gear.IsVisible ? ToolGuides.Gear(gear) : ToolGuides.Crafting(craft);
         guide.Start(steps.Where(s=>s.Find()?.IsVisible==true).ToArray(),_settings.ReduceMotion,page);
     }

@@ -20,7 +20,7 @@ public partial class InspectView : UserControl
     private CancellationTokenSource? _artwork;
     private ItemSnapshot? _displayed;
     private bool _loadIcons;
-    internal event Action<ItemSnapshot>? PriceRequested,CompareRequested,ReviewRequested;
+    internal event Action<ItemSnapshot>? PriceRequested,CompareRequested;
     internal event Action<ItemSnapshot>? ProfitRequested;
     internal Func<string?>? LastCheck;
     internal bool Pinned => _session.Pinned;
@@ -75,11 +75,6 @@ public partial class InspectView : UserControl
     private void Fresh_Click(object sender,RoutedEventArgs e) => _session.Accept(false);
     private void Keep_Click(object sender,RoutedEventArgs e) => _session.Keep();
     private void Pin_Click(object sender,RoutedEventArgs e) => _session.TogglePin();
-    private void Review_Click(object sender,RoutedEventArgs e)
-    {
-        if (_session.Pending==null && _session.Current is { Potential.Armour:true } item)
-            ReviewRequested?.Invoke(item);
-    }
     private void Profit_Click(object sender,RoutedEventArgs e)
     {
         if (_session.Current is {} item) ProfitRequested?.Invoke(item);
@@ -168,8 +163,6 @@ public partial class InspectView : UserControl
         var result=potential;
         Slots.Text=result.Summary;
         Slots.Foreground=Ink(result.Block==null ? "GoldBrush" : "MutedBrush");
-        ReviewArmour.Visibility=When(result.Armour);
-        ReviewArmour.IsEnabled=_session.Pending==null;
         var info=new List<string>();
         if (result.Block!=null)
             info.Add("Waymark cannot verify a safe addition for this copy.");

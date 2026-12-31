@@ -56,7 +56,7 @@ Hover over an item in PoE2 and press **F8**. On desktop, copy the item with **Ct
 
 **P** means prefix, **S** means suffix and **T** gives the tier. A bar measures the roll within its range. Click the bar to reverse it when a lower number is better. A perfect roll can still belong to a lower tier. For verified armour modifiers, use **All tiers** or **At item level** to compare against the local armour data.
 
-Expand the [crafting potential](docs/inspect.md) line to see open slots, level limits and possible additions where local rules are available. **Review in Crafting** opens a preview for supported armour.
+Expand the [crafting potential](docs/inspect.md) line to see open slots, level limits and possible additions where local rules are available. **Profit** opens the same item in Crafting and checks comparable listings.
 
 On uniques, expand the drop label to see which variable modifiers contribute to the roll score. **Base comparison** ranks the unmodified base within its class. **Quality** previews defences or physical DPS and lets you select an Iron Rune when the socket and local modifiers can be verified. [How Inspect calculates these figures](docs/inspect.md#unique-drops-and-rolls)
 
@@ -76,19 +76,11 @@ Press **Ctrl+Shift+E** over an item to send its copied text to Craft of Exile 2 
 
 The comparison prefers the equipment shown in the selected Mobalytics variant. It lists the example item's published properties, implicit and explicit modifiers, and requirements, including rows with no equivalent on your item. Numeric differences are shown where the values can be compared directly. Slots without an example item use the exported Build Planner notes. Resync an older registration to load the full Mobalytics item data.
 
-## Plan an armour craft
+## Crafting
 
-Press **F10** to open or close Crafting. Under **Plan from scratch**, select **Boots**, **Body Armour**, **Helmet** or **Gloves** to start a plan immediately.
+Open **Crafting** with **F10**. Paste an advanced copy, use **Last inspection** or **Last price check**, or hover over your item and press **Ctrl+Shift+D**. Choose **Scan** to hide the overlay before using that shortcut within 45 seconds. Shortcuts are configurable.
 
-With Crafting open, hover over armour in PoE2 and press **Ctrl+Shift+D** to review it. To move the overlay out of the way first, click **Scan my armour** and use the shortcut within 45 seconds. You can also paste English item text or import equipment from a synced build. Scans and imports detect the slot automatically.
-
-Choose exact affix tiers, mark rolls to keep and compare routes. After each action, scan again and confirm spending. Use **Rules** to review coverage for that slot. Odds use community estimates. Check the game version and the proposed action before spending currency.
-
-Open **Crafting methods** to include more options. Compatible magic-to-rare essences appear automatically. Enable **Risk losing modifiers** for rare essence replacements, alloys and Forgemarks. To target a different tier of an existing roll, clear **Only compatible affixes** in the target picker. Higher-grade hides also need **Greater and Perfect orbs and Forgemarks**. A reforged roll is permanent, even on a miss.
-
-Enable **Desecration with Abyss bones** for Well of Souls routes. Keep **Include reviewed omens** on when both prefixes and suffixes are open. A desired reveal may be absent. Scan the result before continuing.
-
-See [crafting coverage](docs/crafting-solver.md#armour-model) for supported methods and exclusions.
+Use **Sandbox** to simulate rolls and undo or branch. Choose **Advanced** to set a target, adjust prices and compare forecasts. See [Craft for profit](docs/craft-for-profit.md) for what the model covers. The old armour planner has been retired. Its saved projects remain on disk, separate from sandbox drafts.
 
 ## Gear dashboard
 

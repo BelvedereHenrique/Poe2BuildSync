@@ -699,16 +699,6 @@ public partial class MainWindow : Window
             _settings.TabletDelayMax=delay.Maximum;
             await SaveAppearanceAsync();
         };
-        overlay.Crafting.Guides = () => _builds.SelectMany(build => build.Variants.SelectMany(variant =>
-            variant.ReferenceGear.Where(item => Crafting.Armour.GuideSlot(item.Slot) != null).Select(item =>
-                Crafting.GuideSnapshot.From(build, variant, item, 1)))).ToArray();
-        overlay.DashboardView.CraftRequested += guide =>
-        {
-            if (DesktopHost.Children.Contains(overlay.Dashboard)) NavCrafting.IsChecked = true;
-            else OpenCrafting(overlay.DashboardAnchor);
-            overlay.Crafting.ShowPlanner();
-            overlay.Crafting.Import(guide);
-        };
         overlay.Crafting.Profit.LastCheck=()=>_recent.FirstOrDefault()?.Raw ?? DesktopPrice.ItemCopy;
         overlay.Crafting.Profit.LastInspection=()=>_inspection.Current?.Raw;
         overlay.Crafting.ScanRequested += () =>
@@ -998,16 +988,16 @@ public partial class MainWindow : Window
 
             if (request is { } session)
             {
-                var raw = await ItemAnalysisHotkey.CopyItemTextAsync(gameWindow, _overlayLifetime.Token, advanced:session.Profit);
+                var raw = await ItemAnalysisHotkey.CopyItemTextAsync(gameWindow, _overlayLifetime.Token, advanced:true);
                 if (_exiting || _analysisOverlay != overlay || profileId != _settings.ActiveProfileId ||
                     session != overlay.Crafting.Session || overlay.IsVisible) return;
                 if (!ItemAnalysisHotkey.IsForeground(gameWindow))
                 {
-                    SetStatus($"Craft scan cancelled after focus changed. {Shortcut(OverlayAction.Crafting)} reopens the project.");
+                    SetStatus($"Craft scan cancelled after focus changed. {Shortcut(OverlayAction.Crafting)} reopens Crafting.");
                     return;
                 }
                 overlay.PresentScanResult(gameWindow);
-                if (session == overlay.Crafting.Session) overlay.Crafting.ReviewScan(raw);
+                if (session == overlay.Crafting.Session) await overlay.Crafting.Profit.Import(raw);
                 return;
             }
             if (AnalysisVariantBox.SelectedItem is not AnalysisVariant)

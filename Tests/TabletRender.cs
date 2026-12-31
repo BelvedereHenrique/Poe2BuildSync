@@ -22,13 +22,13 @@ internal static class TabletRender
             var plan=TabletTests.Seed(store);
             var view=new CraftingView(store);
             view.Open(new Models.CharacterProfile(Guid.NewGuid(),"Test"),plan.League);
-            Assert.Equal(Visibility.Visible,view.NewProjectIntro.Visibility);
+            Assert.Equal(Visibility.Visible,view.Profit.Intro.Visibility);
             Render(view,685,"crafting-menu");
             view.SelectSection(true);
             var page=view.Tablets;
             Assert.Equal(Visibility.Visible,page.Visibility);
             Assert.Equal("Tablet Analysis",page.PageTitle.Text);
-            Assert.Equal(Visibility.Collapsed,view.ProjectContent.Visibility);
+            Assert.Equal(Visibility.Collapsed,view.Profit.Visibility);
             Assert.Equal(Visibility.Collapsed,page.Return.Visibility);
             Assert.Equal(8,page.Tiles.Children.Count);
             var frame=(Border)page.Tiles.Children[0];
@@ -140,7 +140,7 @@ internal static class TabletRender
             Render(view,690,"early");
             view.SelectSection(false);
             Assert.Equal(Visibility.Collapsed,page.Visibility);
-            Assert.Equal(Visibility.Visible,view.ProjectContent.Visibility);
+            Assert.Equal(Visibility.Visible,view.Profit.Visibility);
         }
         finally { SynchronizationContext.SetSynchronizationContext(previous); dir.Delete(true); }
     }

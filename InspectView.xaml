@@ -81,7 +81,7 @@
         <DockPanel>
           <Button x:Name="Pin" Content="Pin item" Padding="12,6" Click="Pin_Click" HorizontalAlignment="Left"/>
           <WrapPanel HorizontalAlignment="Right">
-            <Button Content="Profit" Padding="12,6" Click="Profit_Click" ToolTip="Compare selling this item with further crafting"/>
+            <Button x:Name="Profit" Content="Profit" Padding="12,6" Click="Profit_Click" ToolTip="Compare selling this item with further crafting"/>
             <Button Content="Compare" Padding="12,6" Click="Compare_Click"/>
             <Button Content="Price Check" Style="{StaticResource PrimaryButton}" Padding="12,6" Click="Price_Click"/>
           </WrapPanel>
@@ -119,9 +119,6 @@
             <TextBlock x:Name="Slots" FontWeight="SemiBold" TextWrapping="Wrap" FontSize="13"/>
           </Expander.Header>
           <StackPanel Margin="6,5,4,8">
-            <Button x:Name="ReviewArmour" Content="Review in Crafting" Click="Review_Click"
-                    Padding="10,5" Margin="0,0,0,7" HorizontalAlignment="Left"
-                    ToolTip="Open a new armour review. No project is saved until you accept."/>
             <TextBlock x:Name="Limits" Foreground="{StaticResource TextBrush}" TextWrapping="Wrap" FontSize="13"/>
             <Expander x:Name="Pool" Margin="0,5" Style="{StaticResource InspectDisclosure}">
               <TextBlock x:Name="PoolText" Margin="4,5,0,0" TextWrapping="Wrap" Foreground="{StaticResource TextBrush}" FontSize="13"/>

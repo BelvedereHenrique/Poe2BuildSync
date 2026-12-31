@@ -58,4 +58,4 @@ Advanced copies keep hybrid lines in the same modifier group. Rune bonuses, impl
 - Tablets use the local Tablet Analysis pool, including tablet-specific tags, level gates, slot limits and mutually exclusive groups. Four effects are unresolved in the bundled snapshot. The list can be incomplete.
 - Other supported equipment and jewels get slot counts only. No pool is inferred from trade stat identifiers.
 
-**Review in Crafting** opens the same English copy in the armour review screen. Confirm the base, any ambiguous modifiers and the destination before accepting. Opening the preview does not accept a craft, change the copied item, create a project or record spending. The rule revision is local and can differ from the live game.
+**Profit** opens the copied item in Crafting and checks comparable listings. Supported items can be explored in Sandbox and Advanced. Local rule data can differ from the live game.

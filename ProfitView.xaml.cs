@@ -17,7 +17,8 @@ namespace Poe2BuildSync;
 
 public partial class ProfitView : UserControl
 {
-    internal event Action? ReturnRequested,ScanRequested;
+    internal event Action? ScanRequested;
+    internal Guid? CurrentDraft => _base==null ? null : _draftId;
     internal Func<string?>? LastInspection,LastCheck;
     internal Func<CancellationToken,Task<string>> Download=RollWeights.DownloadData;
     internal Func<string,PriceFilter[],CancellationToken,Action<DateTimeOffset>,Task<MarketCheck>> Search=
@@ -113,7 +114,6 @@ public partial class ProfitView : UserControl
         }
     }
 
-    private void Back_Click(object sender,RoutedEventArgs e) => ReturnRequested?.Invoke();
     private void Cancel_Click(object sender,RoutedEventArgs e) => Abort();
     private void Scan_Click(object sender,RoutedEventArgs e) => ScanRequested?.Invoke();
     private async void Inspected_Click(object sender,RoutedEventArgs e) => await Import(LastInspection?.Invoke());
