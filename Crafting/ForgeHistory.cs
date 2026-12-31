@@ -7,7 +7,13 @@ internal sealed record ForgeStep(int Parent,string Action,int Seed,ForgeItem Ite
     // Two cards can have identical rolled text on opposite sides of the item.
     internal bool Matches(CraftMethod method)=>method.Label==Action && method.MarkedId==ModifierId;
 }
-internal sealed record ForgeDraft(Guid Id,string Raw,ForgeStep[] Steps,int Cursor,string? Target,int? Minimum,string Budget);
+internal sealed record ForgeDraft(Guid Id,string Raw,ForgeStep[] Steps,int Cursor,string? Target,int? Minimum,string Budget)
+{
+    public bool Gamble {get;init;}
+    public bool? AutoPick {get;init;}
+    public decimal ConfirmedSpend {get;init;}
+    public int RiskPercent {get;init;}=50;
+}
 internal sealed record ForgeEntry(Guid Id,string Name,long Changed)
 {
     public override string ToString() => $"{Name}   ·   {DateTimeOffset.FromUnixTimeMilliseconds(Changed).LocalDateTime:dd MMM HH:mm}";

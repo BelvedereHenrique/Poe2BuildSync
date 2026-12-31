@@ -8,18 +8,16 @@ namespace Poe2BuildSync;
 
 public partial class ProfitView
 {
-    private sealed record ComparedTarget(TargetAsk Ask,SaleScenario Scenario,SaleReport Report)
-    {
-        public SaleOutcome? Outcome=>Report.Plans.FirstOrDefault()?.Outcome;
-    }
-
     private readonly List<TargetAsk> _asks=[];
-    private ComparedTarget[] _ranked=[];
+    private ForgeRoutes? _routes;
+    private SaleForecast[] _ranked=>_routes?.For(IsGamble) ?? [];
+    private bool IsGamble=>GambleRoute.IsChecked==true;
 
     private void ClearComparisons(bool keepAsks=false)
     {
         if (!keepAsks) _asks.Clear();
-        _ranked=[];
+        _routes=null;
+        ResetBranchAdvice();
         CompareTargets.Visibility=Comparison.Visibility=Visibility.Collapsed;
         Comparison.Children.Clear();
     }
@@ -33,53 +31,50 @@ public partial class ProfitView
 
     private void AutoPick_Click(object sender,RoutedEventArgs e)
     {
-        if (AutoPick.IsChecked==true && _ranked.Length>0) Present(_ranked[0]);
+        if (_ranked.Length>0 && _asks.Count>0) Present(SelectedTarget());
     }
+
+    private SaleForecast SelectedTarget()=>AutoPick.IsChecked==true ? _ranked[0] :
+        _ranked.FirstOrDefault(r=>r.Matches(Goal,Minimum)) ?? _ranked[0];
 
     private async Task CompareAsks(ForgeRules rules,SaleScenario scenario,CancellationToken token)
     {
-        var asks=_asks.ToArray();
-        var results=new List<ComparedTarget>();
-        int depth=scenario.Depth;
-        // A state limit can shorten one target's search. Rank every target
-        // at the deepest horizon all of them completed, on the same budget.
-        do
+        SaleScenario[] inputs=_asks.Count==0 ? [scenario] : _asks.Select(ask=>scenario with
         {
-            foreach (var ask in asks)
-            {
-                if (results.Any(r=>r.Ask==ask && r.Report.Depth==depth)) continue;
-                token.ThrowIfCancellationRequested();
-                Status.Text=$"Evaluating   ·   {ask.Label}";
-                var input=scenario with {Target=ask.Family,Minimum=ask.Tier.Low!.Value,Hit=ask.Sample.Forecast!.Value,Depth=depth};
-                var report=await Task.Run(()=>rules.Optimize(input,token),token);
-                token.ThrowIfCancellationRequested();
-                results.RemoveAll(r=>r.Ask==ask);
-                results.Add(new(ask,input with {Depth=scenario.Depth},report with {Limited=report.Depth<scenario.Depth}));
-                depth=report.Depth;
-            }
-        } while (results.Any(r=>r.Report.Depth!=depth));
-        _ranked=results.OrderByDescending(r=>r.Outcome?.Net).ThenBy(r=>r.Outcome?.Loss)
-            .ThenBy(r=>r.Outcome?.Spend).ThenByDescending(r=>r.Ask.Matches(Goal,Minimum)).ToArray();
-        var selected=_ranked.FirstOrDefault(r=>r.Ask.Matches(Goal,Minimum));
-        Present(AutoPick.IsChecked==true || selected==null ? _ranked[0] : selected);
+            Target=ask.Family,Minimum=ask.Tier.Low!.Value,Hit=ask.Sample.Forecast!.Value
+        }).ToArray();
+        var routes=await Task.Run(()=>ForgeRoutes.Evaluate(rules,inputs,token),token);
+        token.ThrowIfCancellationRequested();
+        _routes=routes;
+        Present(SelectedTarget());
     }
 
-    private void Present(ComparedTarget target)
+    private void Route_Click(object sender,RoutedEventArgs e)
     {
-        _binding=true;
-        try
+        if (_routes!=null) Present(SelectedTarget(),reuseBranch:true);
+        else { RefreshAdvice(); SaveDraft(); }
+    }
+
+    private void Present(SaleForecast target,bool reuseBranch=false)
+    {
+        if (_asks.Count>0)
         {
-            Target.SelectedItem=target.Ask.Family;
-            Tier.SelectedItem=Tier.Items.OfType<Threshold>().First(x=>x.Row==target.Ask.Tier);
-            Hit.Text=Format(target.Scenario.Hit);
+            _binding=true;
+            try
+            {
+                Target.SelectedItem=target.Scenario.Target;
+                Tier.SelectedItem=Tier.Items.OfType<Threshold>().First(x=>x.Row.Low==target.Scenario.Minimum);
+                Hit.Text=Format(target.Scenario.Hit);
+            }
+            finally { _binding=false; }
         }
-        finally { _binding=false; }
         if (Rolls.IsExpanded) ShowRolls();
         SaveDraft();
         Trials.Children.Clear();
         Decision.Children.Clear();
         Display(target.Report,target.Scenario);
-        DrawComparisons(target);
+        if (_asks.Count>0) DrawComparisons(target);
+        if (!reuseBranch) ReevaluateBranch();
     }
 
     private static string ListingAge(SaleSample sample)=>sample.MedianAgeHours switch
@@ -88,18 +83,18 @@ public partial class ProfitView
         int n=>$"   ·   Median age {n/24}d"
     };
 
-    private void DrawComparisons(ComparedTarget selected)
+    private void DrawComparisons(SaleForecast selected)
     {
         CompareTargets.Visibility=Show(Bench.Visibility==Visibility.Visible);
         CompareTargets.Content=_ranked.Length==1 ? "Market evidence" : $"Compare {_ranked.Length} targets";
         Comparison.Children.Clear();
         Comparison.Visibility=Visibility.Visible;
-        var heading=Line("Target comparison","GoldBrush",16);
+        var heading=Line(IsGamble ? "Gamble   ·   Starting targets" : "Conservative   ·   Starting targets","GoldBrush",16);
         Comparison.Children.Add(heading);
         Comparison.Children.Add(Line("First step   ·   Average gain vs selling now   ·   All prices in Ex","MutedBrush",12));
         foreach (var candidate in _ranked)
         {
-            var ask=candidate.Ask;
+            var ask=_asks.First(a=>candidate.Matches(a.Family,a.Tier.Low));
             var sample=ask.Sample;
             var picked=candidate==selected;
             var body=new StackPanel();
@@ -110,8 +105,9 @@ public partial class ProfitView
             header.Children.Add(profit);
             header.Children.Add(Line((picked ? "✓  " : "")+ask.Label,picked ? "GoldBrush" : "TextBrush",15));
             body.Children.Add(header);
-            if (candidate.Report.Plans.FirstOrDefault() is {} plan)
+            if ((candidate.Report.Best ?? candidate.Report.Plans.FirstOrDefault()) is {} plan)
                 body.Children.Add(Line($"{plan.Action}   ·   {Percent(plan.Outcome.Hit)} hit   ·   {Percent(plan.Outcome.Loss)} loss risk","MutedBrush",13));
+            if (IsGamble && candidate.Report.Best is {} choice) body.Children.Add(Line(GambleSummary(choice.Outcome),"GoldBrush",12));
             var metrics=new System.Windows.Controls.Primitives.UniformGrid {Columns=3};
             void Price(string name,decimal? value,string tone)
             {

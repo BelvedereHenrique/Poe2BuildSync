@@ -185,21 +185,15 @@ public partial class ProfitView
             Read(Miss,"miss price"),string.IsNullOrWhiteSpace(Budget.Text) ? 10_000_000_000m : Read(Budget,"spend cap"),costs)
         {
             Depth=(int)Depth.SelectedItem,
+            MaxLossRisk=RiskPercent/100d,
             Retained=rules.Initial.Mods.Where(x=>x.Text.Split('\n').Any(anchors.Contains)).Select(x=>x.Id).ToArray(),
             LostHit=string.IsNullOrWhiteSpace(LostHit.Text) ? null : Read(LostHit,"lost modifier resale price"),
             Corruption=vaal
         };
         if (scenario.Salvage>scenario.Sell) throw new ArgumentException("On miss cannot exceed Sell now in this model.");
         if (scenario.Hit<=0) throw new ArgumentException("Enter a positive price for a successful craft.");
-        Status.Text="Comparing paths and outcomes…";
-        if (_asks.Count>0)
-            await CompareAsks(rules,scenario,token);
-        else
-        {
-            var report=await Task.Run(()=>rules.Optimize(scenario,token),token);
-            token.ThrowIfCancellationRequested();
-            Display(report,scenario);
-        }
+        Status.Text="Evaluating Conservative and Gamble…";
+        await CompareAsks(rules,scenario,token);
         ReportScroll.ScrollToTop();
     }
 
@@ -247,18 +241,20 @@ public partial class ProfitView
         UpdateForecast();
         Limits.IsExpanded=report.Plans.Length==0;
         var best=report.Best;
-        var first=report.Plans.FirstOrDefault();
+        var first=best ?? report.Plans.FirstOrDefault();
         var summary=new StackPanel();
         string accent=best!=null && best.Outcome.Loss<.5 ? "SuccessBrush" : "GoldBrush";
-        var title=Line(best?.Action ?? (first==null ? "No priced path to this target" : "Sell now"),accent,21);
+        var title=Line(best?.Action ?? (first==null || report.Gamble ? "No priced path to this target" : "Sell now"),accent,21);
         title.FontFamily=(System.Windows.Media.FontFamily)FindResource("SerifFont");
         summary.Children.Add(title);
         if (first!=null)
         {
             var result=first.Outcome;
             if (best==null) summary.Children.Add(Line($"Best craft tested   ·   {first.Action}","TextBrush"));
+            if (report.OverRisk) summary.Children.Add(Line($"Profitable plans exceed your {Percent(report.MaxLossRisk)} loss risk limit.","PendingBrush"));
             summary.Children.Add(Line($"Average {Money(result.Net)} Ex vs selling   ·   {Percent(result.Hit)} hit   ·   {Percent(result.Loss)} loss risk",
                 result.Net<0 ? "DangerBrush" : accent,15));
+            if (report.Gamble && best!=null) summary.Children.Add(Line(GambleSummary(result),"GoldBrush"));
             if (best!=null && result.Loss>=.5)
                 summary.Children.Add(Line("High risk. At least half the outcomes lose money compared with selling now.","PendingBrush"));
             summary.Children.Add(Line($"First spend {first.FirstCost:0.####} Ex   ·   Average spend {result.Spend:0.####} Ex   ·   Worst result {Money(result.Worst)} Ex","MutedBrush"));

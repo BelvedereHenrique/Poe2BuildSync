@@ -48,6 +48,8 @@ public partial class ProfitView : UserControl
         Depth.ItemsSource=new[]{1,2,3,4,5,6};
         Depth.SelectedItem=3;
         Depth.SelectionChanged+=PriceChanged;
+        RiskLimit.ItemsSource=new[]{"0%","10%","25%","50%","75%","90%","100%"};
+        RiskLimit.SelectionChanged+=PriceChanged;
         foreach (var box in new[]{MinLevel,MaxLevel,Sellers}) box.TextChanged+=FilterChanged;
     }
 
@@ -58,6 +60,7 @@ public partial class ProfitView : UserControl
         if (_profile!=profile || _league!=league)
         {
             Abort();
+            CloseReview();
             _profile=profile;
             _league=league;
             _item=null;
@@ -80,14 +83,20 @@ public partial class ProfitView : UserControl
     private void RefreshControls()
     {
         bool busy=_work!=null;
+        PasteUpgrade.Visibility=Show(_item!=null && _tree!=null && !_sample && _update==null);
+        PasteUpgrade.IsEnabled=!busy;
+        Workbench.IsEnabled=_update==null;
+        Review.IsEnabled=!busy;
+        SwitchMode.IsEnabled=CompareTargets.IsEnabled=_update==null;
+        Check.IsEnabled=Solve.IsEnabled=_update==null;
         Cancel.Visibility=busy ? Visibility.Visible : Visibility.Collapsed;
         Solve.Visibility=_base?.Pool!=null && !busy && Workspace.Visibility==Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
         Check.Visibility=!busy && _base?.Name.Length>0 && !_sample ? Visibility.Visible : Visibility.Collapsed;
         Check.Content=_base?.Pool==null ? "Price item" : "Check market";
         Inspected.IsEnabled=LastInspection?.Invoke()!=null;
         CheckedItem.IsEnabled=LastCheck?.Invoke()!=null;
-        MagicExample.IsEnabled=Example.IsEnabled=Resume.IsEnabled=ImportBar.IsEnabled=Inputs.IsEnabled=Values.IsEnabled=!busy;
-        NewItem.IsEnabled=Comparison.IsEnabled=!busy;
+        RiskExample.IsEnabled=MagicExample.IsEnabled=Example.IsEnabled=Resume.IsEnabled=ImportBar.IsEnabled=Inputs.IsEnabled=Values.IsEnabled=!busy;
+        NewItem.IsEnabled=Routes.IsEnabled=Comparison.IsEnabled=!busy;
         Repeat.IsEnabled=TryRoll.IsEnabled=!busy && Method.SelectedValue!=null;
     }
 
@@ -124,7 +133,7 @@ public partial class ProfitView : UserControl
     private async void Checked_Click(object sender,RoutedEventArgs e) => await Import(LastCheck?.Invoke());
     private async void Paste_Click(object sender,RoutedEventArgs e)
     {
-        try { await Import(Clipboard.GetText()); }
+        try { await Import(Clipboard.GetText(),expectUpgrade:sender==PasteUpgrade); }
         catch (System.Runtime.InteropServices.ExternalException) { Status.Text="Clipboard busy. Copy the item and try again."; }
     }
     private void KeyPressed(object sender,System.Windows.Input.KeyEventArgs e)
@@ -137,7 +146,7 @@ public partial class ProfitView : UserControl
         { e.Handled=true; Undo_Click(sender,e); }
     }
 
-    internal Task Import(string? raw,ForgeDraft? draft=null) => Run(async token=>
+    internal Task Import(string? raw,ForgeDraft? draft=null,bool expectUpgrade=false) => Run(async token=>
     {
         if (ItemSnapshot.Parse(raw) is not {} item || item.Rarity is not ("Rare" or "Magic" or "Normal" or "Unique"))
             throw new ArgumentException("Copy an English item with Ctrl+Alt+C, then try Paste item.");
@@ -167,6 +176,7 @@ public partial class ProfitView : UserControl
             basis=basis with {Pool=null,Note="No supported numeric targets on the available sides."};
         if (draft!=null && basis.Sandbox==null && draft.Steps.Length>0)
             throw new InvalidOperationException("Could not restore the sandbox. "+basis.Note);
+        if (draft==null && ReviewUpgrade(item,basis,expectUpgrade)) return;
         Bind(item,basis,false,draft);
         if (_league.Length>0 && basis.Name.Length>0 && !_sample) await Research(token,reuse:draft==null);
     });
@@ -175,7 +185,9 @@ public partial class ProfitView : UserControl
 
     private async void MagicExample_Click(object sender,RoutedEventArgs e) => await ExampleCraft(true);
 
-    internal Task ExampleCraft(bool magic=false) => Run(async token=>
+    private async void RiskExample_Click(object sender,RoutedEventArgs e) => await ExampleCraft(risky:true);
+
+    internal Task ExampleCraft(bool magic=false,bool risky=false) => Run(async token=>
     {
         // Deliberately small, auditable teaching example. It cannot reach the trade service.
         var life=new SaleFamily("life","+# to maximum Life",true,["life"],[new(1,2,10,19,9),new(60,1,140,159,1)]);
@@ -214,6 +226,12 @@ public partial class ProfitView : UserControl
         Illustrate(life,60,65,70,72,80);
         Illustrate(mana,11,12,14,16,19);
         Illustrate(cold,8,10,11,13,16);
+        if (risky)
+        {
+            Sell.Text="50";
+            Budget.Text="2";
+            PriceHint.Text="Compare both routes, then try changing the budget. The example uses no trade requests.";
+        }
         await Calculate(token);
     });
 
@@ -223,6 +241,8 @@ public partial class ProfitView : UserControl
         _binding=true;
         try
         {
+            CloseReview();
+            _confirmedSpend=draft?.ConfirmedSpend ?? 0;
             _item=item;
             _base=basis;
             _tree=tree;
@@ -234,9 +254,13 @@ public partial class ProfitView : UserControl
             _before=false;
             _sample=sample;
             ClearComparisons();
-            AutoPick.IsChecked=draft?.Target==null;
+            AutoPick.IsChecked=draft?.AutoPick ?? (draft?.Target==null);
+            if (draft?.Gamble==true) GambleRoute.IsChecked=true;
+            else ConservativeRoute.IsChecked=true;
             MoreResearch.IsChecked=false;
             MoreResearch.Visibility=Show(!sample);
+            RiskLimit.SelectedItem=(draft?.RiskPercent ?? 50)+"%";
+            if (RiskLimit.SelectedIndex<0) RiskLimit.SelectedItem="50%";
             Intro.Visibility=Visibility.Collapsed;
             Workspace.Visibility=Visibility.Visible;
             Evidence.Children.Clear();
@@ -421,7 +445,7 @@ public partial class ProfitView : UserControl
         RefreshAdvice();
         Trials.Children.Clear();
         if (!_sample) Origin.Text="Virtual rolls only   ·   Check your price assumptions";
-        if (sender==Budget) SaveDraft();
+        if (sender==Budget || sender==RiskLimit) SaveDraft();
         Decision.Children.Clear();
         Status.Text="Values changed. Recalculate to compare the paths.";
     }

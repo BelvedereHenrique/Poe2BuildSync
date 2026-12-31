@@ -4,11 +4,19 @@ internal sealed record SaleScenario(SaleFamily Target, int Minimum, decimal Sell
     decimal Salvage, decimal Budget, IReadOnlyDictionary<string,decimal> Costs,bool Cautious=false)
 {
     internal int Depth {get;init;}=3;
+    internal bool Gamble {get;init;}
+    internal double MaxLossRisk {get;init;}=1;
+    internal ForgeItem? Current {get;init;}
     internal string[] Retained {get;init;}=[];
     internal decimal? LostHit {get;init;}
     internal IReadOnlyDictionary<ForgeProcess,decimal> Corruption {get;init;}=new Dictionary<ForgeProcess,decimal>();
 }
-internal sealed record SaleOutcome(double Hit, double Spend, double Net, double Loss, double Worst, double Score);
+internal sealed record SaleOutcome(double Hit, double Spend, double Net, double Loss, double Worst, double Score)
+{
+    internal double HitValue {get;init;}
+    internal double Win {get;init;}
+    internal double BestHitNet {get;init;}
+}
 internal sealed record SaleBranch(string Roll, string Next, double Chance);
 internal sealed record SalePlan(string Action, decimal FirstCost, SaleOutcome Outcome, SaleBranch[] Branches)
 {
@@ -21,7 +29,11 @@ internal sealed record SalePlan(string Action, decimal FirstCost, SaleOutcome Ou
 }
 internal sealed record SaleReport(SalePlan[] Plans, string[] Missing, int OverBudget)
 {
-    internal SalePlan? Best => Plans.FirstOrDefault(p=>p.Outcome.Score>1e-8);
+    internal bool Gamble {get;init;}
+    internal double MaxLossRisk {get;init;}=1;
+    internal SalePlan? Best => Gamble ? Plans.FirstOrDefault(p=>p.Outcome.Hit>0) :
+        Plans.FirstOrDefault(p=>p.Outcome.Score>1e-8 && p.Outcome.Loss<=MaxLossRisk+1e-9);
+    internal bool OverRisk=>!Gamble && Best==null && Plans.Any(p=>p.Outcome.Score>1e-8);
     internal bool Limited {get;init;}
     internal int Depth {get;init;}
 }

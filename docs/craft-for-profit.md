@@ -11,6 +11,19 @@ Waymark compares the item you own with a bounded set of crafting decisions. Sand
 5. For your own equipment, choose **Profit** in Inspect, use **Last price check**, scan or paste a Ctrl+Alt+C copy. Import starts a sell-now search and, where supported, a target search. Identical queries can reuse the last five minutes of listings in this session. **Cancel** stops research. **Check market** bypasses the cache.
 6. **New item → Resume craft** restores a supported item's saved branches, selected step, target and budget for this character and league. It refreshes asking prices. Manual quotes and comparison filters are session inputs. Virtual spend never enters the armour ledger. Reimporting a real item starts a separate comparison.
 
+## Choose a route
+
+Open **Crafting → Compare risk** for an offline example with a 50 Ex sell price and 2 Ex budget. The two tabs show the recommended first step for each route. Switch freely without fetching new listings or changing the mint preview. **Show** selects the suggested currency. Choosing a specific target pins it for both routes. Turn automatic selection back on in **Advanced** to compare targets.
+
+- **Conservative** picks the highest average gain among the evaluated plans within your loss-risk limit. Selling wins a tie. The loss percentage measures the chance of finishing below the current item’s value after spending. Change **Advanced → Conservative · Max loss risk** and press **Recalculate**. The default is 50%. Choose 100% to rank solely on average gain. The limit filters the forecast for each starting action. It cannot guarantee that a given roll will be safe.
+- **Gamble** prioritizes profitable target hits. For each outcome that reaches the target, take the gain above selling after paying for the whole path, count negative gains as zero for ranking only, then weight by probability. A 10% chance at a gain of 100 Ex contributes 10 Ex to the score. A 50% chance at a gain of 15 Ex contributes 7.5 Ex. The average and loss risk still include every miss and every cost.
+
+The gamble calculation includes earlier purchases along each possible continuation when checking whether a hit pays for itself. Ties favour the greater probability-weighted value of target hits and then average gain. If no hit can make a profit, Waymark can still show the best attainable affix for the budget with an explicit warning. If there is no priced path to the target, check your material costs, paid steps and budget.
+
+**Simulated rolls** trigger a new comparison from the exact virtual item with the remaining steps and budget. Undo and branch changes do the same. Existing prices are reused. The estimated exit after an unpriced miss uses **On miss**. A priced hit uses the highest applicable target value, with the lost-modifier assumption if required. Separate prices never stack. A pending reveal or reforge can still finish for free. Starting item prices and advanced settings remain available.
+
+**In-game upgrades** require a fresh copy. Copy with Ctrl+Alt+C, then use **Paste upgrade**, or bring the upgraded item back through Inspect. Check the change and correct **Spent (Ex)** before choosing **Update and recheck**. Waymark starts from the new item with a fresh market check, carries the route and remaining budget forward, and keeps the previous draft. An already acquired or blocked target gives way to new opportunities. **Separate item** starts independently. A matching base and level alone cannot establish item identity.
+
 ## Try the special crafts
 
 The mint check and stripe mark the active card. Click the card again to clear it. Only a simulated roll, a change to the item or a recalculation changes the recommended step. The bar above the action button names the materials and shows the combined cost. **Remove omen** keeps the underlying currency. For example, remove Sinistral Necromancy to keep the same bone without forcing a prefix.
@@ -39,7 +52,7 @@ On import, Waymark searches for the item as it stands and for a rare with the st
 
 **Advanced → Check up to 2 extra targets** allows up to two more searches on the next **Check market**. If the original target has too few sellers, Waymark tries one tier lower first when possible. Other searches favour affixes seen on the original target listings. All keep your base, level range and checked rolls. This option starts off for every new item.
 
-The optimizer compares independently priced targets at the same completed search depth and budget. It favours higher average gain after costs, then lower loss risk and lower spend. **Sell now** still wins when no evaluated craft adds value. Picking a target or tier turns off automatic changes. Editing the sell or hit price replaces the market comparison with your own estimate.
+Each route compares independently priced targets at a common completed search depth and budget. Picking a target or tier turns off automatic changes. Editing the sell or hit price replaces the market comparison with your own estimate.
 
 ## What is priced
 
@@ -55,7 +68,7 @@ The small T number next to a modifier is its tier. T1 is gold, T2 green and T3 b
 
 Let S be the opportunity cost of selling now, H the finished rare value, M the value after a miss and C the actual spend along a branch. Net relative to selling immediately is H − S − C on a hit or M − S − C on a miss. Selling immediately has net zero. The spend cap applies to each path, including any follow-up and omen.
 
-Waymark compares each priced first action with stopping. After each possible result it evaluates the best affordable continuation, including stopping, and averages the outcomes by their probability. A multi-roll currency is atomic. The estimate is for the plan, so its target chance can exceed the chance on the first roll alone. **Average gain** subtracts both the opportunity cost of selling now and the materials used on each path. **Loss risk** counts paths ending below the sell-now value after costs. Risk changes the warning colour only.
+Waymark compares each priced first action with stopping. After each possible result it evaluates the best affordable continuation, including stopping, and averages the outcomes by their probability. A multi-roll currency is atomic. The estimate is for the plan, so its target chance can exceed the chance on the first roll alone. **Average gain** subtracts both the opportunity cost of selling now and the materials used on each path. **Loss risk** counts paths ending below the sell-now value after costs. The Conservative risk limit only affects recommendations. All legal actions remain available to explore.
 
 The default horizon is three paid steps. Choose one to six in Advanced. Reforging marked rolls and taking a Well offer are included for free even at the last step. The search compares the same depth across all starts. If an extra layer exceeds the state limit, the last fully compared layer is used and the status shows the depth reached. A gold star marks the suggested start. Rolling a virtual item updates the hint for that branch.
 
@@ -72,7 +85,7 @@ Example with one prefix open, a 25% chance of success, 1 Ex spend, a 10 Ex curre
 
 The player wants a simpler, more visual guide that helps them craft an item for resale. The test for clarity is whether someone holding an unfamiliar item can tell what to do next, what it could cost them and when to stop. The [crafting glossary](../GLOSSARY.md#crafting-for-profit) distinguishes the value of selling now, expected gain and loss risk.
 
-The first search uses a starting priority. The calculator can switch to a better opportunity in the sampled listings. It still values each target separately. For example, missing Life and rolling Energy Shield uses the miss assumption in the Life calculation. Importing the result of a craft starts a fresh comparison and resets the target, cap and prices.
+The first search uses a starting priority. The calculator can switch to a better opportunity in the sampled listings. It still values each target separately before a roll. For example, missing Life and rolling Energy Shield uses the miss assumption in the initial Life forecast. Once the actual roll is known the next evaluation can recognize a separately priced Energy Shield target.
 
 ### Agreed direction for the next version
 
@@ -81,7 +94,7 @@ The first search uses a starting priority. The calculator can switch to a better
 | Entry | Crafting opens the guide with **Scan item**, **Start from scratch** and **Resume craft**. Keep the calculator in **Advanced**. Hovering an item and pressing the configured Inspect key (default F8), then choosing **Profit**, starts with the inspected item. |
 | Market research | Begin automatically after a player brings an item into the guide. Show preliminary results, refine them as evidence arrives and allow cancellation. Recommend a sale target or let the player choose desired modifiers. |
 | Budget | Start without a spending cap. Offer an optional limit. Forecast cost and expected gain even when the budget is unlimited. A missing cost remains unknown. |
-| Risk | Rank by expected gain. A high loss risk changes the warning colour only. Keep the same actions available, in the same order. No risk presets. |
+| Risk | Offer Conservative for average gain and Gamble for valuable hits. Show the real expected gain and loss risk for both. |
 | Guidance | Follow the same item in the overlay. Show the next action, its purpose and available alternatives. Keep the current goal and remaining budget through rescans. Let the player perform each game action. |
 | Spending | After a rescan, show the detected change and prefill the expected materials. Confirm in one action, allow correction and undo, then update the cost and next recommendation. A scan alone cannot prove what was spent. |
 | Controls | Provide a visible button for each essential step. Reuse configurable shortcuts where practical. The player can complete the flow without learning a new key. |
@@ -113,9 +126,9 @@ For example, the single 9 Divine listing found for Entropy Braid also had more t
 
 **Consider every applicable crafting mechanic for every item class and rarity.** An open slot must never reduce the search to Exalted Orbs. A full item must never end the search merely because an addition is impossible. Include destructive methods, compatible combinations, sequences, choices after reveals and ways to recover from failed rolls. Explain irreversible consequences before spending. Unknown mechanics remain visible coverage gaps. See the [coverage review](crafting-profit-coverage.md).
 
-Rank the routes within budget by expected profit. Show the highest return on investment separately when it differs. For example, spending 500 Ex to earn 80 Ex in expected profit leads on total profit, while spending 5 Ex to earn 20 Ex leads on ROI. Show the investment required for each. Compare an optional alternative base separately and include its purchase price.
+Rank Conservative within budget by expected profit and Gamble by profitable target upside. Show the highest return on investment separately when it differs. For example, spending 500 Ex to earn 80 Ex in expected profit leads on total profit, while spending 5 Ex to earn 20 Ex leads on ROI. Show the investment required for each. Compare an optional alternative base separately and include its purchase price.
 
-Reconsider selling after every accepted step. Previous spending belongs in the craft history. It cannot justify spending more on a negative forecast. If selling now has greater expected value than continuing, recommend selling and keep the other choices accessible.
+Reconsider selling after every accepted step. Previous spending belongs in the craft history. It cannot justify spending more on a negative forecast. If selling now has greater expected value than continuing, Conservative recommends selling and Gamble still shows the attainable upside and downside.
 
 Use Craft of Exile as a primary source of inputs and comparison cases. Use exact calculations where tractable, adaptive search for larger decisions and simulations to check uncertain results. Separate uncertainty in the weights, the search and the market prices. A large number of simulated rolls cannot correct a missing mechanic.
 

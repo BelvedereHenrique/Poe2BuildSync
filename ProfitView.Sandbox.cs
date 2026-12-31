@@ -23,36 +23,9 @@ public partial class ProfitView
     private string? _draftError;
     private SaleFamily? Goal => Target.SelectedItem as SaleFamily;
     private int? Minimum => (Tier.SelectedItem as Threshold)?.Row.Low;
-    private SalePlan? SelectedPlan => _tree?.Cursor<0 && Method.SelectedValue is CraftMethod m ?
-        _forecast?.Plans.FirstOrDefault(p=>p.Matches(m)) : null;
+    private SalePlan? SelectedPlan => Method.SelectedValue is CraftMethod m ?
+        Active(IsGamble)?.Report.Plans.FirstOrDefault(p=>p.Matches(m)) : null;
     private CraftMethod? _suggested;
-
-    // Recommendation follows the simulated item and prices only. Browsing
-    // tabs and changing a preview never changes this pinned summary.
-    private void RefreshAdvice()
-    {
-        var best=_forecast?.Best;
-        _suggested=best?.Start;
-        AdviceLabel.Text="★  Waymark suggests"+(best==null ? (_forecast?.Plans.Length>0 ? $"   ·   {_forecast.Plans.Length} priced starts" : "") :
-            $"   ·   Est. {Money(best.Outcome.Net)} Ex   ·   {Percent(best.Outcome.Loss)} loss risk");
-        AdviceTitle.Text=best?.Action ?? (_forecast==null ? "Check market for a recommendation" :
-            _forecast.Plans.Length==0 ? "Check costs and budget" : "Sell now");
-        if (_tree is {Cursor:>=0} tree)
-        {
-            _suggested=null;
-            AdviceLabel.Text="★  Waymark   ·   This branch";
-            AdviceTitle.Text=tree.Item.Corruption!=null ? "Corrupted   ·   End of path" : "Explore a follow-up";
-            var steps=tree.Path().Select(i=>tree.Steps[i]).ToArray();
-            var plan=_forecast?.Plans.FirstOrDefault(p=>p.Start!=null && steps[^1].Matches(p.Start));
-            if (tree.Item.Corruption==null && plan?.ContinueWith!=null && tree.Spend is {} spent)
-            {
-                _suggested=plan.ContinueWith(tree.Item,steps.Count(x=>x.Cost>0),spent);
-                AdviceTitle.Text=_suggested?.Label ?? "Stop here";
-            }
-        }
-        UseAdvice.Visibility=Show(_suggested!=null);
-    }
-
     private static Visibility Show(bool condition)=>condition ? Visibility.Visible : Visibility.Collapsed;
 
     private void LoadDrafts()
@@ -75,7 +48,7 @@ public partial class ProfitView
         try
         {
             _store.SaveDraft(_profile,_league,_item.Name,new(_draftId,_item.Raw,_tree.Steps.ToArray(),
-                _tree.Cursor,Goal?.Id,Minimum,Budget.Text));
+                _tree.Cursor,Goal?.Id,Minimum,Budget.Text){Gamble=IsGamble,AutoPick=AutoPick.IsChecked==true,ConfirmedSpend=_confirmedSpend,RiskPercent=RiskPercent});
             _draftError=null;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -98,6 +71,7 @@ public partial class ProfitView
 
     private void NewItem_Click(object sender,RoutedEventArgs e)
     {
+        CloseReview();
         _base=null;
         _tree=null;
         _item=null;
@@ -119,7 +93,7 @@ public partial class ProfitView
         sandbox &= _tree!=null;
         Workspace.Visibility=Show(!sandbox);
         Bench.Visibility=Show(sandbox);
-        CompareTargets.Visibility=Show(sandbox && _ranked.Length>0);
+        CompareTargets.Visibility=Show(sandbox && _ranked.Length>0 && _asks.Count>0);
         SwitchMode.Content=sandbox ? "Advanced" : "Sandbox";
         if (sandbox) {RefreshMaterials();UpdateForecast();}
         RefreshControls();
@@ -153,6 +127,7 @@ public partial class ProfitView
     private void RenderBranch(ForgeStep? restoreChoice=null)
     {
         if (_tree==null || _base?.Sandbox is not {} rules) return;
+        ResetBranchAdvice();
         _before=false;
         SaveDraft();
         DrawItem();
@@ -162,6 +137,7 @@ public partial class ProfitView
         UndoRoll.IsEnabled=_tree.Cursor>=0;
         VirtualCost.Text=_tree.Cursor<0 ? "Starting item" :
             _tree.Spend is {} spent ? $"Virtual spend   ·   {Format(spent)} Ex" : "Virtual spend   ·   Missing price";
+        if (_confirmedSpend>0) VirtualCost.Text+=$"   ·   Spent in game {DisplayCost(_confirmedSpend)} Ex";
         Timeline.Children.Clear();
         var path=_tree.Path().Reverse().ToArray();
         void Link(int index,string label)
@@ -184,6 +160,7 @@ public partial class ProfitView
         HistoryHint.Text=_draftError ?? (_tree.Count>0 ? "Choose a step to branch from it. ↗ restores another path." :
             _sample ? "Roll to see what changes." : "Draft saved on this device.");
         UpdateForecast();
+        ReevaluateBranch();
     }
 
     private static string ShortName(string label)=>label.Split(" · ")[0].Split(" + ")[0].Replace("Orb of ","").Replace(" Orb","");
@@ -378,11 +355,23 @@ public partial class ProfitView
     {
         if (_tree==null) return;
         UpdateEffect();
-        var goal=Goal;
-        Aim.Text=goal!=null ? "Target   ·   "+goal.Text.Replace("#",Minimum?.ToString()) : "Explore a replacement";
-        var unpriced=SelectedPlan==null;
+        var active=Active(IsGamble);
+        var goal=active?.Scenario.Target ?? Goal;
+        var minimum=active?.Scenario.Minimum ?? Minimum;
+        Aim.Text=goal!=null ? "Target   ·   "+goal.Text.Replace("#",minimum?.ToString()) : "Explore a replacement";
         var original=_tree.Cursor<0;
-        Figures.Visibility=RiskBar.Visibility=Show(original && !unpriced);
+        Figures.Visibility=RiskBar.Visibility=Show(SelectedPlan!=null);
+        if (SelectedPlan?.Outcome is {} preview)
+        {
+            AvgCost.Text=$"{preview.Spend:0.##} Ex";
+            AvgGain.Text=Money(preview.Net)+" Ex";
+            AvgGain.Foreground=Ink(preview.Net<0 ? "DangerBrush":"SuccessBrush");
+            Risk.Text=Percent(preview.Loss);
+            Risk.Foreground=RiskColor(preview.Loss);
+            double loss=Math.Clamp(preview.Loss,0,1);
+            RiskFill.Width=new GridLength(loss,GridUnitType.Star);
+            RiskRest.Width=new GridLength(1-loss,GridUnitType.Star);
+        }
         Suggestion.Foreground=Ink("TextBrush");
         Alternatives.Children.Clear();
         bool special=ShowSpecialStep(_tree.Item);
@@ -390,13 +379,24 @@ public partial class ProfitView
         if (special && !original) return;
         if (!original)
         {
-            bool hit=goal!=null && Minimum is int min && _tree.Item.Hits(goal.Id,min);
+            bool hit=goal!=null && minimum is int min && _tree.Item.Hits(goal.Id,min);
             bool full=_tree.Item.Mods.Length==6;
             Suggestion.Text=hit ? (_tree.Item.Rarity=="Rare" ? "Target reached" : "Target rolled   ·   Make it rare") :
                 full ? "All six slots filled" : "Review the new roll";
             if (hit) Suggestion.Foreground=Ink("SuccessBrush");
             Reason.Text="Virtual result. "+(full ? "Undo to keep the previous item, or try a replacement." :
                 "Continue this branch or undo and try a different path.");
+            if (active!=null && !hit)
+            {
+                string remaining=active.Scenario.Budget<10_000_000_000m ?
+                    $"{DisplayCost(active.Scenario.Budget)} Ex left" : $"Up to {active.Report.Depth} paid step{(active.Report.Depth==1 ? "" : "s")}";
+                Reason.Text=$"Estimated sale {DisplayCost(active.Scenario.Sell)} Ex   ·   {remaining}";
+                if (SelectedPlan is {} plan)
+                {
+                    Suggestion.Text="Preview   ·   "+plan.Action;
+                    Reason.Text+=$"   ·   {Percent(plan.Outcome.Hit)} hit";
+                }
+            }
             if (_tree.Item.Well!=null)
             {
                 Suggestion.Text="Well of Souls";
@@ -409,7 +409,7 @@ public partial class ProfitView
             }
             else if (hit && _tree.Item.Rarity=="Rare")
                 Reason.Text="Stop here to keep this roll. Choose another currency only if you want to explore further.";
-            else if (!hit && _suggested==null && goal!=null && _base!.Sandbox!.Blocked(_tree.Item,goal))
+            else if (!hit && _suggested==null && _branchWork==null && _branch?.Stop==null && goal!=null && _base!.Sandbox!.Blocked(_tree.Item,goal))
             {
                 Suggestion.Text="Target blocked";
                 Suggestion.Foreground=Ink("PendingBrush");
@@ -426,14 +426,6 @@ public partial class ProfitView
             if (!special && next is [var step] && step is not ("Stop" or "Sell at target"))
                 hint="Then "+step;
             Reason.Text=$"{length}   ·   {Percent(result.Hit)} to reach target   ·   "+hint;
-            AvgCost.Text=$"{result.Spend:0.##} Ex";
-            AvgGain.Text=Money(result.Net)+" Ex";
-            AvgGain.Foreground=Ink(result.Net<0 ? "DangerBrush":"SuccessBrush");
-            Risk.Text=Percent(result.Loss);
-            Risk.Foreground=RiskColor(result.Loss);
-            double loss=Math.Clamp(result.Loss,0,1);
-            RiskFill.Width=new GridLength(loss,GridUnitType.Star);
-            RiskRest.Width=new GridLength(1-loss,GridUnitType.Star);
         }
         else
         {
@@ -489,7 +481,7 @@ public partial class ProfitView
         if (SelectedPlan==null && path.Any(m=>m.Process!=ForgeProcess.Standard)) return;
         var cursor=_tree.Cursor;
         var plan=SelectedPlan;
-        var scenario=_scenario;
+        var scenario=Active(IsGamble)?.Scenario;
         var trial=await Task.Run(()=>plan?.Start!=null && scenario!=null ?
             rules.RepeatPolicy(plan,scenario,1000,Random.Shared.Next(),token) :
             rules.Repeat(path,goal.Id,minimum,1000,Random.Shared.Next(),token),token);

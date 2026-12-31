@@ -14,7 +14,7 @@ internal sealed partial class ForgeRules
         for (int i=0;i<count;i++)
         {
             cancel.ThrowIfCancellationRequested();
-            ForgeItem? current=Initial;
+            ForgeItem? current=sale.Current ?? Initial;
             int paid=0;
             decimal spent=0;
             for (var m=plan.Start;m!=null;m=plan.ContinueWith?.Invoke(current,paid,spent))
@@ -35,12 +35,18 @@ internal sealed partial class ForgeRules
 
     private sealed class PolicySearch(ForgeRules rules,SaleScenario sale,CancellationToken cancel)
     {
+        private readonly ForgeItem _start=sale.Current ?? rules.Initial;
         private sealed record Transition(ForgeItem Item,double Probability,string Outcome,ForgeProcess? Vaal=null);
         private sealed record Move(CraftMethod Method,decimal Cost,Transition[] Results);
         private readonly record struct End(bool Hit,decimal Price,decimal Cost);
         private sealed record Policy(Move? Move,Dictionary<End,double> Ends)
         {
             internal double Value {get;}=Ends.Sum(x=>x.Value*(double)(x.Key.Price-x.Key.Cost));
+            // Stop and every continuation use the same profit threshold.
+            // Only a valuable target hit can contribute to the gamble objective.
+            internal double Upside(decimal threshold)=>Ends.Sum(x=>x.Key.Hit ?
+                x.Value*(double)Math.Max(0,x.Key.Price-x.Key.Cost-threshold) : 0);
+            internal double HitValue()=>Ends.Sum(x=>x.Key.Hit ? x.Value*(double)x.Key.Price : 0);
         }
         private readonly record struct State(string Shape,int Depth,decimal Credit);
         private readonly Dictionary<State,Policy> _best=[];
@@ -89,7 +95,7 @@ internal sealed partial class ForgeRules
         private ForgeMod Pick(ForgeMod[] offers)=>offers.OrderByDescending(x=>x.Id==sale.Target.Id && x.Value>=sale.Minimum)
             .ThenBy(x=>_blocks[x.Id]).First();
         private State Key(ForgeItem item,int depth,decimal credit)=>new(Shape(item),depth,
-            sale.Budget>=10_000_000_000m ? decimal.MaxValue : credit);
+            !sale.Gamble && sale.Budget>=10_000_000_000m ? decimal.MaxValue : credit);
         private static int Steps(CraftMethod m)=>m.Process is ForgeProcess.Reveal or ForgeProcess.Reforge ? 0 : 1;
         private static bool Preview(CraftMethod m)=>m.Process is ForgeProcess.Enchant or ForgeProcess.CorruptOnly
             or ForgeProcess.Reroll or ForgeProcess.Socket;
@@ -110,7 +116,7 @@ internal sealed partial class ForgeRules
                         else { _missing.Add(name); known=false; }
                 if (!known || cost>sale.Budget)
                 {
-                    if (known && item==rules.Initial) _over++;
+                    if (known && item==_start) _over++;
                     continue;
                 }
                 var results=Outcomes(item,m).ToArray();
@@ -127,7 +133,7 @@ internal sealed partial class ForgeRules
         {
             cancel.ThrowIfCancellationRequested();
             bool pending=item.Well!=null || item.Mods.Any(x=>x.MarkFloor!=null);
-            if (!pending && (depth==0 || credit==0 || Success(item) && !sale.Corruption.Values.Any(v=>v>Resale(item))))
+            if (!pending && (depth==0 || credit==0 || Success(item) && (sale.Gamble || !sale.Corruption.Values.Any(v=>v>Resale(item)))))
                 return Stop(item);
             if (pending && (depth==0 || credit==0))
             {
@@ -144,9 +150,24 @@ internal sealed partial class ForgeRules
             {
                 if (move.Cost>credit || Steps(move.Method)>depth) continue;
                 var plan=Evaluate(move,depth,credit,null);
-                if (best==null || plan.Value>best.Value+1e-9) best=plan;
+                if (best==null || Better(plan,best,credit)) best=plan;
             }
             return _best[key]=best ?? Stop(item);
+        }
+
+        private bool Better(Policy candidate,Policy current,decimal credit)
+        {
+            if (sale.Gamble)
+            {
+                var threshold=sale.Sell+(sale.Budget-credit);
+                double extra=candidate.Upside(threshold)-current.Upside(threshold);
+                if (Math.Abs(extra)>1e-9) return extra>0;
+                // If no path pays for itself, expose the best attainable affix
+                // as a deliberate gamble and still report its full losses.
+                double hit=candidate.HitValue()-current.HitValue();
+                if (Math.Abs(hit)>1e-9) return hit>0;
+            }
+            return candidate.Value>current.Value+1e-9;
         }
 
         private Policy Evaluate(Move move,int depth,decimal credit,Dictionary<(string,string),double>? branches)
@@ -210,18 +231,19 @@ internal sealed partial class ForgeRules
                 _horizon=depth;
             }
             foreach (var (key,policy) in _best)
-                if (policy.Move!=null && key.Depth<_horizon) _policy[key]=policy.Move.Method;
+                if (policy.Move!=null && key.Depth<=_horizon) _policy[key]=policy.Move.Method;
             _moves.Clear();
             _rolls.Clear();
             _offers.Clear();
             _best.Clear();
-            return new(completed,_missing.Order().ToArray(),_over){Limited=_horizon<sale.Depth,Depth=_horizon};
+            return new(completed,_missing.Order().ToArray(),_over)
+                {Limited=_horizon<sale.Depth,Depth=_horizon,Gamble=sale.Gamble,MaxLossRisk=sale.MaxLossRisk};
         }
 
         private SalePlan[] Compare(int depth)
         {
             var plans=new List<SalePlan>();
-            foreach (var move in Moves(rules.Initial,Shape(rules.Initial)))
+            foreach (var move in Moves(_start,Shape(_start)))
             {
                 var branches=new Dictionary<(string,string),double>();
                 var result=Evaluate(move,depth,sale.Budget,branches);
@@ -229,12 +251,18 @@ internal sealed partial class ForgeRules
                 var outcome=new SaleOutcome(result.Ends.Sum(x=>x.Key.Hit ? x.Value : 0),
                     result.Ends.Sum(x=>x.Value*(double)x.Key.Cost),net,
                     result.Ends.Sum(x=>x.Key.Price-x.Key.Cost<sale.Sell ? x.Value : 0),
-                    (double)result.Ends.Keys.Min(x=>x.Price-x.Cost-sale.Sell),net);
+                    (double)result.Ends.Keys.Min(x=>x.Price-x.Cost-sale.Sell),sale.Gamble ? result.Upside(sale.Sell) : net)
+                {
+                    HitValue=sale.Gamble ? result.HitValue() : 0,
+                    Win=result.Ends.Sum(x=>x.Key.Hit && x.Key.Price-x.Key.Cost>sale.Sell ? x.Value : 0),
+                    BestHitNet=result.Ends.Keys.Where(x=>x.Hit).Select(x=>(double)(x.Price-x.Cost-sale.Sell)).DefaultIfEmpty().Max()
+                };
                 plans.Add(new(move.Method.Label,move.Cost,outcome,
                     branches.Select(b=>new SaleBranch(b.Key.Item1,b.Key.Item2,b.Value)).OrderByDescending(x=>x.Chance).ToArray())
-                    {Start=move.Method,Estimated=true,FollowUp=item=>Continue(item,1,move.Cost),ContinueWith=Continue});
+                    {Start=move.Method,Estimated=true,FollowUp=item=>Continue(item,Steps(move.Method),move.Cost),ContinueWith=Continue});
             }
-            return plans.OrderByDescending(p=>p.Outcome.Score).ThenBy(p=>p.Outcome.Loss)
+            return plans.OrderByDescending(p=>p.Outcome.Score).ThenByDescending(p=>p.Outcome.HitValue)
+                .ThenByDescending(p=>p.Outcome.Net).ThenBy(p=>p.Outcome.Loss)
                 .ThenBy(p=>p.Outcome.Spend).ToArray();
         }
 

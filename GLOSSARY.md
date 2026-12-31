@@ -97,7 +97,7 @@ The time since an offer was indexed on the market. An old listing may still be a
 The time since Waymark last checked an offer or group of offers. A fresh observation can include a listing that has been available for days.
 
 **Recommended action**\
-The next step with the highest **expected gain** among evaluated choices within the player's optional **crafting budget**. Selling the **current item** as it is counts as a choice.
+The next step for the selected route within the player's optional **crafting budget**. **Conservative** maximizes expected gain among evaluated plans within the loss-risk limit, including the option to sell. **Gamble** prioritizes probability-weighted gains on profitable target hits. The displayed average includes losses in either route.
 
 **Forecast cost**\
 The probability-weighted cost of the consumables still needed along a **crafting route**, including outcomes where the player stops early or continues after a **miss**.

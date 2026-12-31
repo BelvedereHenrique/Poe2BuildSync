@@ -44,6 +44,14 @@ public class ProfitTests
         string[] Tiers()=>view.AffixList.Children.OfType<System.Windows.Controls.DockPanel>()
             .Select(panel=>((System.Windows.Controls.TextBlock)panel.Children[0]).Text).ToArray();
         Complete(view.ExampleCraft(true));
+        void ChangeRoute(bool gamble)
+        {
+            var tab=gamble ? view.GambleRoute : view.ConservativeRoute;
+            Assert.True(tab.IsVisible && tab.IsEnabled);
+            tab.IsChecked=true;
+            tab.RaiseEvent(new RoutedEventArgs(RadioButton.ClickEvent));
+            pump();
+        }
         void Choose(int index=0)
         {
             Assert.Null(view.Method.SelectedValue);
@@ -76,6 +84,11 @@ public class ProfitTests
         Assert.Contains("maximum Mana",view.Aim.Text);
         Assert.Equal("14",view.Hit.Text);
         Assert.Null(view.Method.SelectedValue);
+        ChangeRoute(true);
+        Assert.Contains("maximum Mana",view.Aim.Text);
+        Assert.Null(view.Method.SelectedValue);
+        Assert.True(view.AdviceOdds.IsVisible);
+        ChangeRoute(false);
         Click(view.CompareTargets);
         view.AutoPick.IsChecked=true;
         view.AutoPick.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.CheckBox.ClickEvent));
@@ -135,6 +148,7 @@ public class ProfitTests
         Choose(4);
         Assert.Equal("Greater Essence of the Body",((CraftMethod)view.Method.SelectedValue).Currency);
         Click(view.TryRoll);
+        Complete(view.BranchReady);
         Assert.Equal("Target reached",view.Suggestion.Text);
         Assert.Contains("Rare",view.ForgeBase.Text);
         Assert.Equal(new[]{"T3","T2"},Tiers());
@@ -169,6 +183,8 @@ public class ProfitTests
         Choose();
         Assert.Equal(ForgeProcess.Reforge,((CraftMethod)view.Method.SelectedValue).Process);
         shot("sandbox-marked");
+        Complete(view.BranchReady);
+        Assert.True(view.UseAdvice.IsVisible,view.AdviceTitle.Text);
         Click(view.TryRoll);
         Assert.False(view.Forgemark.IsEnabled);
         shot("sandbox-fractured");
@@ -398,7 +414,74 @@ public class ProfitTests
             Assert.Empty(view.Hit.Text);
             Assert.Empty(view.Decision.Children);
             Assert.Equal("Target filter unavailable",view.AdviceTitle.Text);
+            Click(view.SwitchMode);
+            ChangeRoute(true);
+            view.Budget.Text="5";
+            var upgraded=ItemSnapshotTests.Amulet.Replace("+97(90-104)","+98(90-104)");
+            var previous=view.CurrentDraft;
+            made=0;
+            view.Search=fallback;
+            Complete(view.Import(upgraded,expectUpgrade:true));
+            Assert.True(view.Review.IsVisible);
+            Assert.Equal(0,made);
+            Assert.Equal(previous,view.CurrentDraft);
+            Assert.Contains("98",view.Changes.Text);
+            view.RealCost.Text="2";
+            Complete(view.AcceptUpgrade(true));
+            Assert.False(view.Review.IsVisible);
+            Assert.Equal("3",view.Budget.Text);
+            Assert.True(view.GambleRoute.IsChecked);
+            Assert.NotEqual(previous,view.CurrentDraft);
+            Assert.Contains("Spent in game 2 Ex",view.VirtualCost.Text);
+            Assert.Equal(2,made);
         }
+        Complete(view.ExampleCraft());
+        Click(view.SwitchMode);
+        view.Sell.Text="100";
+        view.Hit.Text="101";
+        view.Depth.SelectedItem=1;
+        Click(view.Solve);
+        for (int i=0;i<1000 && !view.Routes.IsEnabled;i++) {pump();Thread.Sleep(3);}
+        Click(view.SwitchMode);
+        Assert.Equal("Sell now",view.AdviceTitle.Text);
+        ChangeRoute(true);
+        Assert.True(view.UseAdvice.IsVisible,view.AdviceTitle.Text);
+        Assert.Contains("No profitable hit",view.AdviceOdds.Text);
+        Click(view.UseAdvice);
+        Assert.True(view.Figures.IsVisible);
+        Assert.StartsWith("-",view.AvgGain.Text);
+        shot("gamble-negative");
+        Click(view.TryRoll);
+        Complete(view.BranchReady);
+        if (view.UseAdvice.IsVisible)
+        {
+            Click(view.UseAdvice);
+            Assert.True(view.Method.SelectedValue is CraftMethod { Process:ForgeProcess.Reveal or ForgeProcess.Reforge });
+            Click(view.TryRoll);
+            Complete(view.BranchReady);
+        }
+        Assert.False(view.UseAdvice.IsVisible);
+        Click(view.UndoRoll);
+        Complete(view.BranchReady);
+        Assert.True(view.GambleRoute.IsChecked);
+        Assert.True(view.UseAdvice.IsVisible);
+        Complete(view.ExampleCraft(risky:true));
+        Assert.Equal("Sell now",view.AdviceTitle.Text);
+        Assert.False(view.UseAdvice.IsVisible);
+        shot("compare-risk");
+        ChangeRoute(true);
+        Assert.True(view.UseAdvice.IsVisible);
+        Assert.Contains("profitable hit",view.AdviceOdds.Text);
+        Assert.Contains("Avg. -",view.AdviceLabel.Text);
+        shot("gamble-positive-hit");
+        Click(view.UseAdvice);
+        Click(view.TryRoll);
+        Complete(view.BranchReady);
+        shot("gamble-followup");
+        Click(view.UndoRoll);
+        Assert.True(view.UseAdvice.IsVisible);
+        ChangeRoute(false);
+        Assert.Equal("Sell now",view.AdviceTitle.Text);
         Click(view.NewItem);
         Assert.Equal(session,craft.Session);
         Assert.True(view.Intro.IsVisible);

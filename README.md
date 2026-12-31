@@ -82,7 +82,9 @@ Open **Crafting** with **F10**. Paste an advanced copy, use **Last inspection** 
 
 The gold suggestion stays visible while you compare crafts. Click a card to preview it, then click again to clear it. **Sandbox** simulates rolls, undo and branches. **Advanced** controls the target, prices, budget and step limit. Estimates compare priced actions including Chaos, Forgemark, Desecrate and the full Vaal outcome mix.
 
-Try **Improve a rare → Compare 3 targets** offline. On your own rares Waymark looks for additional targets in comparable listings, ranks them by expected gain after costs and shows the seller evidence. Choose a row to keep that target. **Advanced** offers up to two extra searches per check. See [Craft for profit](docs/craft-for-profit.md) for the assumptions. The old armour planner has been retired. Its saved projects remain on disk, separate from sandbox drafts.
+Try **Improve a rare → Compare 3 targets** offline. **Conservative** chooses between the highest average gain and selling now. **Gamble** pursues valuable target hits within budget and shows the average result including losses. Click **Show** to find the suggested currency. Each simulated roll updates both routes. After a real craft, copy the item, choose **Paste upgrade** and confirm the step cost to recheck the market.
+
+On your own rares Waymark looks for additional targets in comparable listings and shows the seller evidence. Choose a row to keep that target. **Advanced** offers up to two extra searches per check. See [Craft for profit](docs/craft-for-profit.md) for the assumptions. The old armour planner has been retired. Its saved projects remain on disk, separate from sandbox drafts.
 
 ## Gear dashboard
 

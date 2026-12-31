@@ -34,6 +34,35 @@
         </Setter.Value>
       </Setter>
     </Style>
+    <Style x:Key="RouteTab" TargetType="RadioButton">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Border x:Name="Surface" Background="{StaticResource ContentBrush}" Padding="8,4"
+                    BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,2">
+              <StackPanel>
+                <DockPanel>
+                  <TextBlock Name="Tick" DockPanel.Dock="Right" Text="✓" Foreground="{StaticResource GoldBrush}" Visibility="Collapsed"/>
+                  <TextBlock Name="Title" FontSize="14" Text="{TemplateBinding Content}" Foreground="{StaticResource TextBrush}" FontWeight="SemiBold"/>
+                </DockPanel>
+                <TextBlock FontSize="12" Text="{TemplateBinding Tag}" Foreground="{StaticResource MutedBrush}" TextTrimming="CharacterEllipsis"/>
+              </StackPanel>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="{StaticResource PanelBrush}"/></Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Surface" Property="Background" Value="{StaticResource NavActiveBrush}"/>
+                <Setter TargetName="Surface" Property="BorderBrush" Value="{StaticResource GoldBrush}"/>
+                <Setter TargetName="Title" Property="Foreground" Value="{StaticResource GoldBrush}"/>
+                <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="{StaticResource TextBrush}"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <Style x:Key="CraftCategory" TargetType="RadioButton">
       <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
@@ -108,6 +137,8 @@
         <Button Content="New item" x:Name="NewItem" Click="NewItem_Click" Visibility="Collapsed"/>
         <Button Content="Advanced" x:Name="SwitchMode" Click="Mode_Click" Visibility="Collapsed"/>
         <Button Content="Compare targets" x:Name="CompareTargets" Visibility="Collapsed" Click="CompareTargets_Click" ToolTip="See the asking prices and expected gain for each target"/>
+        <Button Content="Paste upgrade" x:Name="PasteUpgrade" Visibility="Collapsed" Click="Paste_Click"
+                ToolTip="Copy your upgraded item with Ctrl+Alt+C, then paste it to refresh both routes."/>
         <TextBlock x:Name="LeagueName" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" HorizontalAlignment="Right"
                    VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
       </DockPanel>
@@ -128,7 +159,20 @@
       <Button x:Name="Inspected" Content="Last inspection" Click="Inspected_Click"/>
       <Button x:Name="CheckedItem" Content="Last price check" Click="Checked_Click"/>
     </WrapPanel>
-    <Grid>
+    <Border DockPanel.Dock="Top" x:Name="Review" Visibility="Collapsed" Background="{StaticResource FeatureBrush}" Padding="14,8">
+      <StackPanel>
+        <TextBlock x:Name="ReviewTitle" FontSize="16" Foreground="{StaticResource GoldBrush}" TextWrapping="Wrap"/>
+        <TextBlock x:Name="Changes" TextWrapping="Wrap" MaxHeight="64" TextTrimming="CharacterEllipsis" Margin="0,3" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
+        <WrapPanel>
+          <TextBlock Text="Spent (Ex)" VerticalAlignment="Center"/>
+          <TextBox x:Name="RealCost" Width="86" Margin="8,3" AutomationProperties.Name="Actual step cost in Ex" ToolTip="Check the estimated cost. Enter what you spent or 0 for a free step."/>
+          <Button x:Name="ConfirmUpgrade" Content="Update and recheck" Style="{DynamicResource PrimaryButton}" Click="ConfirmUpgrade_Click"/>
+          <Button x:Name="Separate" Content="Separate item" Click="Separate_Click"/>
+          <Button Content="Cancel" Click="KeepItem_Click"/>
+        </WrapPanel>
+      </StackPanel>
+    </Border>
+    <Grid x:Name="Workbench">
       <ScrollViewer x:Name="Intro" VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="16,8,16,16" MaxWidth="900">
           <Border Background="{StaticResource FeatureBrush}" BorderBrush="{StaticResource GoldDimBrush}" BorderThickness="1" ClipToBounds="True">
@@ -139,7 +183,8 @@
                 <TextBlock Text="Roll a virtual item, undo a miss and compare paths." Margin="0,9,0,16" MaxWidth="400"/>
                 <WrapPanel>
                   <Button x:Name="MagicExample" Content="Magic  →  Rare" Click="MagicExample_Click" Style="{DynamicResource PrimaryButton}" Margin="0,0,8,4"/>
-                  <Button x:Name="Example" Content="Improve a rare" Click="Example_Click" Margin="0,0,0,4"/>
+                  <Button x:Name="Example" Content="Improve a rare" Click="Example_Click" Margin="0,0,8,4"/>
+                  <Button x:Name="RiskExample" Content="Compare risk" Click="RiskExample_Click" Margin="0,0,0,4"/>
                 </WrapPanel>
               </StackPanel>
             </Grid>
@@ -212,15 +257,24 @@
           </ScrollViewer>
         </Border>
         <DockPanel Grid.Column="1">
+          <UniformGrid x:Name="Routes" DockPanel.Dock="Top" Columns="2" Margin="14,6,14,0">
+            <RadioButton x:Name="ConservativeRoute" Style="{StaticResource RouteTab}" IsChecked="True" GroupName="CraftRoute"
+                         Content="Conservative" Tag="Average gain" Click="Route_Click" Margin="0,0,2,0"
+                         ToolTip="Compare the average gain after costs with selling now."/>
+            <RadioButton x:Name="GambleRoute" Style="{StaticResource RouteTab}" GroupName="CraftRoute"
+                         Content="Gamble" Tag="Valuable hits" Click="Route_Click" Margin="2,0,0,0"
+                         ToolTip="Chase valuable hits within budget. You can lose money on average."/>
+          </UniformGrid>
           <Border DockPanel.Dock="Top" x:Name="Advice" Background="#30281D" BorderThickness="3,0,0,0"
-                  BorderBrush="{StaticResource GoldBrush}" Padding="11,7" Margin="14,10,14,1">
+                  BorderBrush="{StaticResource GoldBrush}" Padding="11,6" Margin="14,3,14,1">
             <DockPanel>
               <Button DockPanel.Dock="Right" Content="Show" x:Name="UseAdvice" Click="UseAdvice_Click"
                       VerticalAlignment="Center" Margin="8,0,0,0" ToolTip="Go to the suggested craft"/>
               <StackPanel>
-                <TextBlock x:Name="AdviceLabel" FontSize="12" Foreground="{StaticResource GoldBrush}" FontWeight="SemiBold"/>
+                <TextBlock x:Name="AdviceLabel" FontSize="12" Foreground="{StaticResource GoldBrush}" FontWeight="SemiBold" TextWrapping="Wrap"/>
                 <TextBlock x:Name="AdviceTitle" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" MaxHeight="48"
                            TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
+                <TextBlock x:Name="AdviceOdds" FontSize="12" Visibility="Collapsed" TextWrapping="Wrap"/>
               </StackPanel>
             </DockPanel>
           </Border>
@@ -315,9 +369,14 @@
                           AutomationProperties.Name="Target modifier" ToolTip="{Binding SelectedItem,RelativeSource={RelativeSource Self}}"/>
                 <ComboBox x:Name="Tier" Style="{DynamicResource Picker}" SelectionChanged="FilterChanged" AutomationProperties.Name="Minimum target tier"/>
                 <CheckBox x:Name="AutoPick" Content="Choose by expected gain" Margin="0,9,0,3" Click="AutoPick_Click"
-                          ToolTip="Rank targets by expected gain after costs. Choosing a modifier yourself keeps that target."/>
+                          ToolTip="Choose the best target for the active route. Selecting a modifier or tier yourself pins it."/>
                 <CheckBox x:Name="MoreResearch" Content="Check up to 2 extra targets" Margin="0,3,0,2"
                           ToolTip="Next market check can run two more trade searches, including a lower tier if there are too few sellers."/>
+                <DockPanel Margin="0,8,0,0">
+                  <ComboBox x:Name="RiskLimit" DockPanel.Dock="Right" Width="94" Style="{DynamicResource Picker}"
+                            AutomationProperties.Name="Conservative maximum loss risk" ToolTip="Gamble can exceed this risk. Both routes respect the budget."/>
+                  <TextBlock Text="Conservative · Max loss risk" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                </DockPanel>
               </StackPanel>
               <TextBlock x:Name="ScopeLabel" FontWeight="SemiBold" Margin="0,15,0,4" Text="Comparable listings"/>
               <Grid x:Name="Scope">
