@@ -1,0 +1,156 @@
+namespace Poe2BuildSync.Trading;
+
+internal enum FlipSource { Ggg, Ninja, Manual, Example }
+
+// GGG gives totals for the whole hour. A manual quote is an executable lot,
+// not an hourly volume and not a decimal price.
+internal sealed record FlipRate(string From, string To, long Give, long Get, FlipSource Source,
+    long? GoldPerUnit=null, decimal? Reference=null)
+{
+    internal bool Lot => Source is FlipSource.Manual or FlipSource.Example;
+    internal bool Outlier => Reference is >0 && Math.Abs((decimal)Get/Give-Reference.Value)>Reference.Value*0.2m;
+    internal long Limit(int turnover) => Source==FlipSource.Ggg ? Give/turnover : long.MaxValue;
+
+    internal long Receive(long available,int turnover)
+    {
+        long input=Math.Min(available,Limit(turnover));
+        Int128 output=Lot ? (Int128)(input/Give)*Get : (Int128)input*Get/Give;
+        return output>long.MaxValue ? 0 : (long)output;
+    }
+
+    internal long Needed(long receive)
+    {
+        Int128 input=Lot ? (((Int128)receive+Get-1)/Get)*Give : ((Int128)receive*Give+Get-1)/Get;
+        return checked((long)input);
+    }
+}
+
+internal sealed record FlipLeg(FlipRate Rate,long Give,long Get,long Spare)
+{
+    internal decimal? Gold => (decimal?)Rate.GoldPerUnit*Get;
+}
+
+internal sealed record FlipRoute(FlipLeg[] Legs, decimal Score)
+{
+    internal long Cost => Legs[0].Give;
+    internal long Return => Legs[^1].Get;
+    internal long Profit => Return-Cost;
+    internal decimal Roi => (decimal)Profit/Cost;
+    internal decimal? Gold => Legs.All(l=>l.Gold.HasValue) ? Legs.Sum(l=>l.Gold) : null;
+}
+
+internal sealed record FlipQuery(string Start,long Budget,int Trades=4,string? Via=null,
+    int Turnover=1, long? GoldValue=null,bool CrossCheck=false,bool PerGold=false);
+internal sealed record FlipResults(FlipRoute[] Routes,int Profitable,int UnknownFees,int Checked);
+
+internal static class MarketFlip
+{
+    internal const int DisplayLimit=150;
+
+    // Simple cycles only. Use the reverse index for the closing trade instead
+    // of expanding a fourth time through every neighbour of a hub.
+    internal static FlipResults Search(IEnumerable<FlipRate> rates,FlipQuery query,CancellationToken token=default)
+    {
+        if (query.Trades is <2 or >4 || query.Budget is <1 or >1000000 ||
+            query.Turnover<=0 || query.GoldValue is <=0) throw new ArgumentOutOfRangeException(nameof(query));
+        var all=rates.Where(r=>r.From!=r.To && r.Get>0 && r.Give>0 && r.GoldPerUnit is not <0 &&
+            r.Limit(query.Turnover)>0 && (query.Turnover==1 || r.Source!=FlipSource.Ninja) &&
+            (!query.CrossCheck || r.Lot || r.Reference!=null && !r.Outlier)).ToArray();
+        var next=all.Where(r=>r.To!=query.Start).ToLookup(r=>r.From);
+        var closing=all.Where(r=>r.To==query.Start).ToDictionary(r=>r.From);
+        var top=new PriorityQueue<FlipRoute,(decimal Score,long Profit,int Shorter,int Order)>();
+        var path=new FlipRate[4];
+        int profitable=0,unknown=0,examined=0;
+        Walk(query.Start,0,query.Budget,query.Via==null);
+        var sorted=new FlipRoute[top.Count];
+        for (int i=sorted.Length-1;i>=0;i--) sorted[i]=top.Dequeue();
+        return new(sorted,profitable,unknown,examined);
+
+        void Walk(string unit,int depth,long amount,bool through)
+        {
+            token.ThrowIfCancellationRequested();
+            foreach (var edge in next[unit])
+            {
+                if (depth>=2 && edge.To==path[0].To) continue;
+                long get=edge.Receive(amount,query.Turnover);
+                if (get==0) continue;
+                path[depth]=edge;
+                bool via=through || query.Via==edge.To;
+                if (via && closing.TryGetValue(edge.To,out var last) &&
+                    (depth!=0 || edge.Lot && last.Lot))
+                {
+                    path[depth+1]=last;
+                    Evaluate(depth+2,last.Receive(get,query.Turnover));
+                }
+                if (depth+2<query.Trades) Walk(edge.To,depth+1,get,via);
+            }
+        }
+
+        // Every leg is monotone. For each attainable final amount walk backward
+        // to the smallest stake that can produce it. All larger stakes up to the
+        // current ceiling are dominated, including for nonnegative gold fees.
+        // Jump directly to the next smaller breakpoint. An exact proportional
+        // fill on every leg reaches the continuous upper bound.
+        void Evaluate(int count,long end)
+        {
+            examined++;
+            if (end<=1) return;
+            double bound=1;
+            for (int i=0;i<count;i++) bound*= (double)path[i].Get/path[i].Give;
+            if (bound<1-1e-12) return;
+            Span<long> inputs=stackalloc long[4],outputs=stackalloc long[4];
+            decimal best=0;
+            long profit=0;
+            FlipRoute? route=null;
+            int iterations=0;
+            while (end>1)
+            {
+                if ((iterations++ & 255)==0) token.ThrowIfCancellationRequested();
+                long cost=end;
+                for(int i=count-1;i>=0;i--) inputs[i]=cost=path[i].Needed(cost);
+                if (cost==0) break;
+                long value=cost;
+                decimal gold=0;
+                bool exact=true;
+                for(int i=0;i<count;i++)
+                {
+                    var r=path[i];
+                    if ((query.GoldValue!=null || query.PerGold) && r.GoldPerUnit==null) { unknown++; return; }
+                    outputs[i]=r.Receive(inputs[i],query.Turnover);
+                    gold+=(decimal)outputs[i]*(r.GoldPerUnit??0);
+                    exact &= inputs[i]==value && (Int128)inputs[i]*r.Get==(Int128)outputs[i]*r.Give;
+                    value=outputs[i];
+                }
+                var net=(decimal)end-cost-(query.GoldValue is long unit ? gold/unit : 0);
+                decimal score=query.PerGold ? (gold>0 ? net*100000/gold : 0) : net/cost;
+                if (net>0 && score>best)
+                {
+                    best=score;
+                    profit=end-cost;
+                    route=null;
+                    if (top.Count<DisplayLimit || (best,profit,-count).CompareTo(Priority())>0)
+                    {
+                        var legs=new FlipLeg[count];
+                        for(int i=0;i<count;i++)
+                            legs[i]=new(path[i],inputs[i],outputs[i],i==0 ? 0 : outputs[i-1]-inputs[i]);
+                        route=new(legs,best);
+                    }
+                }
+                if (exact || cost==1) break;
+                end=cost-1;
+                for(int i=0;i<count;i++) end=path[i].Receive(end,query.Turnover);
+            }
+            if (best<=0) return;
+            profitable++;
+            if (route==null) return;
+            top.Enqueue(route,(best,profit,-count,-examined));
+            if (top.Count>DisplayLimit) top.Dequeue();
+        }
+
+        (decimal,long,int) Priority()
+        {
+            top.TryPeek(out _,out var p);
+            return (p.Score,p.Profit,p.Shorter);
+        }
+    }
+}

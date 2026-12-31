@@ -94,6 +94,10 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+## Market Flip
+
+Market Flip uses [GGG Currency Exchange history](https://www.pathofexile.com/developer/docs/reference#currencyexchange) and [poe.ninja economy data](https://poe.ninja/docs/api). Both reflect historical trades. Trading/BuildExchange.mjs joins RePoE item names and identifiers with per-unit gold costs from [PoE2DB Currency Exchange](https://poe2db.tw/us/Currency_Exchange). These costs are estimates and may change with a game update.
+
 ## RePoE PoE2 crafting data
 
 The trade stat class mapping is derived from the [Path of Building PoE 2 v0.27.0 data export](https://repoe-fork.github.io/pob-data/poe2/).

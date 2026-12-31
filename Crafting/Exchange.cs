@@ -21,6 +21,11 @@ internal sealed record ExchangeHour(long Hour, Dictionary<string, List<PairVolum
     internal static async Task<ExchangeHour> Download(Dictionary<string,string> ids, CancellationToken token)
     {
         var hour = LastHour;
+        return Parse(await DownloadHour(hour,token),hour,ids);
+    }
+
+    internal static async Task<byte[]> DownloadHour(long hour,CancellationToken token)
+    {
         using var request = new HttpRequestMessage(HttpMethod.Get, $"https://web.poecdn.com/api/currency-exchange/poe2/{hour}");
         var version = typeof(ExchangeHour).Assembly.GetName().Version?.ToString(3) ?? "1.0.0";
         var identifier = Environment.GetEnvironmentVariable("POE2BUILDSYNC_CLIENT_ID") ?? "Poe2BuildSync";
@@ -30,11 +35,10 @@ internal sealed record ExchangeHour(long Hour, Dictionary<string, List<PairVolum
             throw new ExchangeDelay(response.Headers.RetryAfter?.Date ??
                 DateTimeOffset.UtcNow.Add(response.Headers.RetryAfter?.Delta ?? TimeSpan.FromMinutes(1)));
         response.EnsureSuccessStatusCode();
-        var data = await response.Content.ReadAsByteArrayAsync(token);
-        return Parse(data, hour, ids);
+        return await response.Content.ReadAsByteArrayAsync(token);
     }
 
-    internal static ExchangeHour Parse(byte[] data, long hour, Dictionary<string,string> ids)
+    internal static ExchangeHour Parse(byte[] data, long hour, Dictionary<string,string> ids, bool allPairs=false)
     {
         using var json = JsonDocument.Parse(data);
         var root = json.RootElement;
@@ -48,8 +52,9 @@ internal sealed record ExchangeHour(long Hour, Dictionary<string, List<PairVolum
             var pair = m.GetProperty("market_pair");
             if (pair.GetArrayLength() != 2 || pair[0].GetString() is not string a || pair[1].GetString() is not string b ||
                 a == b || m.GetProperty("market_id").GetString() != a + "|" + b ||
-                !ids.TryGetValue(a, out var first) || !ids.TryGetValue(b, out var second) ||
-                !Units.Contains(first) && !Units.Contains(second)) continue;
+                !allPairs && (!ids.ContainsKey(a) || !ids.ContainsKey(b))) continue;
+            string first=ids.GetValueOrDefault(a,a),second=ids.GetValueOrDefault(b,b);
+            if (first==second || !allPairs && !Units.Contains(first) && !Units.Contains(second)) continue;
             var volume = m.GetProperty("volume_traded");
             if (!volume.TryGetProperty(a, out var x) || !volume.TryGetProperty(b, out var y) ||
                 !x.TryGetUInt32(out var left) || !y.TryGetUInt32(out var right) ||

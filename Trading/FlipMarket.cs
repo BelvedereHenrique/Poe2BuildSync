@@ -1,0 +1,91 @@
+using System.IO;
+using System.Text.Json;
+using Poe2BuildSync.Crafting;
+
+namespace Poe2BuildSync.Trading;
+
+internal static class ExchangeItems
+{
+    internal static readonly Dictionary<string,string> Names=new();
+    internal static readonly Dictionary<string,long> Fees=new();
+
+    static ExchangeItems()
+    {
+        using var stream=typeof(ExchangeItems).Assembly.GetManifestResourceStream("Poe2BuildSync.Trading.ExchangeItems.json")!;
+        using var data=JsonDocument.Parse(stream);
+        foreach (var row in data.RootElement.EnumerateArray())
+        {
+            string item=row[1].GetString()!;
+            Names.Add(row[0].GetString()!,item);
+            Fees[item]=row[2].GetInt64();
+        }
+    }
+
+    internal static long? Fee(string item) => Fees.TryGetValue(item,out var gold) ? gold : null;
+}
+
+internal sealed record NinjaPrice(string Name, string Primary,decimal Value,string? Pair,decimal Units)
+{
+    internal static NinjaPrice[] Read(byte[] data)
+    {
+        using var json=JsonDocument.Parse(data);
+        var root=json.RootElement;
+        var core=root.GetProperty("core");
+        var names=new Dictionary<string,string>();
+        foreach(var item in root.GetProperty("items").EnumerateArray().Concat(core.GetProperty("items").EnumerateArray()))
+            if(item.GetProperty("id").GetString() is string id && item.GetProperty("name").GetString() is string name)
+                names[id]=name;
+        string primary=names[core.GetProperty("primary").GetString()!];
+        List<NinjaPrice> rows=[];
+        foreach(var line in root.GetProperty("lines").EnumerateArray())
+        {
+            if (!names.TryGetValue(line.GetProperty("id").GetString()!,out var name) ||
+                !line.TryGetProperty("primaryValue",out var price) || price.ValueKind!=JsonValueKind.Number ||
+                !price.TryGetDecimal(out var value) || value is <0.000000000001m or >1000000000000m) continue;
+            var pair=line.TryGetProperty("maxVolumeCurrency",out var other) && other.GetString() is string key
+                ? names.GetValueOrDefault(key) : null;
+            decimal units=line.TryGetProperty("maxVolumeRate",out var rate) && rate.ValueKind==JsonValueKind.Number &&
+                rate.TryGetDecimal(out var v) ? v : 0;
+            rows.Add(new(name,primary,value,pair,units));
+        }
+        return [..rows];
+    }
+}
+
+internal sealed record FlipMarket(long? Hour,PairVolume[] Trades,NinjaPrice[] Prices,DateTimeOffset? ReferenceAt,string Notice)
+{
+    internal static readonly FlipMarket Empty=new(null,[],[],null,"");
+    internal static readonly FlipRate[] Sample=[
+        new("Divine Orb","Exalted Orb",3,1140,FlipSource.Example),
+        new("Exalted Orb","Masterwork Rune",1140,6,FlipSource.Example),
+        new("Masterwork Rune","Divine Orb",6,4,FlipSource.Example)
+    ];
+
+    internal FlipRate[] Quotes(IEnumerable<FlipRate> changes)
+    {
+        Dictionary<(string,string),FlipRate> map=[];
+        var prices=Prices.DistinctBy(p=>p.Name).ToDictionary(p=>p.Name);
+        foreach (var p in Trades.Where(p=>p.UnitsA>0 && p.UnitsB>0))
+        {
+            map[(p.A,p.B)]=new(p.A,p.B,p.UnitsA,p.UnitsB,FlipSource.Ggg);
+            map[(p.B,p.A)]=new(p.B,p.A,p.UnitsB,p.UnitsA,FlipSource.Ggg);
+        }
+        // Only use a real highest-volume pair as a fallback. Dividing two item
+        // valuations does not establish that the pair has ever traded.
+        foreach (var p in prices.Values)
+        {
+            if (p.Pair is not string pair || pair==p.Name || p.Units is <0.000000001m or >1000000000m ||
+                map.ContainsKey((p.Name,pair))) continue;
+            const long scale=1000000000;
+            long units=(long)decimal.Round(scale*p.Units);
+            map[(p.Name,pair)]=new(p.Name,pair,units,scale,FlipSource.Ninja);
+            map[(pair,p.Name)]=new(pair,p.Name,scale,units,FlipSource.Ninja);
+        }
+        foreach(var r in changes) map[(r.From,r.To)]=r;
+        return map.Values.Select(r=>r with {
+            GoldPerUnit=r.GoldPerUnit ?? ExchangeItems.Fee(r.To),
+            Reference=prices.TryGetValue(r.From,out var a) && prices.TryGetValue(r.To,out var b) &&
+                a.Primary==b.Primary ? a.Value/b.Value : null
+        }).ToArray();
+    }
+}

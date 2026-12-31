@@ -25,6 +25,7 @@
     <EmbeddedResource Include="Crafting/InspectData.json" />
     <EmbeddedResource Include="Crafting/Tablets.json" />
     <EmbeddedResource Include="Loot/Slots.json" />
+    <EmbeddedResource Include="Trading/ExchangeItems.json" />
     <EmbeddedResource Include="Campaign/Areas.json" />
     <EmbeddedResource Include="Campaign/Route.json" />
     <None Update="Loot/ocr/*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
