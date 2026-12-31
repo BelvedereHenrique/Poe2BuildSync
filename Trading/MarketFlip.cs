@@ -86,11 +86,8 @@ internal static class MarketFlip
             }
         }
 
-        // Every leg is monotone. For each attainable final amount walk backward
-        // to the smallest stake that can produce it. All larger stakes up to the
-        // current ceiling are dominated, including for nonnegative gold fees.
-        // Jump directly to the next smaller breakpoint. An exact proportional
-        // fill on every leg reaches the continuous upper bound.
+        // For each attainable return, walk backward to the minimum inputs.
+        // An exact proportional fill reaches the continuous upper bound.
         void Evaluate(int count,long end)
         {
             examined++;
@@ -136,9 +133,14 @@ internal static class MarketFlip
                         route=new(legs,best);
                     }
                 }
-                if (exact || cost==1) break;
-                end=cost-1;
-                for(int i=0;i<count;i++) end=path[i].Receive(end,query.Turnover);
+                if (exact) break;
+                // For gross ROI only the largest return per stake can win. Gold
+                // makes smaller intermediate orders worthwhile even at the same
+                // stake. For fixed earlier receipts, only the largest last fill
+                // can win since the last fee is proportional to the payout.
+                int pivot=query.GoldValue==null && !query.PerGold ? 0 : count-2;
+                end=inputs[pivot]-1;
+                for(int i=pivot;i<count;i++) end=path[i].Receive(end,query.Turnover);
             }
             if (best<=0) return;
             profitable++;

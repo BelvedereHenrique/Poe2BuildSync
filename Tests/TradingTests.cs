@@ -27,6 +27,67 @@ public class TradingTests : IDisposable
         void Click(Button b) { b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); pump(); }
         var id=Guid.NewGuid();
         desk.Open(id,"Monk","Standard");
+        Click(desk.FlipTab);
+        var flip=desk.FlipPage;
+        Assert.True(flip.IsVisible);
+        Click(flip.Example);
+        Assert.Contains("33.33%",flip.Heading.Text);
+        Assert.Contains("149,000",flip.Breakdown.Text);
+        Assert.Equal(3,flip.Steps.Children.Count);
+        shot("flip-example");
+        var guide=new Spotlight();
+        shell.Children.Add(guide);
+        desk.StartTradingTour(guide,true);
+        pump();
+        for(int i=1;i<=6;i++)
+        {
+            Assert.True(guide.Active);
+            Assert.Equal($"{i}  /  6",guide.Count.Text);
+            if(i==2) shot("flip-guide");
+            Click(guide.Next);
+        }
+        Assert.False(guide.Active);
+        shell.Children.Remove(guide);
+        Click(flip.Example);
+        foreach (var rate in FlipMarket.Sample)
+        {
+            Click(flip.Rates);
+            flip.From.SelectedItem=rate.From;
+            flip.To.SelectedItem=rate.To;
+            flip.Give.Text="0.91";
+            flip.Get.Text=rate.Get.ToString();
+            Click(flip.Save);
+            Assert.Contains("whole",flip.Error.Text);
+            flip.Give.Text=rate.Give.ToString();
+            if (rate.Get==4) shot("flip-rates");
+            Click(flip.Save);
+        }
+        Assert.Contains("33.33%",flip.Heading.Text);
+        flip.IncludeGold.IsChecked=true;
+        flip.GoldMode.SelectedIndex=1;
+        pump();
+        Assert.Contains("100k",flip.Breakdown.Text);
+        shot("flip-gold");
+        desk.Open(id,"Monk","Other");
+        Click(desk.FlipTab);
+        Assert.Empty(flip.Routes.Items);
+        Assert.Equal("Edit rates",flip.Rates.Content);
+        if (Environment.GetEnvironmentVariable("WAYMARK_GUIDE_RENDER") is {} renders &&
+            File.Exists(Path.Combine(renders,"ggg.json")))
+        {
+            var raw=File.ReadAllBytes(Path.Combine(renders,"ggg.json"));
+            using var json=System.Text.Json.JsonDocument.Parse(raw);
+            long hour=json.RootElement.GetProperty("next_change_id").GetInt64()-3600;
+            var pairs=ExchangeHour.Parse(raw,hour,ExchangeItems.Names,true).Markets.Values.MaxBy(p=>p.Count)!;
+            var prices=Directory.GetFiles(renders,"poe-*.json").Append(Path.Combine(renders,"ninja.json"))
+                .SelectMany(file=>NinjaPrice.Read(File.ReadAllBytes(file))).ToArray();
+            flip.LoadMarket(new(hour,[..pairs],prices,DateTimeOffset.UtcNow,""));
+            var watch=System.Diagnostics.Stopwatch.StartNew();
+            while(flip.Summary.Text.StartsWith("Ranking") && watch.ElapsedMilliseconds<8000){Thread.Sleep(10);pump();}
+            pump();
+            shot("flip-captured");
+        }
+        desk.Open(id,"Monk","Standard");
         desk.LoadItem(InspectDataTests.Quill+"\nNote: ~price 2 divine");
         pump();
         shot("trade-start");

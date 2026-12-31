@@ -246,6 +246,7 @@ public partial class MainWindow
 
     private void GuideTrading(Spotlight guide,TradingView view)
     {
+        if (view.FlipPage.IsVisible) { view.FlipPage.Guide(guide,_settings.ReduceMotion); return; }
         List<GuideStep> steps=[];
         if (view.Compact)
         {

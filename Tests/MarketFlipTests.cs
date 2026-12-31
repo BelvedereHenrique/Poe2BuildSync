@@ -53,6 +53,42 @@ public sealed class MarketFlipTests
         Assert.Equal(1,net.UnknownFees);
         Assert.Equal("Z",net.Routes.First().Legs[0].Rate.To);
         Assert.Equal(.492m,net.Routes.First().Score);
+        var efficient=MarketFlip.Search(graph,q with {PerGold=true});
+        Assert.Equal("Z",efficient.Routes[0].Legs[0].Rate.To);
+        Assert.Equal(25000m,efficient.Routes[0].Score);
+    }
+
+    [Fact]
+    public void SameStakeCanEarnMorePerGoldByKeepingIntermediateUnits()
+    {
+        FlipRate[] graph=[new("A","B",5,15,FlipSource.Ggg,2),Lot("B","C",1,13,3),
+            Lot("C","D",5,10,6),new("D","A",12,10,FlipSource.Ggg,9)];
+        var q=new FlipQuery("A",1);
+        Assert.Equal(10,MarketFlip.Search(graph,q).Routes.Single().Return);
+        foreach (var adjusted in new[]{q with {PerGold=true},q with {GoldValue=26}})
+        {
+            var winner=Assert.Single(MarketFlip.Search(graph,adjusted).Routes);
+            Assert.Equal(8,winner.Return);
+            Assert.Equal(177m,winner.Gold);
+            Assert.Equal(8,winner.Legs[2].Spare);
+        }
+    }
+
+    [Fact]
+    public void VolumeLimitShrinksTheLotAndPriceCheckRejectsOutliers()
+    {
+        FlipRate[] rates=[new("A","X",9,18,FlipSource.Ggg,Reference:2),
+            new("X","Y",500,1000,FlipSource.Ggg,Reference:2),new("Y","A",1000,500,FlipSource.Ggg,Reference:0.5m)];
+        var q=new FlipQuery("A",15,Turnover:5,CrossCheck:true);
+        Assert.Equal(1,Assert.Single(MarketFlip.Search(rates,q).Routes).Cost);
+        Assert.Equal(9,Assert.Single(MarketFlip.Search(rates,q with {Turnover=1}).Routes).Cost);
+        rates[0]=rates[0] with {Reference=1.5m};
+        Assert.Empty(MarketFlip.Search(rates,q).Routes);
+        rates[0]=Lot("A","X",1,2);
+        Assert.Single(MarketFlip.Search(rates,q).Routes);
+        using var cts=new CancellationTokenSource();
+        cts.Cancel();
+        Assert.Throws<OperationCanceledException>(()=>MarketFlip.Search(rates,q,cts.Token));
     }
 
     [Fact]
@@ -64,14 +100,16 @@ public sealed class MarketFlipTests
             string[] nodes=["A","B","C","D","A"];
             var graph=Enumerable.Range(0,4).Select(k=>new FlipRate(nodes[k],nodes[k+1],rand.Next(1,15),
                 rand.Next(1,21),rand.Next(2)==0?FlipSource.Ggg:FlipSource.Manual,rand.Next(10))).ToArray();
-            var q=new FlipQuery("A",35,GoldValue: i%2==0?100:null);
+            var q=new FlipQuery("A",35,GoldValue: i%3==0?100:null,PerGold:i%3==1);
             var expected=0m;
             // Enumerate all choices of how much to keep before each exchange.
             void Walk(int index,long budget,long cost,long fees)
             {
                 if (index==graph.Length)
                 {
-                    expected=Math.Max(expected,((decimal)budget-cost-(q.GoldValue==null?0:fees/100m))/cost);
+                    var score=q.PerGold ? (fees>0 ? (budget-cost)*100000m/fees : 0) :
+                        ((decimal)budget-cost-(q.GoldValue==null?0:fees/100m))/cost;
+                    expected=Math.Max(expected,score);
                     return;
                 }
                 var e=graph[index];
@@ -135,7 +173,8 @@ public sealed class MarketFlipTests
             .SelectMany(file=>NinjaPrice.Read(File.ReadAllBytes(file))).ToArray();
         var quotes=new FlipMarket(hour,[..pairs],ninja,null,"").Quotes([]);
         var report=new List<string>{$"{pairs.Count} pairs, {ninja.Length} reference prices, {quotes.Count(r=>r.GoldPerUnit==null)} missing fees"};
-        foreach(var q in new FlipQuery[]{new("Divine Orb",3),new("Divine Orb",3,Turnover:5,CrossCheck:true),new("Exalted Orb",2000)})
+        foreach(var q in new FlipQuery[]{new("Divine Orb",3),new("Divine Orb",3,Turnover:5,CrossCheck:true),
+            new("Divine Orb",3,Turnover:5,CrossCheck:true,PerGold:true),new("Exalted Orb",2000)})
         {
             var clock=System.Diagnostics.Stopwatch.StartNew();
             var result=MarketFlip.Search(quotes,q);

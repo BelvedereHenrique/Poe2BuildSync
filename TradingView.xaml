@@ -1,4 +1,5 @@
 <UserControl x:Class="Poe2BuildSync.TradingView"
+    xmlns:local="clr-namespace:Poe2BuildSync"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" FontSize="14">
   <UserControl.Resources>
@@ -48,6 +49,7 @@
       <DockPanel>
         <TextBlock Text="Trading" Style="{StaticResource Title}" FontSize="24" Margin="3,0,20,5"/>
         <Button x:Name="ListingsTab" Style="{StaticResource Tab}" Click="Page_Click" Content="My listings"/>
+        <Button x:Name="FlipTab" Style="{StaticResource Tab}" Click="Page_Click" Content="Market Flip"/>
         <Button x:Name="JournalTab" Style="{StaticResource Tab}" Click="Page_Click" Content="Trade log"/>
         <Button x:Name="BalanceTab" Style="{StaticResource Tab}" Click="Page_Click" Content="Balance"/>
         <Button x:Name="CompanionTab" Style="{StaticResource Tab}" Click="Companion_Click" Content="In game"/>
@@ -63,6 +65,7 @@
       <Button Content="Open history" Click="League_Click"/>
     </WrapPanel>
     <Grid x:Name="Workspace" Visibility="Collapsed">
+      <local:MarketFlipView x:Name="FlipPage" Visibility="Collapsed"/>
       <DockPanel x:Name="JournalPage" Visibility="Collapsed">
         <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10">
           <TextBlock Text="Trade log" Style="{StaticResource Title}" Margin="0,2,20,0"/>
@@ -144,6 +147,7 @@
               <StackPanel x:Name="SideRows"/>
             </StackPanel>
             <StackPanel x:Name="Calculator" Visibility="Collapsed">
+              <Button x:Name="SideFlip" Content="Market Flip   ↗" Click="Page_Click" Margin="0,0,0,8" Padding="8,4"/>
               <Grid x:Name="Pair">
                 <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="40"/><ColumnDefinition/></Grid.ColumnDefinitions>
                 <StackPanel>

@@ -18,6 +18,7 @@ public partial class TradingView
     internal void StartTradingTour(Spotlight guide,bool reduceMotion)
     {
         if (!IsVisible || _ledger==null || Touring) return;
+        if (FlipPage.IsVisible) { FlipPage.Guide(guide,reduceMotion); return; }
         guide.Stop();
         var previousFocus=Keyboard.FocusedElement as UIElement;
         // Never resume a previous live price action after the tour.

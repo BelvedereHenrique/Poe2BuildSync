@@ -1,0 +1,383 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Threading;
+using Poe2BuildSync.Crafting;
+using Poe2BuildSync.Services;
+using Poe2BuildSync.Trading;
+using Brush=System.Windows.Media.Brush;
+using Button=System.Windows.Controls.Button;
+using Image=System.Windows.Controls.Image;
+using UserControl=System.Windows.Controls.UserControl;
+
+namespace Poe2BuildSync;
+
+public partial class MarketFlipView : UserControl
+{
+    private const string Any="Any currency";
+    private readonly ItemIconService _icons=new();
+    private readonly Dictionary<(string,string),FlipRate> _manual=[];
+    private readonly DispatcherTimer _timer=new(){Interval=TimeSpan.FromMinutes(1)};
+    private CancellationTokenSource? _download,_search;
+    private TradeScope? _scope;
+    private FlipMarket _market=FlipMarket.Empty;
+    private FlipRate[] _rates=[];
+    private bool _binding,_sample,_online;
+    private DateTimeOffset _checked;
+    private FlipQuery? _before;
+    private sealed record Row(FlipRoute Route,string Payout,string Rank,string Path,string Note,Brush Tone);
+
+    public MarketFlipView()
+    {
+        InitializeComponent();
+        Depth.ItemsSource=new[]{2,3,4};
+        Depth.SelectedIndex=2;
+        GoldMode.ItemsSource=new[]{"ROI after gold","Per 100k gold"};
+        GoldMode.SelectedIndex=0;
+        OptionsChanged();
+        foreach(var box in new[]{Depth,Via,GoldMode}) box.SelectionChanged+=(_,_)=>Changed();
+        Unit.SelectionChanged+=(_,_)=>{
+            if (_binding) return;
+            Value.Clear();
+            Changed();
+        };
+        foreach(var check in new[]{Liquid,Screen,IncludeGold}) check.Click+=(_,_)=>Changed();
+        Budget.TextChanged+=(_,_)=>Changed(true);
+        Value.TextChanged+=(_,_)=>Changed(true);
+        Routes.SelectionChanged+=(_,_)=>ShowRoute();
+        Refresh.Click+=(_,_)=>{ if (_download!=null) _download.Cancel(); else Reload(); };
+        Example.Click+=(_,_)=>ToggleExample();
+        Rates.Click+=(_,_)=>Edit();
+        From.SelectionChanged+=(_,_)=>PairChanged();
+        To.SelectionChanged+=(_,_)=>PairChanged();
+        CloseEditor.Click+=(_,_)=>CloseRates();
+        Save.Click+=(_,_)=>Apply();
+        IsVisibleChanged+=(_,_)=>{
+            if (!IsVisible)
+            {
+                _timer.Stop();
+                _search?.Cancel();
+                _download?.Cancel();
+            }
+            else if (_scope!=null) Activate();
+        };
+        _timer.Tick+=(_,_)=>{
+            if (_online && !_sample && _market.Hour!=ExchangeHour.LastHour &&
+                DateTimeOffset.UtcNow-_checked>=TimeSpan.FromMinutes(5) && _download==null) Reload();
+        };
+    }
+
+    private Brush Ink(string name)=>(Brush)FindResource(name+"Brush");
+
+    internal void Guide(Spotlight guide,bool reduceMotion)
+    {
+        guide.Start([
+            new(()=>FilterStrip,"Start with what you have","Choose your currency and the most you’ll spend. A flip returns to that currency in up to four trades. Use Pass through to look for one item, such as Masterwork Rune."),
+            new(()=>Options,"Filter uncertain prices","5× volume asks for five times the order size in hourly trades. The second check keeps rates within 20% of poe.ninja. Both filters trust rates you enter yourself."),
+            new(()=>Rankings,"Compare the return","Select a route. ROI is the profit divided by the amount actually spent. A smaller lot can earn more per Divine. Spare items don’t count."),
+            new(()=>Editor.IsVisible ? Editor:Detail,"Follow each trade","Give and Get are whole amounts. Verify each offer in the game. If the rate changed, edit the step to rank the routes again. Waymark never places orders."),
+            new(()=>IncludeGold,"Account for gold","Gold is shown separately. Turn this on to value gold per starting unit or rank profit per 100,000 gold. Routes with unknown fees are skipped."),
+            new(()=>Example,"Try the three-Divine example","Try example shows the trade through Exalted Orbs and Masterwork Runes. Back to market restores your filters. Edit rates keeps your own lots until you switch profiles or leagues, or restart.")
+        ],reduceMotion,this);
+    }
+    private static Visibility Show(bool condition)=>condition ? Visibility.Visible : Visibility.Collapsed;
+    private static string N(long x)=>x.ToString("N0",CultureInfo.InvariantCulture);
+    private static string P(decimal x)=>x.ToString("0.##%",CultureInfo.InvariantCulture);
+    private static string UnitName(string unit)=>unit switch {
+        "Divine Orb"=>"Div", "Exalted Orb"=>"Ex", "Chaos Orb"=>"Chaos", "Regal Orb"=>"Regal",_=>unit
+    };
+    private static string Amount(long value,string name)=>N(value)+" "+UnitName(name);
+    private static string Gold(decimal? value)=>value?.ToString("N0",CultureInfo.InvariantCulture) is string s ? s+" gold" : "Gold unknown";
+    private static bool Whole(string s,out long number)=>long.TryParse(s.Trim(),NumberStyles.None,CultureInfo.InvariantCulture,out number) && number>0;
+
+    internal void Reset()
+    {
+        _search?.Cancel();
+        _download?.Cancel();
+        _download=null;
+        _timer.Stop();
+        _market=FlipMarket.Empty;
+        _rates=[];
+        _manual.Clear();
+        _scope=null;
+        _binding=true;
+        _before=null;
+        _checked=default;
+        _sample=false;
+        _online=false;
+        Editor.Visibility=Visibility.Collapsed;
+        Detail.Visibility=Visibility.Visible;
+        Routes.ItemsSource=null;
+        Edits.Children.Clear();
+        Steps.Children.Clear();
+        _binding=false;
+    }
+
+    internal void Open(TradeScope scope,bool online)
+    {
+        if (_scope==scope) return;
+        Reset();
+        _scope=scope;
+        _online=online;
+        Configure(new("Divine Orb",3,Turnover:5,CrossCheck:true));
+        if (IsVisible) Activate();
+    }
+
+    private void Activate()
+    {
+        _timer.Start();
+        if (_online && !_sample && _download==null && (_checked==default ||
+            _market.Hour!=ExchangeHour.LastHour && DateTimeOffset.UtcNow-_checked>=TimeSpan.FromMinutes(5))) Reload();
+        else Changed();
+    }
+
+    private void Configure(FlipQuery query)
+    {
+        _binding=true;
+        Budget.Text=query.Budget.ToString();
+        Depth.SelectedItem=query.Trades;
+        Screen.IsChecked=query.CrossCheck;
+        Liquid.IsChecked=query.Turnover>1;
+        IncludeGold.IsChecked=query.GoldValue!=null || query.PerGold;
+        GoldMode.SelectedIndex=query.PerGold ? 1:0;
+        Value.Text=query.GoldValue?.ToString()??"";
+        Example.Content=_sample ? "Back to market":"Try example";
+        Rates.IsEnabled=Refresh.IsEnabled=!_sample;
+        Refresh.Content=_download!=null ? "Cancel":"Refresh";
+        UpdateRates(query.Start,query.Via);
+        _binding=false;
+        OptionsChanged();
+    }
+
+    private void UpdateRates(string start,string? via)
+    {
+        _rates=_sample ? FlipMarket.Empty.Quotes(FlipMarket.Sample) : _market.Quotes(_manual.Values);
+        var preferred=ExchangeHour.Units.Concat(["Masterwork Rune"]);
+        var names=preferred.Concat(ExchangeItems.Fees.Keys.Concat(_rates.SelectMany(r=>new[]{r.From,r.To}))
+            .Order(StringComparer.OrdinalIgnoreCase)).Distinct().ToArray();
+        Unit.ItemsSource=names;
+        Unit.SelectedItem=start;
+        Via.ItemsSource=new[]{Any}.Concat(names).ToArray();
+        Via.SelectedItem=via??Any;
+        Rates.Content=_manual.Count>0 && !_sample ? $"Edit rates ({_manual.Count})":"Edit rates";
+        Status();
+    }
+
+    private void Status()
+    {
+        if (_sample)
+        {
+            Source.Text="Example only    ·    3 Divine Orb → 1,140 Exalted Orb → 6 Masterwork Rune → 4 Divine Orb";
+            Warning.Text="These are your sample lots. Back to market restores your search.";
+            return;
+        }
+        var ggg=_market.Hour is long hour
+            ? $"GGG  {DateTimeOffset.FromUnixTimeSeconds(hour):dd MMM HH:mm} UTC   ·   {_market.Trades.Length:N0} pairs"
+            : "GGG unavailable";
+        var ninja=_market.ReferenceAt is {} at ? $"poe.ninja checked {at:HH:mm} UTC   ·   {_market.Prices.Length} prices" : "poe.ninja unavailable";
+        Source.Text=_download!=null ? "Checking GGG hourly trades and poe.ninja prices…" :
+            $"{ggg}     |     {ninja}"+(_manual.Count>0 ? $"     |     {_manual.Count} session rates":"");
+        Warning.Text=(_download==null && _market.Notice!="" ? _market.Notice+" " : "")+
+            (_manual.Count>0 ? "Using your saved session rates. ":"")+"Hourly estimates. Check each order in game before trading.";
+    }
+
+    private async void Reload()
+    {
+        if (_scope==null || !_online || _sample || _download!=null) return;
+        using var cts=new CancellationTokenSource();
+        _download=cts;
+        var scope=_scope;
+        Refresh.Content="Cancel";
+        Status();
+        Changed();
+        try
+        {
+            var market=await Task.Run(()=>FlipFeed.Load(scope.League,cts.Token),cts.Token);
+            if (cts.IsCancellationRequested || _download!=cts) return;
+            LoadMarket(market);
+        }
+        catch(OperationCanceledException) when(cts.IsCancellationRequested) {}
+        catch(Exception ex) when (ex is System.IO.IOException or ArgumentException or InvalidOperationException or FormatException)
+        {
+            if (_download==cts) LoadMarket(FlipMarket.Empty with {Notice="Could not read the exchange. Try Refresh."});
+        }
+        finally
+        {
+            if (_download==cts)
+            {
+                _binding=false;
+                _download=null;
+                Refresh.Content="Refresh";
+                Status();
+                Changed();
+            }
+        }
+    }
+
+    internal void LoadMarket(FlipMarket market)
+    {
+        _market=market;
+        _checked=DateTimeOffset.UtcNow;
+        _binding=true;
+        UpdateRates(Unit.SelectedItem as string??"Divine Orb",Via.SelectedItem as string);
+        _binding=false;
+        if (Editor.IsVisible) RateHint();
+        if (_download==null) Changed();
+    }
+
+    private FlipQuery? Query(out string problem)
+    {
+        problem="";
+        if (!Whole(Budget.Text,out var max) || max>1000000) problem="Enter a budget of 1 to 1,000,000 whole units.";
+        string unit=Unit.SelectedItem as string??"Divine Orb";
+        string? via=Via.SelectedItem as string;
+        if (unit==via) problem="Pick a different currency to pass through.";
+        bool gold=IncludeGold.IsChecked==true,perGold=gold && GoldMode.SelectedIndex==1;
+        long? value=null;
+        if (gold && !perGold)
+        {
+            if (!Whole(Value.Text,out var v)) problem=$"Enter how much gold you would spend to earn 1 {UnitName(unit)}.";
+            else value=v;
+        }
+        if (problem!="") return null;
+        return new(unit,max,(int)Depth.SelectedItem,via==Any ? null:via,Liquid.IsChecked==true ? 5:1,
+            value,Screen.IsChecked==true,perGold);
+    }
+
+    private void OptionsChanged()
+    {
+        GoldSettings.Visibility=Show(IncludeGold.IsChecked==true);
+        Value.Visibility=ValueLabel.Visibility=Show(GoldMode.SelectedIndex==0);
+        ValueLabel.Text="gold / "+UnitName(Unit.SelectedItem as string??"Divine Orb");
+    }
+
+    private async void Changed(bool delay=false)
+    {
+        if (_binding || _scope==null) return;
+        OptionsChanged();
+        _search?.Cancel();
+        using var cts=new CancellationTokenSource();
+        _search=cts;
+        var token=cts.Token;
+        try
+        {
+            var query=Query(out string problem);
+            var rates=_rates;
+            Routes.ItemsSource=null;
+            Empty.Text="";
+            string wait=_download!=null && rates.Length==0 ? "Checking the exchange…" : "Ranking whole lots…";
+            Summary.Text=query==null ? "Check your inputs":wait;
+            Blank(query==null ? problem : wait);
+            if (query==null) return;
+            if (delay) await Task.Delay(250,token);
+            if (rates.Length==0 && _download!=null) return;
+            var results=rates.Length<20 ? MarketFlip.Search(rates,query,token) :
+                await Task.Run(()=>MarketFlip.Search(rates,query,token),token);
+            if (token.IsCancellationRequested) return;
+            if (Dispatcher.CheckAccess()) Present(query,results);
+            else await Dispatcher.InvokeAsync(()=>{if (!token.IsCancellationRequested) Present(query,results);});
+        }
+        catch(OperationCanceledException) when(token.IsCancellationRequested) {}
+        finally { if (_search==cts) _search=null; }
+    }
+
+    private void Present(FlipQuery query,FlipResults results)
+    {
+        string order=query.PerGold ? "Profit / 100k gold":query.GoldValue!=null ? "ROI after gold":"ROI";
+        string count=results.Profitable>results.Routes.Length ? $"Top {results.Routes.Length} of {N(results.Profitable)}":
+            results.Profitable==1 ? "1 flip":$"{results.Profitable} flips";
+        Summary.Text=$"{count}   ·   {order} ↓   ·   {N(results.Checked)} checked";
+        Summary.ToolTip=$"Best affordable lot for each route. {results.UnknownFees} paths lacked fees.";
+        Routes.ItemsSource=results.Routes.Select(r=>ToRow(r,query)).ToArray();
+        if (results.Routes.Length!=0)
+        {
+            Routes.SelectedIndex=0;
+            Routes.ScrollIntoView(Routes.SelectedItem);
+            return;
+        }
+
+        Empty.Text=_rates.Length==0 ? "Refresh or add your own rates." : "No qualifying flips";
+        Blank(_rates.Length==0 ? "No exchange rates yet":"No profit at these settings");
+        Breakdown.Text=_rates.Length==0 ? "Enter the lots you see in PoE2 or try the example." :
+            query.Trades==2 ? "A two-trade flip needs separate manual offers for both directions." :
+            query.Turnover>1 && _market.Hour==null && !_sample ? "No GGG volume available. Turn off 5× volume to check pairs from poe.ninja." :
+            query.CrossCheck && _market.Prices.Length==0 && !_sample ? "Turn off the 20% filter to use GGG without poe.ninja." :
+            "Try a larger budget, a different currency or fewer filters.";
+        Tip.Text=results.UnknownFees>0 ? $"{results.UnknownFees} paths skipped because a gold fee was missing." : "";
+    }
+
+    private Row ToRow(FlipRoute route,FlipQuery query)
+    {
+        string rank=query.PerGold ? route.Score.ToString("0.####")+" / 100k":"+"+P(route.Score);
+        var parts=route.Legs.Skip(1).Select(l=>UnitName(l.Rate.From));
+        bool flagged=route.Legs.Any(l=>!l.Rate.Lot && (l.Rate.Outlier || l.Rate.Reference==null || l.Rate.Limit(5)<l.Give || l.Rate.Source==FlipSource.Ninja));
+        string suffix=(route.Legs.Any(l=>l.Rate.Source==FlipSource.Manual)?"   ·   Edited":"")+(flagged?"   ·   Verify":"");
+        return new(route,$"{N(route.Cost)} → {Amount(route.Return,query.Start)}",rank,string.Join("  →  ",parts),
+            $"{route.Legs.Length} trades   ·   {Gold(route.Gold)}"+suffix,Ink(flagged?"Pending":"Muted"));
+    }
+
+    private void Blank(string heading)
+    {
+        Heading.Text=heading;
+        Breakdown.Text=Tip.Text="";
+        Steps.Children.Clear();
+    }
+
+    private void ShowRoute()
+    {
+        if (Routes.SelectedItem is not Row row || Query(out _) is not {} query) return;
+        var route=row.Route;
+        Blank("+"+Amount(route.Profit,query.Start)+"    ·    "+P(route.Roi)+" ROI");
+        Detail.ScrollToTop();
+        string extra=query.GoldValue!=null ? $"    ·    {P(route.Score)} after gold" :
+            query.PerGold ? $"    ·    {route.Score:0.####} per 100k gold":"";
+        Breakdown.Text=$"Use {N(route.Cost)} of {Amount(query.Budget,query.Start)}    ·    {Gold(route.Gold)}"+extra;
+        int n=0;
+        foreach(var leg in route.Legs) Step(++n,leg);
+        Tip.Text="Gold estimates use PoE2DB fees per item received. Spare items don’t count toward profit.";
+    }
+
+    private void Step(int index,FlipLeg leg)
+    {
+        var rate=leg.Rate;
+        var box=new StackPanel{Margin=new Thickness(6,7,7,7)};
+        var line=new DockPanel();
+        var art=new Image{Width=34,Height=34,Margin=new Thickness(0,0,10,0),Source=MaterialSymbols.Draw(rate.To)};
+        line.Children.Add(art);
+        if (!_sample)
+        {
+            var edit=new Button{Content="Edit",Padding=new Thickness(9,4,9,4),Margin=new Thickness(6,0,0,0),
+                ToolTip="Replace this trade with the amounts shown in PoE2",VerticalAlignment=VerticalAlignment.Center};
+            edit.Click+=(_,_)=>Edit(leg);
+            DockPanel.SetDock(edit,Dock.Right);
+            line.Children.Add(edit);
+            if (_online) LoadArt(art,rate.To);
+        }
+        var text=new StackPanel();
+        TextBlock Label(string value,string color,int size)=>new(){Text=value,FontSize=size,Foreground=Ink(color),TextWrapping=TextWrapping.Wrap};
+        string spare=leg.Spare>0 ? $"    ·    Keep {N(leg.Spare)}":"";
+        text.Children.Add(Label($"{index}.   Give {N(leg.Give)} × {rate.From}"+spare,"Muted",13));
+        text.Children.Add(Label($"Get {N(leg.Get)} × {rate.To}","Gold",16));
+        line.Children.Add(text);
+        box.Children.Add(line);
+        string source=rate.Source switch {
+            FlipSource.Ggg=>$"GGG   ·   {rate.Give/(decimal)leg.Give:0.#}× volume",
+            FlipSource.Manual=>"Your rate", FlipSource.Example=>"Example",_=>"poe.ninja   ·   Volume unknown"};
+        var note=Label(source+"   ·   "+Gold(leg.Gold),"Muted",12);
+        if (rate.Reference is decimal reference)
+        {
+            decimal delta=(decimal)rate.Get/rate.Give/reference-1;
+            note.Text+=$"   ·   {delta:+0.0%;-0.0%;0%} vs poe.ninja";
+            if (rate.Outlier) note.Foreground=Ink("Pending");
+        }
+        else if (!rate.Lot) { note.Text+="   ·   No reference";note.Foreground=Ink("Pending"); }
+        box.Children.Add(note);
+        Steps.Children.Add(new Border{Child=box,BorderBrush=Ink("Line"),BorderThickness=new Thickness(0,1,0,0)});
+    }
+
+    private async void LoadArt(Image image,string name)
+    {
+        var icon=await _icons.GetAsync(name,null,CancellationToken.None,fullSize:false);
+        if(icon!=null) image.Source=icon;
+    }
+}

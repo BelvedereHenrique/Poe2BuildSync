@@ -85,6 +85,7 @@ public partial class TradingView : UserControl
     internal void Forget()
     {
         _tourHost?.Stop();
+        FlipPage.Reset();
         _generation++;
         ClearCompanion();
         _scope=null;
@@ -194,10 +195,11 @@ public partial class TradingView : UserControl
     private void Page_Click(object sender,RoutedEventArgs e)
     {
         if (_scope==null) return;
-        SetPage(sender==BalanceTab || sender==SideBalance,sender==JournalTab || sender==FullDesk);
+        SetPage(sender==BalanceTab || sender==SideBalance,sender==JournalTab || sender==FullDesk,
+            sender==FlipTab || sender==SideFlip);
         GuideRequested?.Invoke();
     }
-    private void SetPage(bool balance,bool journal=false)
+    private void SetPage(bool balance,bool journal=false,bool flip=false)
     {
         Notice();
         bool compact=Compact;
@@ -205,10 +207,14 @@ public partial class TradingView : UserControl
         DeskHeader.Visibility=Visibility.Visible;
         BalancePage.Visibility=Show(balance);
         JournalPage.Visibility=Show(journal);
-        ListingsPage.Visibility=Show(!balance && !journal);
+        ListingsPage.Visibility=Show(!balance && !journal && !flip);
+        if (flip && _scope!=null) FlipPage.Open(_scope,_ledger==TradeLedger.Local);
+        FlipPage.Visibility=Show(flip);
+        FlipTab.BorderBrush=flip ? Ink("Gold") : System.Windows.Media.Brushes.Transparent;
+        DeskTour.ToolTip=flip ? "Walk through Market Flip":"Walk through Trading with sample items and prices";
         BalanceTab.BorderBrush=balance ? Ink("Gold") : System.Windows.Media.Brushes.Transparent;
         JournalTab.BorderBrush=journal ? Ink("Gold") : System.Windows.Media.Brushes.Transparent;
-        ListingsTab.BorderBrush=balance || journal ? System.Windows.Media.Brushes.Transparent : Ink("Gold");
+        ListingsTab.BorderBrush=balance || journal || flip ? System.Windows.Media.Brushes.Transparent : Ink("Gold");
         if (balance) RenderBalance();
         if (journal) RenderJournal();
         if (compact) { ResetCard(); Resized?.Invoke(); }
@@ -248,6 +254,7 @@ public partial class TradingView : UserControl
     {
         if (_scope==null) return;
         if (Compact) { SideTick(); return; }
+        if (FlipPage.IsVisible) return;
         if (_rate is { Current:false } && _selected is {Active:true}) Reprice();
         if (BalanceOpen)
         {

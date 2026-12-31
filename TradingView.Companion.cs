@@ -103,7 +103,7 @@ public partial class TradingView
         if (_scope==null) return;
         if (Mode!=mode) { _sort=0; _ascending=false; }
         Mode=mode;
-        DeskHeader.Visibility=ListingsPage.Visibility=JournalPage.Visibility=BalancePage.Visibility=Visibility.Collapsed;
+        DeskHeader.Visibility=ListingsPage.Visibility=JournalPage.Visibility=BalancePage.Visibility=FlipPage.Visibility=Visibility.Collapsed;
         Companion.Visibility=Visibility.Visible;
         ResetCard();
         SideContext.Text=ContextLabel.Text;

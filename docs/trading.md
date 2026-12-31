@@ -2,6 +2,25 @@
 
 Open **Trading** in the sidebar or the overlay. To use the wheel, assign Trading to one of the eight positions in **Settings → Arrange tools**.
 
+## Market Flip
+
+Open **Trading → Market Flip** or use **F6 → Exchange → Market Flip** in PoE2. The feature reads public exchange data. You place each order yourself.
+
+1. Pick your starting currency and the maximum whole amount you can spend. Choose two to four trades. Leave **Pass through** on **Any currency** to check every intermediate item with a usable rate.
+2. Select a result. Read the **Give** and **Get** amounts from top to bottom. Check the offers on all legs in PoE2 before placing the first order. Past trades can be very different from current prices.
+3. If an offer differs, choose **Edit** beside the step. Enter the two whole amounts for one lot, then **Apply rate**. Waymark recalculates immediately. **Edit rates** also adds a missing pair. A change applies to one direction, in multiples of the entered lot. To check a two-trade round trip, enter a real offer for each direction.
+4. **Refresh** keeps your edits. Remove one under **Edit rates** to restore the feed. Switching league, profile or restarting clears the session rates.
+
+**Try example** temporarily uses just three sample offers. Spend 3 Divine Orbs for 1,140 Exalted Orbs, exchange those for 6 Masterwork Runes, then sell the runes for 4 Divine Orbs. Profit is 1 Divine Orb and ROI is 1 ÷ 3 or 33.33%. The illustrated trades cost an estimated 136,800 + 9,000 + 3,200 = 149,000 gold. Choose **Back to market** to restore your search.
+
+### Reading the ranking
+
+Waymark searches routes that return to the starting currency without revisiting an intermediate item. Each result uses the best affordable lot for that route. ROI is the amount gained divided by the amount actually spent. Leftover intermediate items have no assumed resale value. Waymark shows the top 150 positive routes. Narrow the results with **Pass through** to inspect a particular item.
+
+[GGG exchange history](https://www.pathofexile.com/developer/docs/reference#currencyexchange) gives the volume traded on each side of a pair for a completed hour. Waymark estimates both directions from those volumes and rounds receipts down to whole units. **5× volume** requires the hour to cover each proposed order at least five times. With this disabled, the full hour's volume is the limit. [poe.ninja](https://poe.ninja/docs/api) uses the same underlying history. **Within 20% of poe.ninja** requires a reference and excludes prices more than 20% away from that reference. If a GGG pair is missing, a highest-volume pair from poe.ninja can appear with **5× volume** off. Manual rates bypass both checks. The timestamps show the start of the GGG hour and when Waymark checked poe.ninja.
+
+Gold is separate from ROI by default. Waymark estimates fees from [PoE2DB](https://poe2db.tw/us/Currency_Exchange) for each item received. You can override the per-item fee when editing a rate. With **Include gold**, choose **ROI after gold** and enter how much gold one starting unit is worth to you. Waymark subtracts total gold divided by that value from the profit before dividing by the stake. **Per 100k gold** ranks gross profit per 100,000 gold. Both modes skip routes with missing fees.
+
 ## Practice a complete trade
 
 Press **F6** in PoE2 and select **Replay tour** beside **Trade log**. On desktop, open **Trading** and choose **Replay tour** in the sidebar. Replay also works after **Skip all tours** and leaves that preference in place.

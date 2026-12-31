@@ -46,6 +46,8 @@ Choose **Use last price check** on the Compare page or click **Compare** on an i
 
 ## Trading
 
+Open **Trading → Market Flip** to rank whole-unit exchange routes of up to four trades. Choose **Try example** for the three-Divine Masterwork Rune flip. [How to check a flip, edit rates and value gold](docs/trading.md#market-flip).
+
 For a practice run, press **F6 → Replay tour** beside **Trade log** in the Merchant sidebar, or choose **Trading → Replay tour** on desktop. Follow a sample sale, purchase and exchange through to Balance without changing your listings or records.
 
 Open **Trading** or press **F6** in PoE2 to show the merchant sidebar. With **Selling** open, hover a listing and tap **F7** to open its price editor or hold it to track the item. **Set** submits a new price in the original currency immediately. For another currency, click **Fill**, then **Switch**. Waymark checks one image of the open dropdown before accepting the orb. Verify the amount and currency, then confirm the listing in PoE2. Use **Buying** to record purchases and **Exchange** to scale and log orders. [Trading walkthrough and examples](docs/trading.md)
