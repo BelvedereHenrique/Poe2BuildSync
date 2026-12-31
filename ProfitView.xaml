@@ -244,6 +244,7 @@
                       </StackPanel>
                     </DockPanel>
                   </Border>
+                  <TextBlock x:Name="MatchHint" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="14,12,14,0" FontSize="13"/>
                   <StackPanel x:Name="AffixList" Margin="14,8,12,12"/>
                 </StackPanel>
               </Border>
@@ -253,6 +254,7 @@
               </DockPanel>
               <WrapPanel x:Name="Timeline"/>
               <TextBlock x:Name="HistoryHint" Style="{StaticResource Note}"/>
+              <TextBlock x:Name="Origin" Style="{StaticResource Note}" Margin="0,2,0,0"/>
             </StackPanel>
           </ScrollViewer>
         </Border>
@@ -265,16 +267,15 @@
                          Content="Gamble" Tag="Valuable hits" Click="Route_Click" Margin="2,0,0,0"
                          ToolTip="Chase valuable hits within budget. You can lose money on average."/>
           </UniformGrid>
-          <Border DockPanel.Dock="Top" x:Name="Advice" Background="#30281D" BorderThickness="3,0,0,0"
-                  BorderBrush="{StaticResource GoldBrush}" Padding="11,6" Margin="14,3,14,1">
+          <Border DockPanel.Dock="Top" x:Name="Advice" Background="{StaticResource FeatureBrush}" Padding="12,10" Margin="14,4,14,1">
             <DockPanel>
-              <Button DockPanel.Dock="Right" Content="Show" x:Name="UseAdvice" Click="UseAdvice_Click"
+              <Button DockPanel.Dock="Right" Content="Preview step" x:Name="UseAdvice" Click="UseAdvice_Click"
                       VerticalAlignment="Center" Margin="8,0,0,0" ToolTip="Go to the suggested craft"/>
               <StackPanel>
-                <TextBlock x:Name="AdviceLabel" FontSize="12" Foreground="{StaticResource GoldBrush}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                <TextBlock x:Name="AdviceTitle" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" MaxHeight="48"
+                <TextBlock x:Name="AdviceTitle" Style="{StaticResource Title}" MaxHeight="54"
                            TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
-                <TextBlock x:Name="AdviceOdds" FontSize="12" Visibility="Collapsed" TextWrapping="Wrap"/>
+                <TextBlock x:Name="AdviceOdds" FontSize="14" Margin="0,4,0,0" Visibility="Collapsed" TextWrapping="Wrap"/>
+                <TextBlock x:Name="AdviceLabel" FontSize="13" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
               </StackPanel>
             </DockPanel>
           </Border>
@@ -293,21 +294,23 @@
           </Border>
           <ScrollViewer x:Name="BenchScroll" VerticalScrollBarVisibility="Auto">
           <StackPanel Margin="20,12,18,10">
-            <TextBlock x:Name="Origin" Style="{StaticResource Note}" Margin="0,2,0,0"/>
-            <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="0,8,0,9">
+            <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="0,0,0,8">
               <StackPanel>
-                <TextBlock x:Name="Aim" Foreground="{StaticResource GoldBrush}" FontWeight="SemiBold"/>
-                <TextBlock x:Name="Suggestion" FontSize="18" FontWeight="SemiBold" Margin="0,8,0,4"/>
-                <TextBlock x:Name="Reason" Style="{StaticResource Note}"/>
-                <UniformGrid x:Name="Figures" Columns="3" Margin="0,2,0,0">
-                  <StackPanel><TextBlock Text="Avg. cost" Style="{StaticResource Note}"/><TextBlock x:Name="AvgCost" FontSize="18"/></StackPanel>
-                  <StackPanel><TextBlock Text="Avg. gain" Style="{StaticResource Note}"/><TextBlock x:Name="AvgGain" FontSize="18"/></StackPanel>
-                  <StackPanel><TextBlock Text="Loss risk" Style="{StaticResource Note}"/><TextBlock x:Name="Risk" FontSize="18"/></StackPanel>
-                </UniformGrid>
-                <Grid x:Name="RiskBar" Background="{StaticResource LineBrush}" Height="4" Margin="0,10,0,0">
-                  <Grid.ColumnDefinitions><ColumnDefinition x:Name="RiskFill"/><ColumnDefinition x:Name="RiskRest"/></Grid.ColumnDefinitions>
-                  <Border Background="{Binding Foreground,ElementName=Risk}"/>
-                </Grid>
+                <TextBlock x:Name="Aim" TextWrapping="Wrap" Foreground="{StaticResource GoldBrush}" FontWeight="SemiBold"/>
+                <TextBlock x:Name="ValueChange" Style="{StaticResource Note}" Margin="0,3,0,0"/>
+                <StackPanel x:Name="RollPreview">
+                  <TextBlock x:Name="Suggestion" FontSize="18" FontWeight="SemiBold" Margin="0,8,0,4"/>
+                  <TextBlock x:Name="Reason" Style="{StaticResource Note}"/>
+                  <UniformGrid x:Name="Figures" Columns="3" Margin="0,2,0,0">
+                    <StackPanel><TextBlock Text="Avg. cost" Style="{StaticResource Note}"/><TextBlock x:Name="AvgCost" FontSize="18"/></StackPanel>
+                    <StackPanel><TextBlock Text="Avg. gain" Style="{StaticResource Note}"/><TextBlock x:Name="AvgGain" FontSize="18"/></StackPanel>
+                    <StackPanel><TextBlock Text="Loss risk" Style="{StaticResource Note}"/><TextBlock x:Name="Risk" FontSize="18"/></StackPanel>
+                  </UniformGrid>
+                  <Grid x:Name="RiskBar" Background="{StaticResource LineBrush}" Height="4" Margin="0,10,0,0">
+                    <Grid.ColumnDefinitions><ColumnDefinition x:Name="RiskFill"/><ColumnDefinition x:Name="RiskRest"/></Grid.ColumnDefinitions>
+                    <Border Background="{Binding Foreground,ElementName=Risk}"/>
+                  </Grid>
+                </StackPanel>
               </StackPanel>
             </Border>
             <UniformGrid Columns="3" Margin="0,3,0,5" x:Name="Categories">
@@ -358,35 +361,49 @@
       <Grid x:Name="Workspace" Visibility="Collapsed">
         <Grid.ColumnDefinitions><ColumnDefinition Width="39*" MinWidth="280" MaxWidth="438"/><ColumnDefinition Width="61*"/></Grid.ColumnDefinitions>
         <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,1,0">
-          <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <ScrollViewer x:Name="InputScroll" VerticalScrollBarVisibility="Auto">
             <StackPanel x:Name="Inputs" Margin="14,12">
               <TextBlock x:Name="ItemName" Style="{StaticResource Title}"/>
               <TextBlock x:Name="BaseName" Style="{StaticResource Note}"/>
               <TextBlock x:Name="Slots" Foreground="{StaticResource GoldBrush}" Margin="0,0,0,9"/>
               <StackPanel x:Name="TargetGroup">
-                <TextBlock Text="Target modifier" FontWeight="SemiBold"/>
-                <ComboBox x:Name="Target" Style="{DynamicResource Picker}" SelectionChanged="Target_Changed" Margin="0,5,0,5"
-                          AutomationProperties.Name="Target modifier" ToolTip="{Binding SelectedItem,RelativeSource={RelativeSource Self}}"/>
-                <ComboBox x:Name="Tier" Style="{DynamicResource Picker}" SelectionChanged="FilterChanged" AutomationProperties.Name="Minimum target tier"/>
-                <CheckBox x:Name="AutoPick" Content="Choose by expected gain" Margin="0,9,0,3" Click="AutoPick_Click"
-                          ToolTip="Choose the best target for the active route. Selecting a modifier or tier yourself pins it."/>
-                <CheckBox x:Name="MoreResearch" Content="Check up to 2 extra targets" Margin="0,3,0,2"
-                          ToolTip="Next market check can run two more trade searches, including a lower tier if there are too few sellers."/>
+                <TextBlock Text="Which upgrade should I aim for?" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                <CheckBox x:Name="AutoPick" Content="Let Waymark choose" Margin="0,8,0,0" Click="AutoPick_Click"/>
+                <TextBlock x:Name="PickHint" Style="{StaticResource Note}" Margin="0,5,0,8"/>
+                <StackPanel x:Name="ManualGoal">
+                  <ComboBox x:Name="Target" Style="{DynamicResource Picker}" SelectionChanged="Target_Changed" Margin="0,5,0,5"
+                            AutomationProperties.Name="Target modifier" ToolTip="{Binding SelectedItem,RelativeSource={RelativeSource Self}}"/>
+                  <ComboBox x:Name="Tier" Style="{DynamicResource Picker}" SelectionChanged="FilterChanged" AutomationProperties.Name="Minimum target tier"/>
+                </StackPanel>
+                <TextBlock Text="Spending limit" FontWeight="SemiBold" Margin="0,16,0,6"/>
+                <DockPanel>
+                  <TextBox x:Name="Budget" DockPanel.Dock="Right" Width="94" Tag="No cap" AutomationProperties.Name="Optional maximum spend in Ex"/>
+                  <TextBlock Text="Budget in Ex" VerticalAlignment="Center"/>
+                </DockPanel>
                 <DockPanel Margin="0,8,0,0">
                   <ComboBox x:Name="RiskLimit" DockPanel.Dock="Right" Width="94" Style="{DynamicResource Picker}"
                             AutomationProperties.Name="Conservative maximum loss risk" ToolTip="Gamble can exceed this risk. Both routes respect the budget."/>
-                  <TextBlock Text="Conservative · Max loss risk" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                  <TextBlock Text="Max chance of losing money" VerticalAlignment="Center" TextWrapping="Wrap"/>
                 </DockPanel>
+                <TextBlock Style="{StaticResource Note}" Text="Only Conservative uses this risk limit."/>
               </StackPanel>
-              <TextBlock x:Name="ScopeLabel" FontWeight="SemiBold" Margin="0,15,0,4" Text="Comparable listings"/>
-              <Grid x:Name="Scope">
-                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="6"/><ColumnDefinition/><ColumnDefinition Width="6"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                <StackPanel><TextBlock Text="Min iLvl" FontSize="13"/><TextBox x:Name="MinLevel" MaxLength="3" AutomationProperties.Name="Minimum item level"/></StackPanel>
-                <StackPanel Grid.Column="2"><TextBlock Text="Max iLvl" FontSize="13"/><TextBox x:Name="MaxLevel" MaxLength="3" AutomationProperties.Name="Maximum item level"/></StackPanel>
-                <StackPanel Grid.Column="4"><TextBlock Text="Sellers" FontSize="13"/><TextBox x:Name="Sellers" MaxLength="2" Text="5" AutomationProperties.Name="Cheapest sellers" ToolTip="Use the cheapest 3 to 10 distinct sellers from each sample"/></StackPanel>
-              </Grid>
-              <TextBlock x:Name="RetainLabel" Style="{StaticResource Note}" Text="Match these rolls at or above the minimum"/>
+              <TextBlock x:Name="ScopeLabel" FontWeight="SemiBold" Margin="0,16,0,4" Text="Which listings should match?"/>
+              <TextBlock x:Name="RetainLabel" Style="{StaticResource Note}" Text="Require these rolls or better."/>
               <StackPanel x:Name="Anchors"/>
+              <Expander x:Name="SearchOptions" Header="Market search options" Margin="0,8,0,4">
+                <StackPanel>
+                  <Grid x:Name="Scope">
+                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="6"/><ColumnDefinition/><ColumnDefinition Width="6"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                    <StackPanel><TextBlock Text="Min iLvl" FontSize="13"/><TextBox x:Name="MinLevel" MaxLength="3" AutomationProperties.Name="Minimum item level"/></StackPanel>
+                    <StackPanel Grid.Column="2"><TextBlock Text="Max iLvl" FontSize="13"/><TextBox x:Name="MaxLevel" MaxLength="3" AutomationProperties.Name="Maximum item level"/></StackPanel>
+                    <StackPanel Grid.Column="4"><TextBlock Text="Sellers" FontSize="13"/><TextBox x:Name="Sellers" MaxLength="2" Text="5" AutomationProperties.Name="Cheapest sellers" ToolTip="Use the cheapest 3 to 10 distinct sellers from each sample"/></StackPanel>
+                  </Grid>
+                  <StackPanel x:Name="MoreOptions">
+                    <CheckBox x:Name="MoreResearch" Content="Search for more upgrades" Margin="0,10,0,3"/>
+                    <TextBlock Style="{StaticResource Note}" Text="The next price check can run up to two extra trade searches for other rolls or a lower tier."/>
+                  </StackPanel>
+                </StackPanel>
+              </Expander>
               <Expander x:Name="Materials" Header="Currency costs in Ex" Margin="0,12,0,4">
                 <StackPanel><TextBlock Style="{StaticResource Note}" x:Name="RateNote"/>
                   <StackPanel x:Name="CostRows"/>
@@ -404,31 +421,36 @@
               <Button x:Name="ResumeLatest" Visibility="Collapsed" Click="Resume_Click" Margin="0,0,8,8"
                       ToolTip="Open your last saved sandbox. Choose New item to browse all saved crafts."/>
             </WrapPanel>
-            <StackPanel x:Name="Values">
-              <TextBlock Text="Sale assumptions in Ex" FontWeight="SemiBold" Margin="0,0,0,6"/>
-              <UniformGrid Rows="1">
-                <StackPanel Margin="0,0,6,0"><TextBlock Text="Sell now" FontSize="13"/><TextBox x:Name="Sell" Tag="Auto" AutomationProperties.Name="Sell now in Ex"/></StackPanel>
-                <StackPanel Margin="0,0,6,0"><TextBlock Text="On hit" FontSize="13"/><TextBox x:Name="Hit" Tag="Auto" AutomationProperties.Name="Finished value in Ex"/></StackPanel>
-                <StackPanel Margin="0,0,6,0"><TextBlock Text="On miss" FontSize="13"/><TextBox x:Name="Miss" Text="0" AutomationProperties.Name="Resale after a miss in Ex"/></StackPanel>
-                <StackPanel><TextBlock Text="Budget" FontSize="13"/><TextBox x:Name="Budget" Tag="No cap" AutomationProperties.Name="Optional maximum spend in Ex"/></StackPanel>
-              </UniformGrid>
-              <TextBlock x:Name="PriceHint" Style="{StaticResource Note}"/>
-              <Expander x:Name="ScenarioOptions" Header="Special outcomes and search depth" Margin="0,2,0,6">
-                <StackPanel>
-                  <TextBlock Style="{StaticResource Note}" Text="Optional resale estimates in Ex. A blank Vaal outcome pays the usual hit or miss price. A lost comparison modifier defaults to On miss."/>
-                  <UniformGrid Columns="3">
-                    <StackPanel Margin="0,3,7,3"><TextBlock Text="Lost modifier" FontSize="13"/><TextBox x:Name="LostHit" Tag="On miss" ToolTip="Sale on hitting the target after losing a checked comparison modifier"/></StackPanel>
-                    <StackPanel Margin="0,3,7,3"><TextBlock Text="Vaal · unchanged" FontSize="13"/><TextBox x:Name="VaalUnchanged" Tag="Auto"/></StackPanel>
-                    <StackPanel Margin="0,3,7,3"><TextBlock Text="Vaal · reroll" FontSize="13"/><TextBox x:Name="VaalReroll" Tag="Auto"/></StackPanel>
-                    <StackPanel Margin="0,3,7,3"><TextBlock Text="Vaal · enchant" FontSize="13"/><TextBox x:Name="VaalEnchant" Tag="Auto"/></StackPanel>
-                    <StackPanel Margin="0,3,7,3"><TextBlock Text="Vaal · socket" FontSize="13"/><TextBox x:Name="VaalSocket" Tag="Auto"/></StackPanel>
-                    <StackPanel Margin="0,3,7,3"><TextBlock Text="Paid steps" FontSize="13"/><ComboBox x:Name="Depth" Style="{DynamicResource Picker}" ToolTip="Maximum paid steps. Reforging and taking a Well offer cost no extra steps."/></StackPanel>
-                  </UniformGrid>
-                </StackPanel>
-              </Expander>
-            </StackPanel>
-            <StackPanel x:Name="Comparison" Visibility="Collapsed" Margin="0,6,0,6"/>
-            <StackPanel x:Name="Decision" Margin="0,8,0,0"/>
+            <StackPanel x:Name="Decision" Margin="0,0,0,8"/>
+            <Expander x:Name="Comparisons" Header="Compare upgrades" Visibility="Collapsed" Margin="0,4">
+              <StackPanel x:Name="Comparison" Visibility="Collapsed" Margin="0,6,0,6"/>
+            </Expander>
+            <Expander x:Name="Values" Header="Edit estimated prices" Margin="0,4">
+              <StackPanel>
+                <UniformGrid Rows="1">
+                  <StackPanel Margin="0,0,6,0"><TextBlock Text="As is (Ex)" FontSize="13"/><TextBox x:Name="Sell" Tag="Auto" AutomationProperties.Name="Sell now in Ex"/></StackPanel>
+                  <StackPanel Margin="0,0,6,0"><TextBlock Text="If successful" FontSize="13"/><TextBox x:Name="Hit" Tag="Auto" AutomationProperties.Name="Finished value in Ex"/></StackPanel>
+                  <StackPanel Margin="0,0,6,0"><TextBlock Text="If it misses" FontSize="13"/><TextBox x:Name="Miss" Text="0" AutomationProperties.Name="Resale after a miss in Ex"/></StackPanel>
+                </UniformGrid>
+                <TextBlock x:Name="PriceHint" Style="{StaticResource Note}"/>
+                <Expander x:Name="ScenarioOptions" Header="Special outcomes and search depth" Margin="0,2,0,6">
+                  <StackPanel>
+                    <TextBlock Style="{StaticResource Note}" Text="Optional resale estimates in Ex. A blank Vaal outcome pays the usual hit or miss price. A lost comparison modifier defaults to On miss."/>
+                    <UniformGrid Columns="3">
+                      <StackPanel Margin="0,3,7,3"><TextBlock Text="Lost modifier" FontSize="13"/><TextBox x:Name="LostHit" Tag="On miss" ToolTip="Sale on hitting the target after losing a checked comparison modifier"/></StackPanel>
+                      <StackPanel Margin="0,3,7,3"><TextBlock Text="Vaal · unchanged" FontSize="13"/><TextBox x:Name="VaalUnchanged" Tag="Auto"/></StackPanel>
+                      <StackPanel Margin="0,3,7,3"><TextBlock Text="Vaal · reroll" FontSize="13"/><TextBox x:Name="VaalReroll" Tag="Auto"/></StackPanel>
+                      <StackPanel Margin="0,3,7,3"><TextBlock Text="Vaal · enchant" FontSize="13"/><TextBox x:Name="VaalEnchant" Tag="Auto"/></StackPanel>
+                      <StackPanel Margin="0,3,7,3"><TextBlock Text="Vaal · socket" FontSize="13"/><TextBox x:Name="VaalSocket" Tag="Auto"/></StackPanel>
+                      <StackPanel Margin="0,3,7,3"><TextBlock Text="Paid steps" FontSize="13"/><ComboBox x:Name="Depth" Style="{DynamicResource Picker}" ToolTip="Maximum paid steps. Reforging and taking a Well offer cost no extra steps."/></StackPanel>
+                    </UniformGrid>
+                  </StackPanel>
+                </Expander>
+              </StackPanel>
+            </Expander>
+            <Expander x:Name="Listings" Header="View market listings" Margin="0,4">
+              <StackPanel x:Name="Evidence"/>
+            </Expander>
             <Expander x:Name="Rolls" Header="Explore roll odds" Margin="0,8,0,0" Expanded="Rolls_Expanded">
               <StackPanel>
                 <ComboBox x:Name="Grade" Style="{DynamicResource Picker}" SelectionChanged="Grade_Changed" AutomationProperties.Name="Roll currency"/>
@@ -436,7 +458,6 @@
                 <StackPanel x:Name="PoolRows"/>
               </StackPanel>
             </Expander>
-            <StackPanel x:Name="Evidence"/>
             <Expander x:Name="Limits" Header="What the model covers" Margin="0,14,0,0" IsExpanded="True">
               <TextBlock Style="{StaticResource Note}" x:Name="Coverage"/>
             </Expander>

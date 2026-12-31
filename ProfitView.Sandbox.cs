@@ -100,7 +100,8 @@ public partial class ProfitView
         Workspace.Visibility=Show(!sandbox);
         Bench.Visibility=Show(sandbox);
         CompareTargets.Visibility=Show(sandbox && _ranked.Length>0 && _asks.Count>0);
-        SwitchMode.Content=sandbox ? "Advanced" : "Sandbox";
+        SwitchMode.Content=sandbox ? "Advanced" : "Back to guide";
+        if (!sandbox) { InputScroll.ScrollToTop(); ReportScroll.ScrollToTop(); }
         if (sandbox) {RefreshMaterials();UpdateForecast();}
         RefreshControls();
     }
@@ -194,6 +195,22 @@ public partial class ProfitView
             ToolTip=mod.Tier is int n ? $"Tier {n}   ·   T1 is the highest tier" : "Tier unavailable"
         };
         panel.Children.Add(rank);
+        if (!lost && _tree is { Cursor:<0 } && !_sample)
+        {
+            foreach (var filter in _filters.Where(f=>mod.Text.Split('\n').Contains(f.Filter.RolledText)))
+            {
+                var match=new System.Windows.Controls.CheckBox
+                {
+                    VerticalAlignment=VerticalAlignment.Center, Margin=new(6,0,0,0),
+                    ToolTip="Require this roll or better in trade listings. Adjust the minimum in Advanced."
+                };
+                AutomationProperties.SetName(match,"Match "+filter.Filter.Label);
+                match.SetBinding(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty,
+                    new System.Windows.Data.Binding("IsChecked"){Source=filter.Check,Mode=System.Windows.Data.BindingMode.TwoWay});
+                DockPanel.SetDock(match,Dock.Right);
+                panel.Children.Add(match);
+            }
+        }
         var state=mod.Fractured ? (mod.Crafted ? "Fractured · Crafted" : "Fractured") :
             mod.Desecrated ? "Desecrated" : mod.MarkFloor!=null ? "Marked" : mod.Crafted ? "Crafted" : null;
         if (state!=null)
@@ -302,7 +319,7 @@ public partial class ProfitView
         {
             ActionEffect.Foreground=Ink("MutedBrush");
             ActionEffect.Text=_tree?.Item.Corruption!=null ? "Use Undo to try a different outcome." :
-                Method.Items.Count>0 ? "Choose a currency to keep experimenting." : "No verified roll from this state.";
+                Method.Items.Count>0 ? "Select a currency to try it here. Your game item stays unchanged." : "No verified roll from this state.";
             return;
         }
         var method=option.Action;
@@ -366,8 +383,16 @@ public partial class ProfitView
         var active=Active(IsGamble);
         var goal=active?.Scenario.Target ?? Goal;
         var minimum=active?.Scenario.Minimum ?? Minimum;
-        Aim.Text=goal!=null ? "Target   ·   "+goal.Text.Replace("#",minimum?.ToString()) : "Explore a replacement";
+        string aim=active?.Report.Best==null ? "Upgrade checked" : "Aim for";
+        if (active==null) aim="Upgrade";
+        Aim.Text=goal!=null ? aim+"   "+goal.Text.Replace("#",minimum?.ToString()) : "Explore a replacement";
         var original=_tree.Cursor<0;
+        RollPreview.Visibility=Show(!original || Method.SelectedValue!=null);
+        ValueChange.Visibility=Show(active!=null && original);
+        if (active!=null)
+            ValueChange.Text=SaleValues(active.Scenario);
+        MatchHint.Visibility=Show(original && !_sample && _filters.Count>0);
+        MatchHint.Text=MatchSummary()+"  Tick rolls to match them on trade.";
         Figures.Visibility=RiskBar.Visibility=Show(SelectedPlan!=null);
         if (SelectedPlan?.Outcome is {} preview)
         {
@@ -428,7 +453,7 @@ public partial class ProfitView
         {
             var result=first.Outcome;
             Suggestion.Text="Preview   ·   "+first.Action;
-            var hint=special ? Reason.Text : $"Sell {DisplayCost(scenario.Sell)} Ex   ·   Hit {DisplayCost(scenario.Hit)}   ·   Miss {DisplayCost(scenario.Salvage)}";
+            var hint=special ? Reason.Text : $"Resale on a miss {DisplayCost(scenario.Salvage)} Ex";
             string length=_forecast.Depth==1 ? "One step" : $"Up to {_forecast.Depth} steps";
             var next=first.Branches.Select(b=>b.Next).Distinct().ToArray();
             if (!special && next is [var step] && step is not ("Stop" or "Sell at target"))
@@ -438,8 +463,8 @@ public partial class ProfitView
         else
         {
             var selected=Method.SelectedValue as CraftMethod;
-            Suggestion.Text=selected==null ? "Choose a craft to compare" : "Preview   ·   "+selected.Label;
-            Reason.Text=selected==null ? "Click the checked card again to clear it." :
+            Suggestion.Text=selected==null ? "" : "Preview   ·   "+selected.Label;
+            Reason.Text=selected==null ? "" :
                 _forecast==null ? "Check market or set prices in Advanced." :
                 Cost(selected)==null ? "Add the missing currency cost in Advanced." :
                 Cost(selected)>_scenario?.Budget ? "Above the spending limit." : "No complete outcome estimate for this item.";

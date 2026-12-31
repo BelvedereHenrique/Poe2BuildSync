@@ -533,10 +533,12 @@ public class ProfitTests
             Assert.Equal(2,made);
             // Same advanced copy passed from F8 → Profit. Use actual catalog
             // weights with offline trade responses to exercise both layouts.
+            int withSpeed=0;
             view.Search=(league,filters,_,_)=>
             {
-                var target=filters.LastOrDefault(f=>f.Group=="stat:explicit");
-                var listings=Enumerable.Range(1,5).Select(i=>new MarketListing(target==null?10:1000,"exalted",default,
+                if (filters.Any(f=>f.RolledText=="30% increased Movement Speed")) withSpeed++;
+                var target=filters.LastOrDefault(f=>f.Group=="stat:explicit" && f.RolledText!="30% increased Movement Speed");
+                var listings=Enumerable.Range(1,5).Select(i=>new MarketListing(target==null?0.66515006m:1m,"exalted",default,
                     "Test","Quickslip Shoes",80){Seller="seller"+i,FrameType=2,
                         Details=target==null ? TradeItemDetails.Empty : Matching(filters)}).ToArray();
                 return Task.FromResult(new MarketCheck(league,"","",5,listings,DateTimeOffset.UtcNow));
@@ -545,6 +547,36 @@ public class ProfitTests
             Assert.True(view.Bench.IsVisible,view.Notice.Text);
             Assert.True(view.Routes.IsVisible,view.Status.Text);
             Assert.True(view.Orbs.IsEnabled);
+            Assert.False(view.RollPreview.IsVisible);
+            Assert.Contains("Base only",view.MatchHint.Text);
+            Assert.Contains("0.335 Ex",view.AdviceOdds.Text);
+            Assert.Contains("1 Ex",view.AdviceOdds.Text);
+            shot("boots-guide");
+            Click(view.SwitchMode);
+            Assert.False(view.Values.IsExpanded);
+            Assert.False(view.Comparisons.IsExpanded);
+            Assert.False(view.Listings.IsExpanded);
+            Assert.False(view.ManualGoal.IsVisible);
+            Assert.True(view.PickHint.IsVisible);
+            shot("boots-advanced");
+            view.AutoPick.IsChecked=false;
+            view.AutoPick.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.CheckBox.ClickEvent));
+            pump();
+            Assert.True(view.ManualGoal.IsVisible);
+            Click(view.SwitchMode);
+            var matches=view.AffixList.Children.OfType<DockPanel>().SelectMany(row=>row.Children.OfType<CheckBox>()).ToArray();
+            Assert.Equal(3,matches.Length);
+            matches[0].IsChecked=true;
+            pump();
+            Assert.Contains("1 of 3",view.MatchHint.Text);
+            Assert.False(view.ValueChange.IsVisible);
+            Assert.False(view.UseAdvice.IsVisible);
+            Assert.Equal(0,withSpeed);
+            Complete(view.CheckMarket());
+            Assert.Equal(2,withSpeed);
+            Assert.True(view.ValueChange.IsVisible,view.Status.Text);
+            ChangeRoute(true);
+            Assert.True(view.UseAdvice.IsVisible,view.AdviceTitle.Text);
             view.Method.SelectedValue=BootActions.Exalt;
             pump();
             Assert.True(view.TryRoll.IsEnabled);
@@ -601,7 +633,7 @@ public class ProfitTests
         ChangeRoute(true);
         Assert.True(view.UseAdvice.IsVisible);
         Assert.Contains("profitable hit",view.AdviceOdds.Text);
-        Assert.Contains("Avg. -",view.AdviceLabel.Text);
+        Assert.Contains("Avg. profit -29.85 Ex",view.AdviceLabel.Text);
         shot("gamble-positive-hit");
         Click(view.UseAdvice);
         Click(view.TryRoll);

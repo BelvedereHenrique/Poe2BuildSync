@@ -94,6 +94,7 @@ public partial class ProfitView : UserControl
         Solve.Visibility=_base?.Pool!=null && !busy && Workspace.Visibility==Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
         Check.Visibility=!busy && _base?.Name.Length>0 && !_sample ? Visibility.Visible : Visibility.Collapsed;
         Check.Content=_base?.Pool==null ? "Price item" : "Check market";
+        AffixList.IsEnabled=!busy;
         Inspected.IsEnabled=LastInspection?.Invoke()!=null;
         CheckedItem.IsEnabled=LastCheck?.Invoke()!=null;
         RiskExample.IsEnabled=MagicExample.IsEnabled=Example.IsEnabled=Resume.IsEnabled=ImportBar.IsEnabled=Inputs.IsEnabled=Values.IsEnabled=!busy;
@@ -259,7 +260,12 @@ public partial class ProfitView : UserControl
             if (draft?.Gamble==true) GambleRoute.IsChecked=true;
             else ConservativeRoute.IsChecked=true;
             MoreResearch.IsChecked=false;
-            MoreResearch.Visibility=Show(!sample);
+            SearchOptions.Visibility=Show(!sample);
+            MoreOptions.Visibility=Show(basis.Pool!=null);
+            Comparisons.IsExpanded=SearchOptions.IsExpanded=Values.IsExpanded=false;
+            Listings.Visibility=Show(!sample);
+            Listings.IsExpanded=tree==null;
+            InputScroll.ScrollToTop();
             RiskLimit.SelectedItem=(draft?.RiskPercent ?? 50)+"%";
             if (RiskLimit.SelectedIndex<0) RiskLimit.SelectedItem="50%";
             Intro.Visibility=Visibility.Collapsed;
@@ -274,8 +280,7 @@ public partial class ProfitView : UserControl
                 $"{pool.Limit-pool.Prefixes} open prefix{(pool.Limit-pool.Prefixes==1?"":"es")}   ·   {pool.Limit-pool.Suffixes} open suffix{(pool.Limit-pool.Suffixes==1?"":"es")}";
             Recovery.Visibility=Show(tree==null);
             if (tree==null) LoadDrafts();
-            Notice.Text=sample ? "Offline example   ·   Illustrative odds and prices" :
-                pool==null ? basis.Note : $"Craft of Exile weights   ·   {_fetched.LocalDateTime:dd MMM HH:mm}   ·   Asking prices only";
+            Notice.Text=sample ? "Practice item   ·   Example prices" : pool==null ? basis.Note : "Check market to estimate this upgrade.";
             Values.Visibility=Materials.Visibility=TargetGroup.Visibility=Limits.Visibility=Rolls.Visibility=
                 pool==null ? Visibility.Collapsed : Visibility.Visible;
             Scope.Visibility=ScopeLabel.Visibility=sample ? Visibility.Collapsed : Visibility.Visible;
@@ -291,8 +296,8 @@ public partial class ProfitView : UserControl
             MaxLevel.Text="100"; Sellers.Text="5";
             Rolls.IsExpanded=false;
             PoolRows.Children.Clear();
-            PriceHint.Text=sample ? "Try changing On hit to 20 Ex, then recalculate. No trade requests are made." :
-                "Sell now uses the median ask. On hit uses the lower middle ask. Enter your own prices to override.";
+            PriceHint.Text=sample ? "Change prices and recalculate to see how the advice changes." :
+                "Enter your own prices in Ex, then recalculate. Check market replaces them with asking prices.";
             Sell.Text=sample ? "10" : "";
             Hit.Text=sample ? "70" : "";
             Miss.Text=sample ? "2" : "0";
@@ -422,7 +427,6 @@ public partial class ProfitView : UserControl
         Evidence.Children.Clear();
         _forecast=null;
         _scenario=null;
-        RefreshAdvice();
         Trials.Children.Clear();
         SaveDraft();
         if (!_sample)
@@ -432,7 +436,10 @@ public partial class ProfitView : UserControl
             try { Sell.Clear(); Hit.Clear(); }
             finally { _binding=false; }
         }
+        RefreshAdvice();
+        UpdateForecast();
         Status.Text=_sample ? "Recalculate with the new target." : "Filters changed. Check market again or enter your estimates.";
+        if (_base.Pool!=null) Notice.Text=Status.Text;
     }
     private void PriceChanged(object sender,RoutedEventArgs e)
     {
@@ -446,10 +453,12 @@ public partial class ProfitView : UserControl
         _forecast=null;
         _scenario=null;
         RefreshAdvice();
+        UpdateForecast();
         Trials.Children.Clear();
         if (!_sample) Origin.Text="Virtual rolls only   ·   Check your price assumptions";
         if (sender==Budget || sender==RiskLimit) SaveDraft();
         Decision.Children.Clear();
         Status.Text="Values changed. Recalculate to compare the paths.";
+        if (_base.Pool!=null) Notice.Text=Status.Text;
     }
 }

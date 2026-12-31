@@ -18,20 +18,32 @@ public partial class ProfitView
         if (!keepAsks) _asks.Clear();
         _routes=null;
         ResetBranchAdvice();
-        CompareTargets.Visibility=Comparison.Visibility=Visibility.Collapsed;
+        CompareTargets.Visibility=Comparisons.Visibility=Comparison.Visibility=Visibility.Collapsed;
         Comparison.Children.Clear();
     }
 
     private void CompareTargets_Click(object sender,RoutedEventArgs e)
     {
         Mode(false);
+        Comparisons.IsExpanded=true;
         ReportScroll.UpdateLayout();
-        Comparison.BringIntoView();
+        Comparisons.BringIntoView();
     }
 
     private void AutoPick_Click(object sender,RoutedEventArgs e)
     {
+        UpdateGoalControls();
+        SaveDraft();
         if (_ranked.Length>0 && _asks.Count>0) Present(SelectedTarget());
+    }
+
+    private void UpdateGoalControls()
+    {
+        var auto=AutoPick.IsChecked==true;
+        ManualGoal.Visibility=Show(!auto);
+        PickHint.Text=!auto ? "Choose a modifier and its minimum roll." : IsGamble
+            ? "Gamble favours valuable rolls, even if you lose money on average."
+            : "Conservative picks the best average profit after costs, within your risk limit.";
     }
 
     private SaleForecast SelectedTarget()=>AutoPick.IsChecked==true ? _ranked[0] :
@@ -86,12 +98,11 @@ public partial class ProfitView
     private void DrawComparisons(SaleForecast selected)
     {
         CompareTargets.Visibility=Show(Bench.Visibility==Visibility.Visible);
-        CompareTargets.Content=_ranked.Length==1 ? "Market evidence" : $"Compare {_ranked.Length} targets";
+        CompareTargets.Content=_ranked.Length==1 ? "Why this price?" : $"Compare {_ranked.Length} upgrades";
+        Comparisons.Header=_ranked.Length==1 ? "How we priced this upgrade" : $"Compare {_ranked.Length} upgrades";
         Comparison.Children.Clear();
-        Comparison.Visibility=Visibility.Visible;
-        var heading=Line(IsGamble ? "Gamble   ·   Starting targets" : "Conservative   ·   Starting targets","GoldBrush",16);
-        Comparison.Children.Add(heading);
-        Comparison.Children.Add(Line("First step   ·   Average gain vs selling now   ·   All prices in Ex","MutedBrush",12));
+        Comparisons.Visibility=Comparison.Visibility=Visibility.Visible;
+        Comparison.Children.Add(Line("Average profit from crafting instead of selling now","MutedBrush",13));
         foreach (var candidate in _ranked)
         {
             var ask=_asks.First(a=>candidate.Matches(a.Family,a.Tier.Low));
@@ -134,6 +145,6 @@ public partial class ProfitView
             };
             Comparison.Children.Add(button);
         }
-        Comparison.Children.Add(Line("Choose a row to keep that target. The forecast uses the lower middle asking price.","MutedBrush",12));
+        Comparison.Children.Add(Line("Choose an upgrade to focus on it in the guide. Prices use the lower middle asking price in Ex.","MutedBrush",13));
     }
 }

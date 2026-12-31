@@ -23,6 +23,26 @@ public partial class ProfitView
         $"Best hit {Money(outcome.BestHitNet)} Ex   ·   {Percent(outcome.Win)} chance of a profitable hit" :
         "No profitable hit at these prices";
 
+    private string MatchSummary()
+    {
+        int n=_filters.Count(f=>f.Check.IsChecked==true);
+        return n==0 ? "Base only. No rolls required." : $"{n} of {_filters.Count} rolls required.";
+    }
+
+    private static string SaleValues(SaleScenario s)=>
+        $"As is  {DisplayCost(s.Sell)} Ex     →     With upgrade  {DisplayCost(s.Hit)} Ex";
+
+    private static string SellReason(SaleReport report,SaleScenario price,SalePlan craft)
+    {
+        if (report.OverRisk) return $"Every profitable plan exceeds your {Percent(report.MaxLossRisk)} loss risk limit.";
+        var increase=price.Hit-price.Sell;
+        if (craft.Outcome.Hit>0 && craft.Outcome.Win==0 && increase>=0 && increase<craft.FirstCost)
+            return $"The upgrade adds {DisplayCost(increase)} Ex in estimated value. {craft.Action} costs {DisplayCost(craft.FirstCost)} Ex.";
+        if (craft.Outcome.Net<0)
+            return $"{craft.Action} loses {Money(-craft.Outcome.Net).TrimStart('+')} Ex on average compared with selling now.";
+        return "None of the crafts checked improves your average profit.";
+    }
+
     private void ResetBranchAdvice()
     {
         _branchWork?.Cancel();
@@ -73,6 +93,7 @@ public partial class ProfitView
         var ending=_tree?.Item.Corruption!=null ? "Corrupted   ·   End of path" : _branch?.Stop;
         var forecast=Active(IsGamble);
         var best=forecast?.Report.Best;
+        bool broad=!branch && !_sample && _asks.Count>0 && _filters.Count>0 && !_filters.Any(f=>f.Check.IsChecked==true);
         var free=branch && (_tree!.Item.Well!=null || _tree.Item.Mods.Any(m=>m.MarkFloor!=null));
         if (free) best??=forecast?.Report.Plans.FirstOrDefault(x=>x.FirstCost==0);
         _suggested=best?.Start;
@@ -87,24 +108,32 @@ public partial class ProfitView
             if (row.Report.Best is {} plan) return plan.Action;
             if (free) return "Finish this step";
             if (row.Report.Plans.Length==0) return "Check budget";
-            return gamble ? "No target hit" : "Sell now";
+            return gamble ? "No target hit" : broad ? "Skip this craft" : "Sell now";
         }
         ConservativeRoute.Tag=Caption(false);
         GambleRoute.Tag=Caption(true);
-        AutoPick.Content=IsGamble ? "Choose by potential upside" : "Choose by expected gain";
-        AdviceLabel.Text=branch ? "★  Waymark   ·   Current roll" : "★  Waymark suggests";
+        UpdateGoalControls();
+        AdviceLabel.Text=waiting ? "" : ending!=null ? "Undo to try another path." :
+            forecast==null ? "You can still try a currency below." :
+            forecast.Report.Plans.Length==0 ? "Check your budget and currency costs in Advanced." :
+            IsGamble ? "Try another upgrade in Advanced." : "Choose Gamble to explore higher-risk rolls.";
         AdviceTitle.Text=waiting ? "Evaluating this roll…" : ending ?? _suggested?.Label ??
             (free ? "Finish this step" : forecast==null ? "Check market for a recommendation" :
              forecast.Report.Plans.Length==0 ? "Check costs and budget" :
              IsGamble ? "No target hit within these limits" : "Sell now");
         AdviceOdds.Visibility=Show(best!=null || forecast!=null && !IsGamble && !free && forecast.Report.Plans.Length>0);
         AdviceOdds.Foreground=Ink("MutedBrush");
-        AdviceOdds.Text=forecast?.Report.OverRisk==true ? $"Profitable plans exceed {RiskPercent}% loss risk." :
-            "No craft improves average gain.";
+        AdviceOdds.Text=forecast?.Report.Plans.FirstOrDefault() is {} alternative ?
+            SellReason(forecast.Report,forecast.Scenario,alternative) : "";
+        if (broad && !waiting && ending==null && best==null && forecast?.Report.Plans.Length>0)
+        {
+            if (!IsGamble) AdviceTitle.Text="Skip this craft";
+            AdviceLabel.Text="For a closer estimate, tick a roll on the left and press Check market.";
+        }
         if (best?.Outcome is {} r)
         {
-            AdviceLabel.Text=$"★  Avg. {Money(r.Net)} Ex   ·   {Percent(r.Loss)} loss risk";
-            AdviceOdds.Text=IsGamble ? GambleSummary(r) : $"{Percent(r.Hit)} hit   ·   Avg. cost {r.Spend:0.##} Ex";
+            AdviceLabel.Text=$"Avg. profit {Money(r.Net)} Ex   ·   {Percent(r.Loss)} chance of loss";
+            AdviceOdds.Text=IsGamble ? GambleSummary(r) : $"{Percent(r.Hit)} chance of success   ·   {r.Spend:0.##} Ex average cost";
             AdviceOdds.Foreground=IsGamble && r.Win==0 ? Ink("DangerBrush") : RiskColor(r.Loss);
         }
         UseAdvice.Visibility=Show(_suggested!=null);

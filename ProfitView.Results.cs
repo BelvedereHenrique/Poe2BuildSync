@@ -154,11 +154,12 @@ public partial class ProfitView
         if (Sell.Text.Length==0 || Hit.Text.Length==0 && (_asks.Count==0 || AutoPick.IsChecked!=true))
         {
             bool unsupported=primary==null && Sell.Text.Length>0;
-            Status.Text=Sell.Text.Length>0 && _asks.Count>0 ? "Other targets have prices. Enable Choose by expected gain and recalculate." :
+            Status.Text=Sell.Text.Length>0 && _asks.Count>0 ? "Other upgrades have prices. Turn on Let Waymark choose and recalculate." :
                 unsupported ? "Target filter unavailable. Choose a different target or enter a price in Advanced." :
                 "Fewer than three comparable sellers. Broaden the filters or enter the missing price in Advanced.";
             AdviceTitle.Text=unsupported ? "Target filter unavailable" : "Too few comparable sellers";
-            AdviceLabel.Text="Waymark   ·   Check prices in Advanced";
+            AdviceLabel.Text="Open Advanced to change the upgrade or prices.";
+            Notice.Text=Status.Text;
             return;
         }
         await Calculate(token);
@@ -215,7 +216,7 @@ public partial class ProfitView
         };
         DockPanel.SetDock(open,Dock.Right);
         row.Children.Add(open);
-        string value=sample.Estimate is {} price ? Format(price)+" Ex" : "Too few sellers";
+        string value=sample.Estimate is {} price ? DisplayCost(price)+" Ex" : "Too few sellers";
         row.Children.Add(Line($"{label}   ·   {value}","GoldBrush",15));
         Evidence.Children.Add(row);
         Evidence.Children.Add(Line($"{sample.Check.Total:N0} matches   ·   {sample.Check.Listings.Length} fetched   ·   {sample.Prices.Length} sellers   ·   {sample.Check.Checked.LocalDateTime:HH:mm}","MutedBrush"));
@@ -244,36 +245,41 @@ public partial class ProfitView
         var first=best ?? report.Plans.FirstOrDefault();
         var summary=new StackPanel();
         string accent=best!=null && best.Outcome.Loss<.5 ? "SuccessBrush" : "GoldBrush";
-        var title=Line(best?.Action ?? (first==null || report.Gamble ? "No priced path to this target" : "Sell now"),accent,21);
+        Notice.Text=(_sample ? "Practice" : _asks.Count>0 ? "Asking prices" : "Your estimates")+
+            "   ·   Original item   ·   "+(report.Gamble ? "Gamble" : "Conservative");
+        var title=Line(best?.Action ?? (first==null || report.Gamble ? "No priced path to this upgrade" : "Skip this craft"),accent,21);
         title.FontFamily=(System.Windows.Media.FontFamily)FindResource("SerifFont");
         summary.Children.Add(title);
+        summary.Children.Add(Line((best==null ? "Upgrade checked   " : "Aim for   ")+scenario.Target.Text.Replace("#",scenario.Minimum.ToString()),"TextBrush",15));
+        summary.Children.Add(Line(SaleValues(scenario),"TextBrush",15));
+        if (first!=null && best==null && !report.Gamble)
+            summary.Children.Add(Line(SellReason(report,scenario,first),"TextBrush",14));
+        if (best!=null)
+            summary.Children.Add(Line($"First step {DisplayCost(best.FirstCost)} Ex   ·   {Money(best.Outcome.Net)} Ex average profit   ·   {Percent(best.Outcome.Loss)} chance of loss",
+                best.Outcome.Net<0 ? "DangerBrush" : "TextBrush",14));
+        if (report.Gamble && best!=null) summary.Children.Add(Line(GambleSummary(best.Outcome),"GoldBrush",13));
+        if (!_sample && _filters.Count>0 && _asks.Count>0)
+            summary.Children.Add(Line(MatchSummary(),scenario.Retained.Length==0 ? "PendingBrush" : "MutedBrush"));
+        if (first==null) summary.Children.Add(Line("Check your budget and currency costs."));
+        Decision.Children.Add(new Border {Background=Ink("PanelBrush"),Padding=new(14,10,12,10),Child=summary});
+        var detail=new StackPanel();
         if (first!=null)
         {
             var result=first.Outcome;
-            if (best==null) summary.Children.Add(Line($"Best craft tested   ·   {first.Action}","TextBrush"));
-            if (report.OverRisk) summary.Children.Add(Line($"Profitable plans exceed your {Percent(report.MaxLossRisk)} loss risk limit.","PendingBrush"));
-            summary.Children.Add(Line($"Average {Money(result.Net)} Ex vs selling   ·   {Percent(result.Hit)} hit   ·   {Percent(result.Loss)} loss risk",
+            detail.Children.Add(Line($"First step   ·   {first.Action}","TextBrush"));
+            detail.Children.Add(Line($"Average {Money(result.Net)} Ex vs selling   ·   {Percent(result.Hit)} hit   ·   {Percent(result.Loss)} loss risk",
                 result.Net<0 ? "DangerBrush" : accent,15));
-            if (report.Gamble && best!=null) summary.Children.Add(Line(GambleSummary(result),"GoldBrush"));
-            if (best!=null && result.Loss>=.5)
-                summary.Children.Add(Line("High risk. At least half the outcomes lose money compared with selling now.","PendingBrush"));
-            summary.Children.Add(Line($"First spend {first.FirstCost:0.####} Ex   ·   Average spend {result.Spend:0.####} Ex   ·   Worst result {Money(result.Worst)} Ex","MutedBrush"));
-            summary.Children.Add(Line($"Estimate   ·   Up to {report.Depth} paid steps"+(report.Limited ? "   ·   Search limit reached" : ""),"MutedBrush"));
-        }
-        else summary.Children.Add(Line("Check your spend cap and expand Currency costs to price missing materials."));
-        Decision.Children.Add(new Border {Background=Ink("PanelBrush"),BorderBrush=Ink(accent),
-            BorderThickness=new(3,0,0,0),Padding=new(12,7,9,7),Child=summary});
-        if (first!=null)
-        {
-            Decision.Children.Add(Line(best==null ? "If you craft anyway" : "After the first action","GoldBrush",15));
+            detail.Children.Add(Line($"First spend {first.FirstCost:0.####} Ex   ·   Average spend {result.Spend:0.####} Ex   ·   Worst result {Money(result.Worst)} Ex","MutedBrush"));
+            detail.Children.Add(Line($"Estimate   ·   Up to {report.Depth} paid steps"+(report.Limited ? "   ·   Search limit reached" : ""),"MutedBrush"));
+            Decision.Children.Add(new Expander {Header="What happens after the first step?",Content=detail,Margin=new(0,12,0,0)});
             foreach (var group in first.Branches.GroupBy(b=>b.Roll))
             {
                 if (group.Count()==1)
                 {
                     var b=group.Single();
-                    Decision.Children.Add(Line($"{Percent(b.Chance)}   {b.Roll}   →   {b.Next}"));
+                    detail.Children.Add(Line($"{Percent(b.Chance)}   {b.Roll}   →   {b.Next}"));
                 }
-                else Decision.Children.Add(Line($"{Percent(group.Sum(b=>b.Chance))}   {group.Key}   →   Recheck the new item. The next step depends on the modifier."));
+                else detail.Children.Add(Line($"{Percent(group.Sum(b=>b.Chance))}   {group.Key}   →   Recheck the new item. The next step depends on the modifier."));
             }
             var alternatives=new StackPanel();
             foreach (var plan in report.Plans)
@@ -283,15 +289,15 @@ public partial class ProfitView
                 alternatives.Children.Add(Line($"{Money(m.Net)} Ex   ·   {Percent(m.Hit)} hit   ·   {Percent(m.Loss)} loss risk   ·   {m.Spend:0.####} Ex avg. spend","MutedBrush"));
             }
             if (report.Plans.Length>1)
-                Decision.Children.Add(new Expander {Header=$"Compare {report.Plans.Length} starting actions", Content=alternatives});
+                Decision.Children.Add(new Expander {Header=$"Compare {report.Plans.Length} ways to start", Content=alternatives,Margin=new(0,8,0,0)});
         }
         var extra=report.Missing.Length>0 ? $"Missing costs   ·   {string.Join(", ",report.Missing)}" : "";
-        if (!_sample) Coverage.Text=Model+"\n\n"+extra;
+        if (!_sample) Coverage.Text=$"Craft of Exile weights   ·   {_fetched.LocalDateTime:dd MMM HH:mm}\n"+Model+"\n\n"+extra;
         string counts=report.Missing.Length==0 ? "" : $"   ·   {report.Missing.Length} missing costs";
         if (report.Limited) counts+=$"   ·   Compared {report.Depth} of {scenario.Depth} steps";
         if (report.OverBudget>0) counts+=$"   ·   {report.OverBudget} above cap";
         Status.Text=(_sample ? "Example only" : _asks.Count>0 ? "Based on asking prices" : "Based on the entered prices")+"   ·   "+report.Plans.Length+
-            (report.Plans.Length==1 ? " priced start" : " priced starts")+counts;
+            (report.Plans.Length==1 ? " craft priced" : " crafts priced")+counts;
     }
 
     private void Grade_Changed(object sender,SelectionChangedEventArgs e)
