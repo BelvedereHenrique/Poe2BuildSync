@@ -1,3 +1,5 @@
+using Poe2BuildSync.Crafting;
+
 namespace Poe2BuildSync.Trading;
 
 internal enum FlipSource { Ggg, Ninja, Manual, Example }
@@ -5,7 +7,7 @@ internal enum FlipSource { Ggg, Ninja, Manual, Example }
 // Give/Get specify the exchange ratio. Volume is in input units and can come
 // from a different hour than the more conservative of the two ratios.
 internal sealed record FlipRate(string From, string To, long Give, long Get, FlipSource Source,
-    long? GoldPerUnit=null, decimal? Reference=null,long? Volume=null,string? Rejection=null)
+    long? GoldPerUnit=null, decimal? Reference=null,long? Volume=null,string? Rejection=null,PairRatio? Worst=null)
 {
     internal bool Lot => Source is FlipSource.Manual or FlipSource.Example;
     internal bool Outlier => Reference is >0 && Math.Abs((decimal)Get/Give-Reference.Value)>Reference.Value*0.2m;
@@ -20,16 +22,20 @@ internal sealed record FlipRate(string From, string To, long Give, long Get, Fli
     // Symmetric in both exchange directions (one rate exceeds 1.5 times the other).
     internal static bool Disagree(decimal x,decimal y) => Math.Max(x,y)>1.5m*Math.Min(x,y);
 
-    internal long Receive(long available,int turnover)
+    internal PairRatio Price(bool cautious) => cautious && !Lot && Worst is {} w ? w : new(Give,Get);
+
+    internal long Receive(long available,int turnover,bool cautious=false)
     {
         long input=Math.Min(available,Limit(turnover));
-        Int128 output=Lot ? (Int128)(input/Give)*Get : (Int128)input*Get/Give;
+        var (give,get)=Price(cautious);
+        Int128 output=Lot ? (Int128)(input/give)*get : (Int128)input*get/give;
         return output>long.MaxValue ? 0 : (long)output;
     }
 
-    internal long Needed(long receive)
+    internal long Needed(long receive,bool cautious=false)
     {
-        Int128 input=Lot ? (((Int128)receive+Get-1)/Get)*Give : ((Int128)receive*Give+Get-1)/Get;
+        var (give,get)=Price(cautious);
+        Int128 input=Lot ? (((Int128)receive+get-1)/get)*give : ((Int128)receive*give+get-1)/get;
         return checked((long)input);
     }
 }
@@ -37,9 +43,10 @@ internal sealed record FlipRate(string From, string To, long Give, long Get, Fli
 internal sealed record FlipLeg(FlipRate Rate,long Give,long Get,long Spare)
 {
     internal decimal? Gold => (decimal?)Rate.GoldPerUnit*Get;
+    internal long Available => Give+Spare;
 }
 
-internal sealed record FlipRoute(FlipLeg[] Legs, decimal Score)
+internal sealed record FlipRoute(FlipLeg[] Legs, decimal Score,bool NeedsCheck=false)
 {
     internal long Cost => Legs[0].Give;
     internal long Return => Legs[^1].Get;
@@ -50,7 +57,8 @@ internal sealed record FlipRoute(FlipLeg[] Legs, decimal Score)
 
 internal sealed record FlipQuery(string Start,long Budget,int Trades=4,string? Via=null,
     int Turnover=1, long? GoldValue=null,bool CrossCheck=false,bool PerGold=false);
-internal sealed record FlipResults(FlipRoute[] Routes,int Profitable,int UnknownFees,int Checked);
+internal sealed record FlipResults(FlipRoute[] Routes,int Profitable,int UnknownFees,int Checked,
+    FlipRoute[] Watch,int ToCheck);
 
 internal static class MarketFlip
 {
@@ -67,13 +75,12 @@ internal static class MarketFlip
             (!query.CrossCheck || r.Lot || r.Reference!=null && !r.Outlier)).ToArray();
         var next=all.Where(r=>r.To!=query.Start).ToLookup(r=>r.From);
         var closing=all.Where(r=>r.To==query.Start).ToDictionary(r=>r.From);
-        var top=new PriorityQueue<FlipRoute,(decimal Score,long Profit,int Shorter,int Order)>();
+        var ranked=new Ranking();
+        var watch=new Ranking();
         var path=new FlipRate[4];
-        int profitable=0,unknown=0,examined=0;
+        int unknown=0,examined=0;
         Walk(query.Start,0,query.Budget,query.Via==null);
-        var sorted=new FlipRoute[top.Count];
-        for (int i=sorted.Length-1;i>=0;i--) sorted[i]=top.Dequeue();
-        return new(sorted,profitable,unknown,examined);
+        return new(ranked.Sorted(),ranked.Total,unknown,examined,watch.Sorted(),watch.Total);
 
         void Walk(string unit,int depth,long amount,bool through)
         {
@@ -95,8 +102,6 @@ internal static class MarketFlip
             }
         }
 
-        // For each attainable return, walk backward to the minimum inputs.
-        // An exact proportional fill reaches the continuous upper bound.
         void Evaluate(int count,long end)
         {
             examined++;
@@ -104,6 +109,26 @@ internal static class MarketFlip
             double bound=1;
             for (int i=0;i<count;i++) bound*= (double)path[i].Get/path[i].Give;
             if (bound<1-1e-12) return;
+            // Re-optimize the entire cycle at the less favorable endpoints.
+            // The winning lot, leftover amounts and gold can all change.
+            long stressed=query.Budget;
+            double stressedBound=1;
+            for (int i=0;i<count;i++)
+            {
+                var rate=path[i];
+                if ((query.GoldValue!=null || query.PerGold) && rate.GoldPerUnit==null) { unknown++; return; }
+                var (give,get)=rate.Price(true);
+                stressedBound*=(double)get/give;
+                stressed=rate.Lot || rate.Worst!=null ? rate.Receive(stressed,query.Turnover,true) : 0;
+            }
+            if (stressed>1 && stressedBound>=1-1e-12 && Optimize(count,stressed,true,ranked)) return;
+            Optimize(count,end,false,watch);
+        }
+
+        // For each attainable return, walk backward to the minimum inputs.
+        // An exact proportional fill reaches the continuous upper bound.
+        bool Optimize(int count,long end,bool cautious,Ranking top)
+        {
             Span<long> inputs=stackalloc long[4],outputs=stackalloc long[4];
             decimal best=0;
             long profit=0;
@@ -113,7 +138,7 @@ internal static class MarketFlip
             {
                 if ((iterations++ & 255)==0) token.ThrowIfCancellationRequested();
                 long cost=end;
-                for(int i=count-1;i>=0;i--) inputs[i]=cost=path[i].Needed(cost);
+                for(int i=count-1;i>=0;i--) inputs[i]=cost=path[i].Needed(cost,cautious);
                 if (cost==0) break;
                 long value=cost;
                 decimal gold=0;
@@ -121,10 +146,10 @@ internal static class MarketFlip
                 for(int i=0;i<count;i++)
                 {
                     var r=path[i];
-                    if ((query.GoldValue!=null || query.PerGold) && r.GoldPerUnit==null) { unknown++; return; }
-                    outputs[i]=r.Receive(inputs[i],query.Turnover);
+                    var (give,get)=r.Price(cautious);
+                    outputs[i]=r.Receive(inputs[i],query.Turnover,cautious);
                     gold+=(decimal)outputs[i]*(r.GoldPerUnit??0);
-                    exact &= inputs[i]==value && (Int128)inputs[i]*r.Get==(Int128)outputs[i]*r.Give;
+                    exact &= inputs[i]==value && (Int128)inputs[i]*get==(Int128)outputs[i]*give;
                     value=outputs[i];
                 }
                 var net=(decimal)end-cost-(query.GoldValue is long unit ? gold/unit : 0);
@@ -134,12 +159,12 @@ internal static class MarketFlip
                     best=score;
                     profit=end-cost;
                     route=null;
-                    if (top.Count<DisplayLimit || (best,profit,-count).CompareTo(Priority())>0)
+                    if (top.WouldShow(best,profit,count))
                     {
                         var legs=new FlipLeg[count];
                         for(int i=0;i<count;i++)
                             legs[i]=new(path[i],inputs[i],outputs[i],i==0 ? 0 : outputs[i-1]-inputs[i]);
-                        route=new(legs,best);
+                        route=new(legs,best,!cautious);
                     }
                 }
                 if (exact) break;
@@ -149,19 +174,39 @@ internal static class MarketFlip
                 // can win since the last fee is proportional to the payout.
                 int pivot=query.GoldValue==null && !query.PerGold ? 0 : count-2;
                 end=inputs[pivot]-1;
-                for(int i=pivot;i<count;i++) end=path[i].Receive(end,query.Turnover);
+                for(int i=pivot;i<count;i++) end=path[i].Receive(end,query.Turnover,cautious);
             }
-            if (best<=0) return;
-            profitable++;
-            if (route==null) return;
-            top.Enqueue(route,(best,profit,-count,-examined));
-            if (top.Count>DisplayLimit) top.Dequeue();
+            if (best<=0) return false;
+            top.Add(route);
+            return true;
+        }
+    }
+
+    private sealed class Ranking
+    {
+        private readonly PriorityQueue<FlipRoute,(decimal Score,long Profit,int Shorter,int Order)> _top=new();
+        internal int Total { get; private set; }
+
+        internal bool WouldShow(decimal score,long profit,int length)
+        {
+            if (_top.Count<DisplayLimit) return true;
+            _top.TryPeek(out _,out var p);
+            return (score,profit,-length).CompareTo((p.Score,p.Profit,p.Shorter))>0;
         }
 
-        (decimal,long,int) Priority()
+        internal void Add(FlipRoute? route)
         {
-            top.TryPeek(out _,out var p);
-            return (p.Score,p.Profit,p.Shorter);
+            Total++;
+            if (route==null) return;
+            _top.Enqueue(route,(route.Score,route.Profit,-route.Legs.Length,-Total));
+            if (_top.Count>DisplayLimit) _top.Dequeue();
+        }
+
+        internal FlipRoute[] Sorted()
+        {
+            var sorted=new FlipRoute[_top.Count];
+            for (int i=sorted.Length-1;i>=0;i--) sorted[i]=_top.Dequeue();
+            return sorted;
         }
     }
 }

@@ -88,7 +88,10 @@ internal sealed record FlipMarket(long? Hour,PairVolume[] Trades,NinjaPrice[] Pr
             // Choose the lower output separately in each direction. Simply
             // inverting the more conservative forward rate inflates the reverse.
             var lower=now<=before ? current : prior;
-            map[pair]=lower with {Volume=Math.Min(current.Give,prior.Give),Rejection=reason};
+            map[pair]=lower with {
+                Volume=Math.Min(current.Give,prior.Give),Rejection=reason,
+                Worst=current.Worst is {} a && prior.Worst is {} b ? PairRatio.Lower(a,b) : null
+            };
         }
         // A poe.ninja-only price is useful in the editor, but has no hour-by-hour
         // pair volumes to substantiate an automatic recommendation.
@@ -118,15 +121,19 @@ internal sealed record FlipMarket(long? Hour,PairVolume[] Trades,NinjaPrice[] Pr
         foreach (var p in pairs)
         {
             if(p.UnitsA<=0 || p.UnitsB<=0 || p.A==p.B) continue;
-            Add(p.A,p.B,p.UnitsA,p.UnitsB);
-            Add(p.B,p.A,p.UnitsB,p.UnitsA);
+            Add(p.A,p.B,p.UnitsA,p.UnitsB,p.Low,p.High);
+            Add(p.B,p.A,p.UnitsB,p.UnitsA,p.Low?.Reverse,p.High?.Reverse);
         }
         return rates;
 
-        void Add(string from,string to,long give,long get)
+        void Add(string from,string to,long give,long get,PairRatio? low,PairRatio? high)
         {
             var key=(from,to);
-            if (!rates.TryAdd(key,new(from,to,give,get,FlipSource.Ggg)))
+            // Endpoints are paired quantities. Compare outputs per input in the
+            // requested direction, including the average if it falls outside.
+            PairRatio? worst=low is {} x && high is {} y ?
+                PairRatio.Lower(new(give,get),PairRatio.Lower(x,y)) : null;
+            if (!rates.TryAdd(key,new(from,to,give,get,FlipSource.Ggg,Worst:worst)))
                 rates[key]=rates[key] with {Rejection="Ambiguous currency pair"};
         }
     }

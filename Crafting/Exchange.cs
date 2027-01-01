@@ -6,7 +6,18 @@ namespace Poe2BuildSync.Crafting;
 
 internal sealed record LabSettings(string League = "", decimal? Budget = null, string Unit = "Divine Orb",
     string Display = "Divine Orb", decimal? BaseCost = null);
-internal sealed record PairVolume(string A, string B, long UnitsA, long UnitsB);
+internal readonly record struct PairRatio(long A,long B)
+{
+    internal PairRatio Reverse => new(B,A);
+    internal static PairRatio Lower(PairRatio x,PairRatio y) =>
+        (Int128)x.B*y.A <= (Int128)y.B*x.A ? x : y;
+}
+internal sealed record PairVolume(string A, string B, long UnitsA, long UnitsB)
+{
+    // Market Flip reads the limits only from the two in-memory all-pairs snapshots.
+    [System.Text.Json.Serialization.JsonIgnore] public PairRatio? Low { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore] public PairRatio? High { get; init; }
+}
 internal sealed record ExchangeHour(long Hour, Dictionary<string, List<PairVolume>> Markets)
 {
     internal static readonly string[] Units = ["Divine Orb", "Exalted Orb", "Chaos Orb"];
@@ -60,7 +71,16 @@ internal sealed record ExchangeHour(long Hour, Dictionary<string, List<PairVolum
                 !x.TryGetUInt32(out var left) || !y.TryGetUInt32(out var right) ||
                 m.GetProperty("league").GetString() is not string league) continue;
             if (!markets.TryGetValue(league, out var list)) markets[league] = list = [];
-            list.Add(new(first, second, left, right));
+            list.Add(new(first, second, left, right) {
+                Low=allPairs ? Ratio("lowest_ratio") : null,
+                High=allPairs ? Ratio("highest_ratio") : null
+            });
+
+            PairRatio? Ratio(string key) =>
+                m.TryGetProperty(key,out var r) && r.ValueKind==JsonValueKind.Object &&
+                r.TryGetProperty(a,out var u) && u.ValueKind==JsonValueKind.Number && u.TryGetUInt32(out var give) && give>0 &&
+                r.TryGetProperty(b,out var v) && v.ValueKind==JsonValueKind.Number && v.TryGetUInt32(out var get) && get>0
+                ? new(give,get) : null;
         }
         if (markets.Count == 0) throw new InvalidDataException("No recognized markets in this hour.");
         return new(hour, markets);

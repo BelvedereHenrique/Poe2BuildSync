@@ -7,17 +7,24 @@ Open **Trading** in the sidebar or the overlay. To use the wheel, assign Trading
 Open **Trading → Market Flip** or use **F6 → Exchange → Market Flip** in PoE2. The feature reads public exchange data. You place each order yourself.
 
 1. Pick your starting currency and the maximum whole amount you can spend. Choose two to four trades. Leave **Pass through** on **Any currency** to check every intermediate item with a usable rate.
-2. Select a result. Read the **Give** and **Get** amounts from top to bottom. Check the offers on all legs in PoE2 before placing the first order. Past trades can be very different from current prices.
-3. If an offer differs, choose **Edit** beside the step. Enter the two whole amounts for one lot, then **Apply rate**. Waymark recalculates immediately. **Edit rates** also adds a missing pair. A change applies to one direction, in multiples of the entered lot. To check a two-trade round trip, enter a real offer for each direction.
+2. Select a result. Check all the offers in PoE2 before placing the first order. **Give** and **Get** show the planned trades. On amber **Check prices** rows, compare **Spend up to** and **Need** with the amount you can get in the game.
+3. Choose **Enter rate** beside a step. Copy **I want** and **I have** from Currency Exchange for one whole lot, then **Apply rate**. Waymark recalculates immediately. **Edit** changes an entered offer. **Edit rates** also adds a missing pair. A change applies to one direction, in multiples of the entered lot. To check a two-trade round trip, enter a real offer for each direction.
 4. **Refresh** keeps your edits. Remove one under **Edit rates** to restore the feed. Switching league, profile or restarting clears the session rates.
 
 **Try example** temporarily uses just three sample offers. Spend 3 Divine Orbs for 1,140 Exalted Orbs, exchange those for 6 Masterwork Runes, then sell the runes for 4 Divine Orbs. Profit is 1 Divine Orb and ROI is 1 ÷ 3 or 33.33%. The illustrated trades cost an estimated 136,800 + 9,000 + 3,200 = 149,000 gold. Choose **Back to market** to restore your search.
 
 ### Reading the ranking
 
-Waymark searches routes that return to the starting currency without revisiting an intermediate item. Each result uses the best affordable lot for that route. ROI is the amount gained divided by the amount actually spent. Leftover intermediate items have no assumed resale value. Waymark shows the top 150 positive routes. Narrow the results with **Pass through** to inspect a particular item.
+Waymark searches routes that return to the starting currency without revisiting an intermediate item. Each result uses the best affordable lot for that route. ROI is the amount gained divided by the amount actually spent. Leftover intermediate items have no assumed resale value. Narrow the results with **Pass through** to inspect a particular item.
 
-Automatic suggestions require the same pair in the two most recent completed hours of [GGG exchange history](https://www.pathofexile.com/developer/docs/reference#currencyexchange) for your league. Waymark estimates what you would receive using the lower of the two hourly rates in each direction and rounds down to whole units. A pair that traded only one unit on either side in either hour is excluded.
+Automatic suggestions require the same pair in the two most recent completed hours of [GGG exchange history](https://www.pathofexile.com/developer/docs/reference#currencyexchange) for your league. Waymark compares the two hourly averages in the direction you trade and uses the one that gives you fewer items. A pair that traded only one unit on either side in either hour is excluded. Waymark displays up to 150 results in each group, sorted by your chosen measure.
+
+- **Ranked** routes still earn a profit when Waymark recalculates the entire route at the least favorable of the two averages and the four recorded price limits for every automatic step. Your own rates stay fixed. These historical prices can include isolated trades. Check the current offers in game.
+- **Check prices** means the averages looked profitable, but the route lost that profit at less favorable prices or a price range was missing. **If filled** shows the potential return only if you get the required offers. Each warning tests one step assuming you received the planned amount from the preceding trade.
+
+For example, after receiving 972 Exalted Orbs, you need 91 Essences of the Abyss for the next trade. At 15 Exalted Orbs each, they cost 1,365. You can buy only 64. Choose **Enter rate** on that step. Set **I want** to 1 Essence of the Abyss and **I have** to 15 Exalted Orbs. The editor shows **393 Ex short** before you apply the rate. Entering 91 and 1,365 gives the same shortfall here, but limits future trades to multiples of 91 essences.
+
+### Filters and costs
 
 - **5× volume** requires both hours to cover at least five orders of the proposed size. With this disabled both hours must still cover two orders. The volume beside a step uses the quieter hour.
 - **Within 20% of poe.ninja** requires the estimated rate to be within 20% of its [poe.ninja](https://poe.ninja/docs/api) reference. Turning it off allows missing references and a wider range. Waymark always skips a pair if one hourly rate exceeds 1.5 times the other, or if either rate and its available reference differ by a factor above 1.5. These thresholds are Waymark estimates. Both services use historical trades.

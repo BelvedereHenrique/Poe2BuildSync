@@ -78,7 +78,7 @@
       <CheckBox x:Name="Liquid" IsChecked="True" Content="5× volume" Margin="0,0,15,0" VerticalAlignment="Center"
           ToolTip="Require 5× the order size in each of two hours. Turning this off still requires 2×. Manual rates are exempt."/>
       <CheckBox x:Name="Screen" IsChecked="True" Content="Within 20% of poe.ninja" Margin="0,0,16,0" VerticalAlignment="Center"
-          ToolTip="Require a reference within 20% of the estimated rate. Even when off, Waymark excludes rates more than 1.5× apart. Manual rates are exempt."/>
+          ToolTip="Check each pair’s lower hourly average against poe.ninja. This doesn’t limit the whole route to 20%. Manual rates are exempt."/>
       <CheckBox x:Name="IncludeGold" Content="Include gold" Margin="0,0,9,0" VerticalAlignment="Center"
           ToolTip="Use estimated fees per item received. Exclude routes with unknown fees."/>
       <WrapPanel x:Name="GoldSettings" Visibility="Collapsed">
@@ -107,7 +107,7 @@
               <DataTemplate>
                 <StackPanel>
                   <DockPanel>
-                    <TextBlock DockPanel.Dock="Right" Foreground="{StaticResource SuccessBrush}" FontWeight="SemiBold" FontSize="16" Text="{Binding Rank}" Margin="8,0,0,0"/>
+                    <TextBlock DockPanel.Dock="Right" Foreground="{Binding RankTone}" FontWeight="SemiBold" FontSize="16" Text="{Binding Rank}" Margin="8,0,0,0"/>
                     <TextBlock Text="{Binding Payout}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" FontSize="16"/>
                   </DockPanel>
                   <TextBlock Text="{Binding Path}" TextWrapping="Wrap" Margin="0,2,0,3"/>
@@ -135,17 +135,18 @@
                 <Button x:Name="CloseEditor" Content="Back to route" DockPanel.Dock="Right" Padding="10,4"/>
                 <TextBlock Text="Your exchange rate" Style="{StaticResource Head}"/>
               </DockPanel>
-              <TextBlock Text="Enter one whole lot. Only this direction changes." Style="{StaticResource Note}" Margin="0,5,0,13"/>
-              <TextBlock Text="I give" Style="{StaticResource Note}"/>
+              <TextBlock Text="Copy one whole lot from PoE2. Only this direction changes." Style="{StaticResource Note}" Margin="0,5,0,13"/>
+              <TextBlock Text="I want" Style="{StaticResource Note}"/>
               <DockPanel Margin="0,4,0,8">
-                <TextBox x:Name="Give" Width="98" Margin="0,0,8,0" AutomationProperties.Name="Amount given"/>
-                <ComboBox x:Name="From" AutomationProperties.Name="Give currency"/>
+                <TextBox x:Name="Get" Width="98" Margin="0,0,8,0" AutomationProperties.Name="Amount I want"/>
+                <ComboBox x:Name="To" AutomationProperties.Name="Currency I want"/>
               </DockPanel>
-              <TextBlock Text="I receive" Style="{StaticResource Note}"/>
+              <TextBlock Text="I have" Style="{StaticResource Note}"/>
               <DockPanel Margin="0,4,0,8">
-                <TextBox x:Name="Get" Width="98" Margin="0,0,8,0" AutomationProperties.Name="Amount received"/>
-                <ComboBox x:Name="To" AutomationProperties.Name="Receive currency"/>
+                <TextBox x:Name="Give" Width="98" Margin="0,0,8,0" AutomationProperties.Name="Amount I have"/>
+                <ComboBox x:Name="From" AutomationProperties.Name="Currency I have"/>
               </DockPanel>
+              <TextBlock x:Name="LotCheck" Style="{StaticResource Note}" Visibility="Collapsed" Margin="0,0,0,5" AutomationProperties.LiveSetting="Polite"/>
               <TextBlock x:Name="Reference" Style="{StaticResource Note}" Margin="0,0,0,10"/>
               <TextBlock x:Name="FeeLabel" Style="{StaticResource Note}"/>
               <WrapPanel Margin="0,5,0,8">

@@ -7,6 +7,8 @@ namespace Poe2BuildSync;
 
 public partial class MarketFlipView
 {
+    private FlipLeg? _checking;
+
     private void ToggleExample()
     {
         _download?.Cancel();
@@ -29,6 +31,7 @@ public partial class MarketFlipView
 
     private void CloseRates()
     {
+        _checking=null;
         Editor.Visibility=Visibility.Collapsed;
         Detail.Visibility=Visibility.Visible;
     }
@@ -45,18 +48,22 @@ public partial class MarketFlipView
         PairChanged();
         if (leg!=null && !leg.Rate.Lot)
         {
-            Give.Text=leg.Give.ToString();
+            // Leave payment blank so Apply cannot mistake an estimate for a checked quote.
+            _checking=leg;
             Get.Text=leg.Get.ToString();
         }
         Editor.ScrollToTop();
-        Give.Focus();
-        Give.SelectAll();
+        var first=leg==null ? Get : Give;
+        first.Focus();
+        first.SelectAll();
         ListEdits();
     }
 
     private void PairChanged()
     {
         if (_binding || From.SelectedItem is not string a || To.SelectedItem is not string b) return;
+        _checking=null;
+        LotCheck.Visibility=Visibility.Collapsed;
         _manual.TryGetValue((a,b),out var current);
         Give.Text=current?.Give.ToString()??"";
         Get.Text=current?.Get.ToString()??"";
@@ -66,6 +73,22 @@ public partial class MarketFlipView
         RateHint();
     }
 
+    private void CheckLot()
+    {
+        if (_checking is not {} leg) return;
+        var r=leg.Rate;
+        LotCheck.Visibility=Visibility.Visible;
+        LotCheck.Foreground=Ink("Gold");
+        LotCheck.Text=$"This step needs {Amount(leg.Get,r.To)}. You have {Amount(leg.Available,r.From)}.";
+        if (!Whole(Give.Text,out var give) || !Whole(Get.Text,out var get)) return;
+        var offer=new FlipRate(r.From,r.To,give,get,FlipSource.Manual);
+        long cost=offer.Needed(leg.Get);
+        bool fits=cost<=leg.Available;
+        LotCheck.Foreground=Ink(fits?"Success":"Pending");
+        LotCheck.Text=$"For {N(leg.Get)} you need {Amount(cost,r.From)}   ·   "+
+            (fits ? "Within budget" : $"{Amount(cost-leg.Available,r.From)} short");
+    }
+
     private void RateHint()
     {
         if (From.SelectedItem is not string a || To.SelectedItem is not string b) return;
@@ -73,7 +96,7 @@ public partial class MarketFlipView
         Reference.Foreground=Ink(rate?.Excluded!=null ? "Pending":"Muted");
         Reference.Text=rate==null ? "No recorded pair." :
             rate.Excluded is string reason ? $"Excluded · {reason}. Enter the offer shown in PoE2." :
-            "Lower GGG rate over two hours"+
+            "Historical average"+
             (rate.Give<=rate.Get ? $"   ·   1 {UnitName(a)} ≈ {(decimal)rate.Get/rate.Give:0.####} {UnitName(b)}"
             : $"   ·   {(decimal)rate.Give/rate.Get:0.####} {UnitName(a)} ≈ 1 {UnitName(b)}");
     }

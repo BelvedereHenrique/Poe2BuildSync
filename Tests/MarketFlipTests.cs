@@ -61,8 +61,8 @@ public sealed class MarketFlipTests
     [Fact]
     public void SameStakeCanEarnMorePerGoldByKeepingIntermediateUnits()
     {
-        FlipRate[] graph=[new("A","B",5,15,FlipSource.Ggg,2),Lot("B","C",1,13,3),
-            Lot("C","D",5,10,6),new("D","A",24,20,FlipSource.Ggg,9)];
+        FlipRate[] graph=[new("A","B",5,15,FlipSource.Ggg,2,Worst:new(5,15)),Lot("B","C",1,13,3),
+            Lot("C","D",5,10,6),new("D","A",24,20,FlipSource.Ggg,9,Worst:new(24,20))];
         var q=new FlipQuery("A",1);
         Assert.Equal(10,MarketFlip.Search(graph,q).Routes.Single().Return);
         foreach (var adjusted in new[]{q with {PerGold=true},q with {GoldValue=26}})
@@ -77,8 +77,9 @@ public sealed class MarketFlipTests
     [Fact]
     public void VolumeLimitShrinksTheLotAndPriceCheckRejectsOutliers()
     {
-        FlipRate[] rates=[new("A","X",9,18,FlipSource.Ggg,Reference:2),
-            new("X","Y",500,1000,FlipSource.Ggg,Reference:2),new("Y","A",1000,500,FlipSource.Ggg,Reference:0.5m)];
+        FlipRate[] rates=[new("A","X",9,18,FlipSource.Ggg,Reference:2,Worst:new(1,2)),
+            new("X","Y",500,1000,FlipSource.Ggg,Reference:2,Worst:new(1,2)),
+            new("Y","A",1000,500,FlipSource.Ggg,Reference:0.5m,Worst:new(2,1))];
         var q=new FlipQuery("A",15,Turnover:5,CrossCheck:true);
         Assert.Equal(1,Assert.Single(MarketFlip.Search(rates,q).Routes).Cost);
         Assert.Equal(4,Assert.Single(MarketFlip.Search(rates,q with {Turnover=1}).Routes).Cost);
@@ -100,9 +101,10 @@ public sealed class MarketFlipTests
             string[] nodes=["A","B","C","D","A"];
             var graph=Enumerable.Range(0,4).Select(k=>new FlipRate(nodes[k],nodes[k+1],rand.Next(1,15),
                 rand.Next(1,21),rand.Next(2)==0?FlipSource.Ggg:FlipSource.Manual,rand.Next(10)))
-                .Select(r=>r.Lot ? r : r with {Give=r.Give*2,Get=r.Get*2}).ToArray();
+                .Select(r=>r.Lot ? r : r with {Give=r.Give*2,Get=r.Get*2,Worst=new(r.Give,r.Get)}).ToArray();
             var q=new FlipQuery("A",35,GoldValue: i%3==0?100:null,PerGold:i%3==1);
             var expected=0m;
+            bool checkRange=false;
             // Enumerate all choices of how much to keep before each exchange.
             void Walk(int index,long budget,long cost,long fees)
             {
@@ -118,12 +120,118 @@ public sealed class MarketFlipTests
                 for(long pay=1;pay<=amount;pay++)
                 {
                     if (e.Lot && pay%e.Give!=0) continue;
-                    long receipt=pay*e.Get/e.Give;
+                    var (give,get)=checkRange && e.Worst is {} worst ? worst : new PairRatio(e.Give,e.Get);
+                    long receipt=pay*get/give;
                     if(receipt!=0) Walk(index+1,receipt,index==0 ? pay:cost,fees+receipt*e.GoldPerUnit!.Value);
                 }
             }
             Walk(0,35,0,0);
             Assert.Equal(expected,MarketFlip.Search(graph,q).Routes.SingleOrDefault()?.Score??0);
+            if (expected==0) continue;
+            decimal average=expected;
+            foreach(int k in Enumerable.Range(0,graph.Length))
+                if (!graph[k].Lot) graph[k]=graph[k] with {Worst=new(graph[k].Give+1,graph[k].Get)};
+            checkRange=true;
+            expected=0;
+            Walk(0,35,0,0);
+            var result=MarketFlip.Search(graph,q);
+            Assert.Equal(expected,result.Routes.SingleOrDefault()?.Score??0);
+            Assert.Equal(expected==0 ? average : 0,result.Watch.SingleOrDefault()?.Score??0);
+        }
+    }
+
+    [Fact]
+    public void WholeLotsAreOptimizedAgainAtAdverseRatesAndMissingRangesOnlyAppearOnWatch()
+    {
+        var q=new FlipQuery("A",3);
+        var first=new FlipRate("A","B",100,500,FlipSource.Ggg,1,Worst:new(2,7));
+        FlipRate[] rates=[first,Lot("B","C",7,1,1),Lot("C","A",1,3,1)];
+        var ranked=MarketFlip.Search(rates,q);
+        var route=Assert.Single(ranked.Routes);
+        Assert.False(route.NeedsCheck);
+        Assert.Equal(2,route.Cost);
+        Assert.Equal(3,route.Return);
+        Assert.Equal(11m,route.Gold);
+        Assert.Empty(ranked.Watch);
+        rates[0]=first with {Worst=null};
+        var unknown=MarketFlip.Search(rates,q);
+        Assert.Empty(unknown.Routes);
+        Assert.Equal(6,Assert.Single(unknown.Watch).Return);
+        Assert.Contains("Incomplete",MarketFlipView.CheckPrice(unknown.Watch[0].Legs[0],5));
+        rates[0]=first;
+        var fees=MarketFlip.Search(rates,q with {GoldValue=10});
+        Assert.Empty(fees.Routes);
+        Assert.True(Assert.Single(fees.Watch).NeedsCheck);
+    }
+
+    internal static FlipMarket AbyssMarket()
+    {
+        const string div="Divine Orb",ex="Exalted Orb",ess="Essence of the Abyss";
+        long hour=ExchangeHour.LastHour;
+        PairVolume[] Parse(long time,string rows)
+        {
+            string json=$$"""
+                {"next_change_id":{{time+3600}},"markets":[{{rows}}]}
+                """;
+            return [..ExchangeHour.Parse(Encoding.UTF8.GetBytes(json),time,
+                new(){{"e",ess},{"x",ex},{"d",div}},true).Markets["Test"]];
+        }
+        var now=Parse(hour,"""
+            {"league":"Test","market_id":"e|x","market_pair":["e","x"],"volume_traded":{"x":10176,"e":1008},"lowest_ratio":{"e":1,"x":13},"highest_ratio":{"x":9,"e":1}},
+            {"league":"Test","market_id":"e|d","market_pair":["e","d"],"volume_traded":{"e":1213,"d":54},"lowest_ratio":{"e":22,"d":1},"highest_ratio":{"d":1,"e":25}}
+            """);
+        var before=Parse(hour-3600,"""
+            {"league":"Test","market_id":"x|e","market_pair":["x","e"],"volume_traded":{"e":1065,"x":11122},"lowest_ratio":{"x":10,"e":1},"highest_ratio":{"e":1,"x":15}},
+            {"league":"Test","market_id":"e|d","market_pair":["e","d"],"volume_traded":{"d":58,"e":1315},"lowest_ratio":{"e":22,"d":1},"highest_ratio":{"e":24,"d":1}}
+            """);
+        return new(hour,now,[new(div,div,1,null,0),new(ex,div,.003008m,null,0),
+            new(ess,div,.03715m,null,0)],DateTimeOffset.UtcNow,"",before);
+    }
+
+    [Fact]
+    public void AbyssEssenceProfitDependsOnUnconfirmedOffers()
+    {
+        const string div="Divine Orb",ex="Exalted Orb",ess="Essence of the Abyss";
+        var market=AbyssMarket();
+        var sale=Lot(div,ex,3,972);
+        var rates=market.Quotes([sale]);
+        var q=new FlipQuery(div,3,Turnover:5,CrossCheck:true);
+        Assert.Equal(new PairRatio(1,9),rates.Single(r=>r.From==ess && r.To==ex).Worst);
+        foreach (var mode in new[]{q,q with {PerGold=true},q with {GoldValue=300000},q with {CrossCheck=false,Turnover=2}})
+        {
+            var result=MarketFlip.Search(rates,mode);
+            Assert.Empty(result.Routes);
+            Assert.Equal(0,result.Profitable);
+            var idea=Assert.Single(result.Watch);
+            Assert.True(idea.NeedsCheck);
+            var buy=idea.Legs[1];
+            Assert.Equal(951,buy.Give);
+            Assert.Equal(972,buy.Available);
+            Assert.Equal(91,buy.Get);
+            Assert.Equal(91000m,buy.Gold);
+            Assert.Equal(1365,buy.Rate.Needed(91,true));
+            Assert.Equal(64,buy.Rate.Receive(972,5,true));
+            Assert.Equal(100,idea.Legs[2].Rate.Needed(4,true));
+            var entered=MarketFlip.Search(market.Quotes([sale,Lot(ex,ess,15,1)]),mode);
+            Assert.Empty(entered.Routes);
+            Assert.Empty(entered.Watch);
+        }
+    }
+
+    [Fact]
+    public void MissingMalformedOrZeroLimitsNeverBecomeAConfirmedQuote()
+    {
+        long hour=ExchangeHour.LastHour;
+        foreach (string high in new[]{"",""" , "highest_ratio":null""",""" , "highest_ratio":{"a":1,"b":0} """,
+            """ , "highest_ratio":{"a":"1","b":1} """,""" , "highest_ratio":{"b":1} """})
+        {
+            string json=$$"""
+                {"next_change_id":{{hour+3600}},"markets":[{"league":"Test","market_id":"a|b","market_pair":["a","b"],
+                "volume_traded":{"b":200,"a":100},"lowest_ratio":{"a":1,"b":2} {{high}} }]}
+                """;
+            var rows=ExchangeHour.Parse(Encoding.UTF8.GetBytes(json),hour,new(),true).Markets["Test"].ToArray();
+            var market=new FlipMarket(hour,rows,[],null,"",rows);
+            Assert.All(market.Quotes([]),r=>Assert.Null(r.Worst));
         }
     }
 
@@ -232,10 +340,12 @@ public sealed class MarketFlipTests
         {
             var clock=System.Diagnostics.Stopwatch.StartNew();
             var result=MarketFlip.Search(quotes,q);
-            report.Add($"{q} {clock.ElapsedMilliseconds}ms · {result.Checked} cycles · {result.Profitable} winners");
-            report.AddRange(result.Routes.Take(3).Select(r=>string.Join(" ",r.Legs.Select(l=>$"{l.Give} {l.Rate.From}"))+" → "+r.Return));
+            report.Add($"{q} {clock.ElapsedMilliseconds}ms · {result.Checked} cycles · {result.Profitable} ranked · {result.ToCheck} to check");
+            var both=result.Routes.Concat(result.Watch);
+            report.AddRange(both.Take(3).Select(r=>string.Join(" ",r.Legs.Select(l=>$"{l.Give} {l.Rate.From}"))+" → "+r.Return));
             Assert.True(result.Checked>0);
-            Assert.All(result.Routes,r=>Assert.True(r.Legs.All(l=>l.Give>0 && l.Get>0 && l.Rate.Excluded==null &&
+            Assert.All(result.Routes,r=>Assert.All(r.Legs,l=>Assert.True(l.Rate.Worst!=null && l.Rate.Receive(l.Give,q.Turnover,true)>=l.Get)));
+            Assert.All(both,r=>Assert.True(r.Legs.All(l=>l.Give>0 && l.Get>0 && l.Rate.Excluded==null &&
                 l.Rate.HourlyVolume>=2*l.Give && l.Rate.Source==FlipSource.Ggg)));
         }
         File.WriteAllLines(Path.Combine(folder!,"report.txt"),report);
