@@ -56,6 +56,7 @@ public partial class TradingView : UserControl
         FlipPage.ValidateGame.Click+=(_,_)=>ValidationRequested?.Invoke();
         FlipPage.ShowFlips.Click+=(_,_)=>SetPage(false,flip:true);
         FlipPage.ScanTour.Click+=(_,_)=>ReplayRequested?.Invoke();
+        FlipPage.RateGuideRequested+=()=>GuideRequested?.Invoke();
         Period.ItemsSource=new[]{"Last 7 days","Last 30 days","Last 8 weeks","Day by hour"};
         Direction.ItemsSource=new[]{"Received","Spent"};
         Period.SelectedIndex=Direction.SelectedIndex=0;

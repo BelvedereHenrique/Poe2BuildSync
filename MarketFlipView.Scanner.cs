@@ -41,7 +41,7 @@ public partial class MarketFlipView
     {
         _rates=_sample ? FlipMarket.Empty.Quotes(FlipMarket.Sample)
             : _market.Quotes(_manual.Values.Concat(_checks.Rates));
-        int count=_manual.Count+_checks.Count;
+        int count=_manual.Keys.Count(k=>_checks.Find(k.Item1,k.Item2)==null)+_checks.Count;
         Rates.Content=count>0 && !_sample ? $"Edit rates ({count})":"Edit rates";
     }
 
@@ -53,6 +53,7 @@ public partial class MarketFlipView
         _skipped.Clear();
         ClearOther();
         ScanFeedback.Text="";
+        ScanScroll.ScrollToTop();
         ScanKey.Text=key;
         Scanner.Visibility=Visibility.Visible;
         Market.Visibility=Visibility.Collapsed;
@@ -97,7 +98,7 @@ public partial class MarketFlipView
         PairGoal.Text=_target is {} goal
             ? $"Aim for {N(goal.Step.Get)} with up to {Amount(goal.Step.Available,goal.Step.Rate.From)}"
             : "Select a pair to add or refresh its rate.";
-        ScanHint.Text=$"Hover Market Ratio in PoE2. Press {ScanKey.Text} once to read price and stock.";
+        ScanHint.Text=$"Hover Market Ratio until Stock appears. Press {ScanKey.Text} once.";
         BestChecked.Text=results?.Verified.FirstOrDefault() is {} best ?
             $"✓  {Amount(best.Cost,best.Legs[0].Rate.From)} → {N(best.Return)}    ·    +{P(best.Roi)} ROI    ·    {Gold(best.Gold)}" : "";
         BestChecked.Visibility=Show(BestChecked.Text.Length!=0);
@@ -113,12 +114,15 @@ public partial class MarketFlipView
         var line=new DockPanel{Margin=new Thickness(0,6,0,6)};
         var remove=new Button{Content="×",ToolTip="Remove this scan",Padding=new Thickness(9,3,9,3),
             Margin=new Thickness(6,0,0,0),VerticalAlignment=VerticalAlignment.Center};
+        System.Windows.Automation.AutomationProperties.SetName(remove,$"Remove scan from {rate.From} to {rate.To}");
         DockPanel.SetDock(remove,Dock.Right);
         remove.Click+=(_,_)=>{
             _checks.Remove(rate.From,rate.To);
             ScanFeedback.Text="";
             ClearOther();
             ReloadEdits();
+            if (Editor.IsVisible && From.SelectedItem as string==rate.From && To.SelectedItem as string==rate.To)
+                PairChanged();
         };
         line.Children.Add(remove);
         var text=new StackPanel();
@@ -141,9 +145,9 @@ public partial class MarketFlipView
     internal void ReadOffer(ExchangeOffer offer,DateTimeOffset at)
     {
         if (!Scanning) return;
-        if (_target?.Step.Rate is {} r && (r.From!=offer.From || r.To!=offer.To))
+        if (_results==null || _target?.Step.Rate is {} r && (r.From!=offer.From || r.To!=offer.To))
         {
-            ScanMessage($"Different pair    ·    {Amount(offer.Give,offer.From)} → {Amount(offer.Get,offer.To)}");
+            ScanMessage((_results==null?"Check this pair":"Different pair")+$"    ·    {Amount(offer.Give,offer.From)} → {Amount(offer.Get,offer.To)}");
             _other=(offer,at);
             UseOther.Visibility=Visibility.Visible;
             return;
@@ -160,6 +164,7 @@ public partial class MarketFlipView
             return;
         }
         _checks.Record(offer,at);
+        ScanScroll.ScrollToTop();
         _skipped.Remove((offer.From,offer.To));
         var amount=$"{Amount(offer.Give,offer.From)} → {Amount(offer.Get,offer.To)}";
         ScanFeedback.Foreground=Ink(offer.Stock!=null?"Success":"Pending");

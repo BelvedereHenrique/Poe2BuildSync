@@ -186,6 +186,8 @@ public partial class TradingView
                 Enter:()=>{Buy();ShowCard(ring,[],null);}),
             new(()=>Pair,"Set up an exchange",
                 $"Select an amount in PoE2. Tap {ItemKey} for I pay or hold for I receive.",Enter:()=>Order()),
+            new(()=>FlipActions,"Find a flip",
+                "Market Flip compares whole trades using hourly prices. Validate in game optionally checks stock.",Enter:()=>Order()),
             new(()=>RatioBox,"Scale the order",
                 "Scroll the ratio to add or remove a whole lot of 20 Ex for 1 Chaos. Click Copy to copy one amount or right-click it to paste into a selected field.",Enter:()=>Order()),
             new(()=>LogOrder,"Record a pending order",

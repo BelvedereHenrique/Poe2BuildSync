@@ -10,6 +10,7 @@ internal sealed class FlipChecks
     internal IEnumerable<FlipRate> Rates=>_rates.Values.OrderByDescending(r=>r.ScannedAt);
     internal int Minutes {get;set;}=3;
     internal int Count=>_rates.Count;
+    internal FlipRate? Find(string from,string to)=>_rates.GetValueOrDefault((from,to));
     internal void Clear()=>_rates.Clear();
     internal void Remove(string from,string to)=>_rates.Remove((from,to));
     internal void Record(ExchangeOffer offer,DateTimeOffset time)

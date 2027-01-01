@@ -90,6 +90,44 @@ public sealed class FlipScannerTests
     }
 
     [Fact]
+    public void ScannedWholeLotsMatchExhaustiveTradesWithLimitedStockAndGold()
+    {
+        var rng=new Random(6403);
+        for(int i=0;i<500;i++)
+        {
+            string[] nodes=["A","B","C","D","A"];
+            int depth=2+i%3;
+            nodes[depth]="A";
+            var rates=Enumerable.Range(0,depth).Select(j=>new FlipRate(nodes[j],nodes[j+1],
+                rng.Next(1,9),rng.Next(1,10),FlipSource.Scan,rng.Next(1,10),
+                Stock:rng.Next(1,30),ScannedAt:Stamp)).ToArray();
+            var query=new FlipQuery("A",rng.Next(1,30),depth,GoldValue:i%5==1?100:null,PerGold:i%5==2);
+            decimal expected=0;
+            void Walk(int index,long budget,long cost,long fees)
+            {
+                if (index==depth)
+                {
+                    decimal score=query.PerGold ? (budget-cost)*100000m/fees :
+                        (budget-cost-(query.GoldValue==null?0:fees/100m))/cost;
+                    expected=Math.Max(expected,score);
+                    return;
+                }
+                var rate=rates[index];
+                for(int lots=1;lots*rate.Give<=budget && lots*rate.Get<=rate.Stock;lots++)
+                {
+                    long received=lots*rate.Get;
+                    Walk(index+1,received,index==0 ? lots*rate.Give : cost,fees+received*rate.GoldPerUnit!.Value);
+                }
+            }
+            Walk(0,query.Budget,0,0);
+            var result=MarketFlip.Search(rates,query);
+            Assert.Empty(result.Routes);
+            Assert.Empty(result.Watch);
+            Assert.Equal(expected,result.Verified.SingleOrDefault()?.Score??0);
+        }
+    }
+
+    [Fact]
     public void RatiosConvertToWholeLotsWithoutInventingFractionalCurrency()
     {
         Assert.Equal((75L,4L),ExchangeReader.Ratio("1 : 18.75"));

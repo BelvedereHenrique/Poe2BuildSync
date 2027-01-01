@@ -16,14 +16,26 @@ public partial class MarketFlipView
         CloseRates();
         if (!_sample)
         {
-            _before=Query(out _)??new("Divine Orb",3,Turnover:5,CrossCheck:true);
+            // A half-entered amount is still part of the player's draft.
+            string? via=Via.SelectedItem as string;
+            _before=new(new(Unit.SelectedItem as string??"Divine Orb",3,(int)Depth.SelectedItem,
+                via==Any?null:via,Liquid.IsChecked==true?5:2,CrossCheck:Screen.IsChecked==true,
+                PerGold:GoldMode.SelectedIndex==1),Budget.Text,Value.Text,IncludeGold.IsChecked==true,_selectedRoute);
             _sample=true;
+            _selectedRoute=null;
             Configure(new("Divine Orb",3,Via:"Masterwork Rune"));
         }
         else
         {
             _sample=false;
-            Configure(_before!);
+            var saved=_before!;
+            Configure(saved.Query);
+            _binding=true;
+            Budget.Text=saved.Budget;
+            Value.Text=saved.Gold;
+            IncludeGold.IsChecked=saved.IncludeGold;
+            _selectedRoute=saved.Selected;
+            _binding=false;
             _before=null;
         }
         Activate();
@@ -36,6 +48,8 @@ public partial class MarketFlipView
         Detail.Visibility=Visibility.Visible;
     }
 
+    internal event Action? RateGuideRequested;
+
     private void Edit(FlipLeg? leg=null)
     {
         Detail.Visibility=Visibility.Collapsed;
@@ -46,17 +60,19 @@ public partial class MarketFlipView
         To.SelectedItem=leg?.Rate.To??(From.SelectedItem as string=="Exalted Orb" ? "Divine Orb":"Exalted Orb");
         _binding=false;
         PairChanged();
-        if (leg!=null && !leg.Rate.Lot)
+        if (leg!=null)
         {
-            // Leave payment blank so Apply cannot mistake an estimate for a checked quote.
             _checking=leg;
-            Get.Text=leg.Get.ToString();
+            // Keep historical estimates out of the payment field.
+            if (!leg.Rate.Lot) Get.Text=leg.Get.ToString();
+            CheckLot();
         }
         Editor.ScrollToTop();
         var first=leg==null ? Get : Give;
         first.Focus();
         first.SelectAll();
         ListEdits();
+        RateGuideRequested?.Invoke();
     }
 
     private void PairChanged()
@@ -64,7 +80,7 @@ public partial class MarketFlipView
         if (_binding || From.SelectedItem is not string a || To.SelectedItem is not string b) return;
         _checking=null;
         LotCheck.Visibility=Visibility.Collapsed;
-        _manual.TryGetValue((a,b),out var current);
+        var current=_checks.Find(a,b)??_manual.GetValueOrDefault((a,b));
         Give.Text=current?.Give.ToString()??"";
         Get.Text=current?.Get.ToString()??"";
         Fee.Text=current?.GoldPerUnit?.ToString()??"";
@@ -82,6 +98,12 @@ public partial class MarketFlipView
         LotCheck.Text=$"This step needs {Amount(leg.Get,r.To)}. You have {Amount(leg.Available,r.From)}.";
         if (!Whole(Give.Text,out var give) || !Whole(Get.Text,out var get)) return;
         var offer=new FlipRate(r.From,r.To,give,get,FlipSource.Manual);
+        if ((Int128)give*(((Int128)leg.Get+get-1)/get)>long.MaxValue)
+        {
+            LotCheck.Foreground=Ink("Pending");
+            LotCheck.Text="This lot is too large for the available amount.";
+            return;
+        }
         long cost=offer.Needed(leg.Get);
         bool fits=cost<=leg.Available;
         LotCheck.Foreground=Ink(fits?"Success":"Pending");
@@ -92,6 +114,9 @@ public partial class MarketFlipView
     private void RateHint()
     {
         if (From.SelectedItem is not string a || To.SelectedItem is not string b) return;
+        bool scanned=_checks.Find(a,b)!=null;
+        Save.Content=scanned?"Replace scan":"Apply rate";
+        ActiveScan.Visibility=Show(scanned);
         var rate=_market.Quotes([]).FirstOrDefault(r=>r.From==a && r.To==b);
         Reference.Foreground=Ink(rate?.Excluded!=null ? "Pending":"Muted");
         Reference.Text=rate==null ? "No recorded pair." :
@@ -124,7 +149,7 @@ public partial class MarketFlipView
         RebuildRates();
         Status();
         Changed();
-        if (Editor.IsVisible) ListEdits();
+        if (Editor.IsVisible) { ListEdits(); RateHint(); }
     }
 
     private void ListEdits()
@@ -139,11 +164,12 @@ public partial class MarketFlipView
             remove.Click+=(_,_)=>{
                 _manual.Remove(key);
                 ReloadEdits();
-                ListEdits();
-                PairChanged();
+                if (From.SelectedItem as string==key.Item1 && To.SelectedItem as string==key.Item2) PairChanged();
             };
             line.Children.Add(remove);
-            var pair=new Button{Content=new TextBlock{Text=$"{Amount(rate.Give,key.Item1)} → {Amount(rate.Get,key.Item2)}",
+            bool fallback=_checks.Find(key.Item1,key.Item2)!=null;
+            var pair=new Button{IsEnabled=!fallback,Content=new TextBlock{Text=$"{Amount(rate.Give,key.Item1)} → {Amount(rate.Get,key.Item2)}"+
+                (fallback?"    ·    After scan expires":""),
                 TextWrapping=TextWrapping.Wrap},HorizontalContentAlignment=System.Windows.HorizontalAlignment.Left,
                 Padding=new Thickness(8,5,8,5),Margin=new Thickness(0,0,6,0)};
             pair.Click+=(_,_)=>{

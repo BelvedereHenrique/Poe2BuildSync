@@ -253,6 +253,7 @@ public partial class MainWindow
             steps.Add(new(()=>view.Modes,"Trade beside PoE2",$"Open the sidebar with {view.PanelKey}. Choose the matching game panel. The shortcut reads one frame only after you set up screen checks.",true));
             if (view.Mode==Trading.TradePanel.Exchange)
             {
+                steps.Add(new(()=>view.FlipActions,"Find a flip","Open Market Flip to rank routes and edit offers. Validate in game opens the optional scanner.",true));
                 steps.Add(new(()=>view.Pair,"Set both amounts",$"Type or scroll, or select a number in PoE2. Tap {view.ItemKey} to copy what you pay. Hold to copy what you receive.",true));
                 steps.Add(new(()=>view.RatioBox,"Scale an order","Scroll here to change both amounts by one whole lot. Click Copy beside a field or right-click it to paste into a selected field in PoE2.",true));
                 steps.Add(new(()=>view.LogOrder,"Keep a receipt","Optionally attach a crop of the order. Record the order after placing it and mark it filled when complete. Both currencies update together.",true));

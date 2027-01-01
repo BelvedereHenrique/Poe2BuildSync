@@ -18,17 +18,29 @@ public class TradingTests : IDisposable
 
     internal static void CheckControls(Grid shell,string folder,Action pump,Action<string> shot)
     {
+        CheckMarketRefresh(shell,pump);
         var db=new TradeLedger(Path.Combine(folder,"merchant.db"));
         var copies=new List<string>();
         var commands=new List<TradeInput>();
         var desk=new TradingView(db,copies.Add){Margin=new Thickness(16)};
         desk.SendToGame+=commands.Add;
         shell.Children.Insert(0,desk);
-        void Click(Button b) { b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); pump(); }
+        var flip=desk.FlipPage;
+        void WaitForFlip()
+        {
+            pump();
+            var watch=System.Diagnostics.Stopwatch.StartNew();
+            while(flip.IsVisible && flip.Summary.Text.StartsWith("Ranking") && watch.ElapsedMilliseconds<8000)
+            {
+                Thread.Sleep(10);
+                pump();
+            }
+            if(flip.IsVisible) Assert.False(flip.Summary.Text.StartsWith("Ranking"),"Market Flip search timed out");
+        }
+        void Click(Button b) { b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); WaitForFlip(); }
         var id=Guid.NewGuid();
         desk.Open(id,"Monk","Standard");
         Click(desk.FlipTab);
-        var flip=desk.FlipPage;
         Assert.True(flip.IsVisible);
         Click(flip.Example);
         Assert.Contains("33.33%",flip.Heading.Text);
@@ -37,18 +49,32 @@ public class TradingTests : IDisposable
         shot("flip-example");
         var guide=new Spotlight();
         shell.Children.Add(guide);
-        desk.StartTradingTour(guide,true);
-        pump();
-        for(int i=1;i<=6;i++)
+        void CheckGuide(int total,string label)
         {
-            Assert.True(guide.Active);
-            Assert.Equal($"{i}  /  6",guide.Count.Text);
-            if(i==2) shot("flip-guide");
-            Click(guide.Next);
+            desk.StartTradingTour(guide,true);
+            pump();
+            for(int i=1;i<=total;i++)
+            {
+                Assert.True(guide.Active);
+                Assert.Equal($"{i}  /  {total}",guide.Count.Text);
+                shot($"{label}-{i}");
+                Rect Area(FrameworkElement e)=>new(new Point(Canvas.GetLeft(e),Canvas.GetTop(e)),e.RenderSize);
+                Assert.False(Area(guide.Card).IntersectsWith(Area(guide.Ring)),guide.Title.Text);
+                Click(guide.Next);
+            }
+            Assert.False(guide.Active);
         }
-        Assert.False(guide.Active);
-        shell.Children.Remove(guide);
+        CheckGuide(4,"flip-example-guide");
         Click(flip.Example);
+        CheckGuide(8,"flip-guide");
+        flip.Budget.Text="";
+        flip.Unit.SelectedItem="Chaos Orb";
+        Click(flip.Example);
+        Click(flip.Example);
+        Assert.Equal("",flip.Budget.Text);
+        Assert.Equal("Chaos Orb",flip.Unit.SelectedItem);
+        flip.Budget.Text="3";
+        flip.Unit.SelectedItem="Divine Orb";
         foreach (var rate in FlipMarket.Sample)
         {
             Click(flip.Rates);
@@ -59,13 +85,33 @@ public class TradingTests : IDisposable
             Click(flip.Save);
             Assert.Contains("whole",flip.Error.Text);
             flip.Give.Text=rate.Give.ToString();
-            if (rate.Get==4) shot("flip-rates");
+            Assert.Empty(flip.Error.Text);
+            if (rate.Get==4)
+            {
+                shot("flip-rates");
+                CheckGuide(4,"flip-rate-guide");
+                Assert.Equal("6",flip.Give.Text);
+                shell.Children.Remove(guide);
+            }
             Click(flip.Save);
         }
         Assert.Contains("33.33%",flip.Heading.Text);
+        Click(flip.Rates);
+        flip.From.SelectedItem="Exalted Orb";
+        flip.To.SelectedItem="Divine Orb";
+        flip.Give.Text="1140";
+        flip.Get.Text="5";
+        Click(flip.Save);
+        Assert.Equal(2,flip.Routes.Items.Count);
+        Assert.Equal(1,flip.Routes.SelectedIndex);
+        flip.LoadMarket(FlipMarket.Empty);
+        WaitForFlip();
+        Assert.Equal(1,flip.Routes.SelectedIndex);
+        Assert.Contains("33.33%",flip.Heading.Text);
+        Assert.Equal(3,flip.Steps.Children.Count);
         flip.IncludeGold.IsChecked=true;
         flip.GoldMode.SelectedIndex=1;
-        pump();
+        WaitForFlip();
         Assert.Contains("100k",flip.Breakdown.Text);
         shot("flip-gold");
         desk.Open(id,"Monk","Other");
@@ -114,8 +160,10 @@ public class TradingTests : IDisposable
         desk.Width=395;
         pump();
         foreach (var rate in FlipMarket.Sample)
+        {
             flip.ReadOffer(new(rate.From,rate.To,rate.Give,rate.Get,rate.Get,null),DateTimeOffset.UtcNow);
-        pump();
+            WaitForFlip();
+        }
         Assert.Contains("1 verified",flip.ScanStatus.Text);
         shot("flip-scanner-verified");
         Click(flip.ShowFlips);
@@ -124,6 +172,22 @@ public class TradingTests : IDisposable
         Assert.False(desk.Compact);
         Assert.Contains("Verified",flip.Heading.Text);
         shot("flip-verified");
+        Click(flip.Rates);
+        Assert.Equal("1140",flip.Get.Text);
+        Assert.Equal("3",flip.Give.Text);
+        Assert.Equal("Replace scan",flip.Save.Content);
+        Click(flip.Save);
+        Assert.DoesNotContain("Verified",flip.Heading.Text);
+        Assert.Equal("Edit rates (3)",flip.Rates.Content);
+        Click(flip.ValidateGame);
+        flip.ReadOffer(new("Divine Orb","Exalted Orb",3,1140,1140,null),DateTimeOffset.UtcNow);
+        Click(flip.ShowFlips);
+        Assert.Equal("Edit rates (3)",flip.Rates.Content);
+        Assert.Contains("Verified",flip.Heading.Text);
+        Click(flip.Rates);
+        shot("flip-scan-override");
+        Assert.False(((DockPanel)flip.Edits.Children[3]).Children[1].IsEnabled);
+        Click(flip.CloseEditor);
         desk.Open(id,"Monk","Exchange");
         desk.OpenSide(TradePanel.Exchange);
         desk.Width=395;
@@ -131,8 +195,9 @@ public class TradingTests : IDisposable
         Assert.True(desk.Scanning);
         Assert.Empty(flip.Routes.Items);
         flip.LoadMarket(MarketFlipTests.AbyssMarket());
+        WaitForFlip();
         flip.ReadOffer(new("Divine Orb","Exalted Orb",3,972,972,null),DateTimeOffset.UtcNow);
-        pump();
+        WaitForFlip();
         Assert.Contains("Essence of the Abyss",flip.Wanted.Text);
         shot("flip-scanner");
         var scannerGuide=new Spotlight();
@@ -164,7 +229,7 @@ public class TradingTests : IDisposable
         Click(flip.UseOther);
         Assert.False(flip.UseOther.IsVisible);
         flip.ReadOffer(new("Exalted Orb","Essence of the Abyss",15,1,null,1000,1365,91),DateTimeOffset.UtcNow);
-        pump();
+        WaitForFlip();
         Assert.Empty(flip.Routes.Items);
         Assert.Contains("Only 64 of 91",flip.ScanFeedback.Text);
         shot("flip-scanner-short");
@@ -176,9 +241,7 @@ public class TradingTests : IDisposable
         if (MarketFlipTests.Recorded(Environment.GetEnvironmentVariable("WAYMARK_GUIDE_RENDER")) is {} capture)
         {
             flip.LoadMarket(capture);
-            var watch=System.Diagnostics.Stopwatch.StartNew();
-            while(flip.Summary.Text.StartsWith("Ranking") && watch.ElapsedMilliseconds<8000){Thread.Sleep(10);pump();}
-            pump();
+            WaitForFlip();
             shot("flip-captured");
             Click(flip.Rates);
             flip.From.SelectedItem="Greater Jeweller's Orb";
@@ -411,6 +474,40 @@ public class TradingTests : IDisposable
         CheckTradingTour(shell,folder,pump,shot);
     }
 
+    private static void CheckMarketRefresh(Grid shell,Action pump)
+    {
+        int calls=0;
+        var view=new MarketFlipView(async (_,token)=>{
+            if (Interlocked.Increment(ref calls)==1)
+                await Task.Delay(Timeout.Infinite,token);
+            return FlipMarket.Empty with {Notice="Updated successfully."};
+        });
+        void WaitFor(Func<bool> ready)
+        {
+            var watch=System.Diagnostics.Stopwatch.StartNew();
+            while (!ready() && watch.ElapsedMilliseconds<5000) { Thread.Sleep(10);pump(); }
+            Assert.True(ready(),"Refresh did not complete");
+        }
+        shell.Children.Insert(0,view);
+        pump();
+        view.Open(new(Guid.NewGuid(),"Refresh test"),true);
+        WaitFor(()=>Volatile.Read(ref calls)==1);
+        Assert.Equal("Cancel",view.Refresh.Content);
+        view.Refresh.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        WaitFor(()=>Equals(view.Refresh.Content,"Refresh"));
+        Assert.Contains("canceled",view.Warning.Text);
+        view.Visibility=Visibility.Collapsed;
+        view.Visibility=Visibility.Visible;
+        pump();
+        Assert.Equal("Refresh",view.Refresh.Content);
+        Assert.Equal(1,Volatile.Read(ref calls));
+        view.Refresh.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        WaitFor(()=>view.Warning.Text.Contains("Updated successfully."));
+        Assert.Equal(2,Volatile.Read(ref calls));
+        shell.Children.Remove(view);
+        view.Reset();
+    }
+
     private static void CheckTradingTour(Grid shell,string folder,Action pump,Action<string> shot)
     {
         var overlaps=new List<string>();
@@ -453,31 +550,32 @@ public class TradingTests : IDisposable
             Assert.True(skipped);
             Assert.False(desk.Touring);
             Click(replay);
-            for (int step=1;step<=25;step++)
+            const int tourSteps=26;
+            for (int step=1;step<=tourSteps;step++)
             {
                 Assert.True(desk.Touring && guide.Active);
-                Assert.Equal($"{step}  /  25",guide.Count.Text);
+                Assert.Equal($"{step}  /  {tourSteps}",guide.Count.Text);
                 var sample=Assert.Single(desk.TradingRoot.Children.OfType<TradingView>());
                 Assert.False(sample.IsHitTestVisible);
                 Assert.False(desk.LiveContent.IsVisible);
                 bool overlap=Bounds(guide.Card).IntersectsWith(Bounds(guide.Ring));
                 if (overlap) overlaps.Add($"{layout} {step} {guide.Title.Text}");
-                if (overlap || step is 1 or 8 or 11 or 18 or 23 or 24 or 25) shot($"tour-{layout}-{step}");
+                if (overlap || step is 1 or 8 or 11 or 18 or 19 or 24 or 25 or 26) shot($"tour-{layout}-{step}");
                 Assert.True(guide.Ring.ActualWidth>0 && guide.Ring.ActualHeight>0,$"{layout} {guide.Title.Text}");
                 if (step==11) Assert.Equal("Switch the orb",guide.Title.Text);
-                if (step==23) Assert.Contains("+80 Ex",sample.Net.Text);
-                if (step==25) Assert.Equal("Finish",guide.Next.Content);
+                if (step==24) Assert.Contains("+80 Ex",sample.Net.Text);
+                if (step==tourSteps) Assert.Equal("Finish",guide.Next.Content);
                 Click(guide.Next);
             }
             Assert.False(guide.Active);
             Assert.True(desk.LiveContent.IsVisible);
             Assert.False(desk.Touring);
             Click(replay);
-            for (int step=1;step<25;step++) Click(guide.Next);
-            for (int step=24;step>=1;step--)
+            for (int step=1;step<tourSteps;step++) Click(guide.Next);
+            for (int step=tourSteps-1;step>=1;step--)
             {
                 Click(guide.Back);
-                Assert.Equal($"{step}  /  25",guide.Count.Text);
+                Assert.Equal($"{step}  /  {tourSteps}",guide.Count.Text);
                 Assert.True(guide.Ring.ActualWidth>0 && guide.Ring.ActualHeight>0,guide.Title.Text);
                 if (Bounds(guide.Card).IntersectsWith(Bounds(guide.Ring))) overlaps.Add($"{layout} Back {step}");
             }

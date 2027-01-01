@@ -147,9 +147,9 @@
               <StackPanel x:Name="SideRows"/>
             </StackPanel>
             <StackPanel x:Name="Calculator" Visibility="Collapsed">
-              <UniformGrid Columns="2" Margin="0,0,0,6">
-                <Button x:Name="SideFlip" Content="Market Flip   ↗" Click="Page_Click" Margin="0,0,6,0" Padding="6,4"/>
-                <Button x:Name="SideValidate" Content="Validate in game" Padding="6,4" Style="{StaticResource PrimaryButton}"/>
+              <UniformGrid x:Name="FlipActions" Columns="2" Margin="0,0,0,6">
+                <Button x:Name="SideFlip" Content="Market Flip   ↗" Click="Page_Click" Margin="0,0,6,0" Padding="6,4" Style="{StaticResource PrimaryButton}"/>
+                <Button x:Name="SideValidate" Content="Validate in game" Padding="6,4" ToolTip="Optional. Read a price and stock with the Merchant sidebar shortcut."/>
               </UniformGrid>
               <Grid x:Name="Pair">
                 <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="40"/><ColumnDefinition/></Grid.ColumnDefinitions>

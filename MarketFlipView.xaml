@@ -73,11 +73,12 @@
         <ComboBox x:Name="Via" AutomationProperties.Name="Include this exchange item"/>
       </StackPanel>
       <Button x:Name="Rates" Grid.Column="4" Content="Edit rates" Margin="0,0,7,0" Padding="12,5" Height="34" VerticalAlignment="Bottom"/>
-      <Button x:Name="Refresh" Grid.Column="5" Content="Refresh" Style="{StaticResource PrimaryButton}" Padding="14,5" Height="34" VerticalAlignment="Bottom"/>
+      <Button x:Name="Refresh" Grid.Column="5" Content="Refresh" Style="{StaticResource PrimaryButton}" Padding="14,5" Height="34" VerticalAlignment="Bottom"
+              ToolTip="Check for new hourly data. Your session rates stay in place."/>
     </Grid>
     <DockPanel DockPanel.Dock="Top" Margin="0,9,0,9">
     <Button x:Name="ValidateGame" DockPanel.Dock="Right" Content="Validate in game" Padding="12,5" Margin="8,0,0,0"
-        ToolTip="Open a guided Currency Exchange check in PoE2"/>
+        ToolTip="Optional. Open the in-game scanner to check prices and stock, one keypress per pair."/>
     <WrapPanel x:Name="Options" VerticalAlignment="Center">
       <CheckBox x:Name="Liquid" IsChecked="True" Content="5× volume" Margin="0,0,15,0" VerticalAlignment="Center"
           ToolTip="Require 5× the order size in each of two hours. Turning this off still requires 2×. Manual rates are exempt."/>
@@ -113,7 +114,7 @@
                 <StackPanel>
                   <DockPanel>
                     <TextBlock DockPanel.Dock="Right" Foreground="{Binding RankTone}" FontWeight="SemiBold" FontSize="16" Text="{Binding Rank}" Margin="8,0,0,0"/>
-                    <TextBlock Text="{Binding Payout}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" FontSize="16"/>
+                    <TextBlock Text="{Binding Payout}" TextWrapping="Wrap" FontWeight="SemiBold" FontSize="16"/>
                   </DockPanel>
                   <TextBlock Text="{Binding Path}" TextWrapping="Wrap" Margin="0,2,0,3"/>
                   <TextBlock Text="{Binding Note}" Style="{StaticResource Note}" Foreground="{Binding Tone}"/>
@@ -140,7 +141,10 @@
                 <Button x:Name="CloseEditor" Content="Back to route" DockPanel.Dock="Right" Padding="10,4"/>
                 <TextBlock Text="Your exchange rate" Style="{StaticResource Head}"/>
               </DockPanel>
-              <TextBlock Text="Copy one whole lot from PoE2. Only this direction changes." Style="{StaticResource Note}" Margin="0,5,0,13"/>
+              <TextBlock Text="Enter one whole lot. Only this direction changes." Style="{StaticResource Note}" Margin="0,5,0,10"/>
+              <TextBlock x:Name="ActiveScan" Visibility="Collapsed" TextWrapping="Wrap" Margin="0,0,0,8" FontSize="13"
+                   Foreground="{StaticResource PendingBrush}" Text="A scan sets this price. Replacing it removes the stock check and saves a manual rate."/>
+              <StackPanel x:Name="RatePair">
               <TextBlock Text="I want" Style="{StaticResource Note}"/>
               <DockPanel Margin="0,4,0,8">
                 <TextBox x:Name="Get" Width="98" Margin="0,0,8,0" AutomationProperties.Name="Amount I want"/>
@@ -151,16 +155,17 @@
                 <TextBox x:Name="Give" Width="98" Margin="0,0,8,0" AutomationProperties.Name="Amount I have"/>
                 <ComboBox x:Name="From" AutomationProperties.Name="Currency I have"/>
               </DockPanel>
+              </StackPanel>
               <TextBlock x:Name="LotCheck" Style="{StaticResource Note}" Visibility="Collapsed" Margin="0,0,0,5" AutomationProperties.LiveSetting="Polite"/>
               <TextBlock x:Name="Reference" Style="{StaticResource Note}" Margin="0,0,0,10"/>
               <TextBlock x:Name="FeeLabel" Style="{StaticResource Note}"/>
-              <WrapPanel Margin="0,5,0,8">
+              <WrapPanel x:Name="RateActions" Margin="0,5,0,8">
                 <TextBox x:Name="Fee" Width="98" Margin="0,0,8,0" AutomationProperties.Name="Optional gold per item received"/>
                 <Button x:Name="Save" Content="Apply rate" Style="{StaticResource PrimaryButton}" Padding="14,6"/>
               </WrapPanel>
               <TextBlock x:Name="Error" TextWrapping="Wrap" Foreground="{StaticResource PendingBrush}" AutomationProperties.LiveSetting="Polite"/>
-              <TextBlock Text="Session rates" FontWeight="SemiBold" Margin="0,12,0,4"/>
-              <TextBlock Text="Refresh keeps these rates. Remove one to restore the feed." Style="{StaticResource Note}"/>
+              <TextBlock x:Name="SessionHeading" Text="Session rates" FontWeight="SemiBold" Margin="0,12,0,4"/>
+              <TextBlock Text="Refresh keeps edits. A scan takes priority until it expires or you remove it." Style="{StaticResource Note}"/>
               <StackPanel x:Name="Edits" Margin="0,6,0,0"/>
             </StackPanel>
           </ScrollViewer>
@@ -179,7 +184,7 @@
       <ComboBox x:Name="Lifetime" DockPanel.Dock="Right" Width="92" AutomationProperties.Name="Expire scanned rates after" ToolTip="Scans expire automatically"/>
       <TextBlock Text="Keep scans for" VerticalAlignment="Center" Style="{StaticResource Note}"/>
     </DockPanel>
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <ScrollViewer x:Name="ScanScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
       <StackPanel>
         <Border x:Name="ScanPrompt" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource GoldBrush}"
                 BorderThickness="2,0,0,0" Padding="12,10">

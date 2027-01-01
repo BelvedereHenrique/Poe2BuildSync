@@ -16,19 +16,24 @@ public partial class MarketFlipView : UserControl
 {
     private const string Any="Any currency";
     private readonly ItemIconService _icons=new();
+    private readonly Func<string,CancellationToken,Task<FlipMarket>> _load;
     private readonly Dictionary<(string,string),FlipRate> _manual=[];
     private readonly DispatcherTimer _timer=new(){Interval=TimeSpan.FromSeconds(1)};
     private CancellationTokenSource? _download,_search;
     private TradeScope? _scope;
     private FlipMarket _market=FlipMarket.Empty;
     private FlipRate[] _rates=[];
-    private bool _binding,_sample,_online;
+    private bool _binding,_sample,_online,_refreshPaused;
     private DateTimeOffset _checked;
-    private FlipQuery? _before;
+    private sealed record SavedSearch(FlipQuery Query,string Budget,string Gold,bool IncludeGold,FlipRoute? Selected);
+    private SavedSearch? _before;
+    private FlipRoute? _selectedRoute;
     private sealed record Row(FlipRoute Route,string Payout,string Rank,string Path,string Note,Brush Tone,Brush RankTone);
 
-    public MarketFlipView()
+    public MarketFlipView():this(FlipFeed.Load) { }
+    internal MarketFlipView(Func<string,CancellationToken,Task<FlipMarket>> load)
     {
+        _load=load;
         InitializeComponent();
         InitializeScan();
         Depth.ItemsSource=new[]{2,3,4};
@@ -46,7 +51,10 @@ public partial class MarketFlipView : UserControl
         Budget.TextChanged+=(_,_)=>Changed(true);
         Value.TextChanged+=(_,_)=>Changed(true);
         Routes.SelectionChanged+=(_,_)=>ShowRoute();
-        Refresh.Click+=(_,_)=>{ if (_download!=null) _download.Cancel(); else Reload(); };
+        Refresh.Click+=(_,_)=>{
+            if (_download==null) { _refreshPaused=false; Reload(); }
+            else { _refreshPaused=true; _download.Cancel(); }
+        };
         Example.Click+=(_,_)=>ToggleExample();
         Rates.Click+=(_,_)=>Edit();
         From.SelectionChanged+=(_,_)=>PairChanged();
@@ -55,12 +63,23 @@ public partial class MarketFlipView : UserControl
         Get.TextChanged+=(_,_)=>CheckLot();
         CloseEditor.Click+=(_,_)=>CloseRates();
         Save.Click+=(_,_)=>Apply();
+        foreach (var box in new[]{Get,Give,Fee})
+        {
+            box.TextChanged+=(_,_)=>Error.Text="";
+            box.KeyDown+=(_,e)=>{
+                if (e.Key!=System.Windows.Input.Key.Enter || e.IsRepeat || !Editor.IsVisible) return;
+                e.Handled=true;
+                Apply();
+            };
+        }
         IsVisibleChanged+=(_,_)=>{
             if (!IsVisible)
             {
                 _timer.Stop();
                 _search?.Cancel();
                 _download?.Cancel();
+                _download=null;
+                Refresh.Content="Refresh";
             }
             else if (_scope!=null) Activate();
         };
@@ -70,7 +89,7 @@ public partial class MarketFlipView : UserControl
                 ScanFeedback.Text="A scan expired. Check the refreshed route before trading.";
                 ReloadEdits();
             }
-            if (_online && !_sample && NeedsRefresh && _download==null) Reload();
+            if (_online && !_sample && !_refreshPaused && NeedsRefresh && _download==null) Reload();
         };
     }
 
@@ -79,13 +98,37 @@ public partial class MarketFlipView : UserControl
     internal void Guide(Spotlight guide,bool reduceMotion)
     {
         if (Scanning) { GuideScanner(guide,reduceMotion);return; }
+        if (Editor.IsVisible)
+        {
+            guide.Start([
+                new(()=>RatePair,"Match the exchange","Enter what you receive under I want and what you pay under I have. Waymark repeats this exact lot in whole multiples."),
+                new(()=>RateActions,"Apply one direction","Enter gold per item received or leave the fee blank for an estimate when available. Press Enter to recalculate. No order is placed."),
+                new(()=>SessionHeading,"Manage your rates","Refresh keeps your edits for this character and league until you switch or quit. A scan takes priority while it lasts."),
+                new(()=>CloseEditor,"Return without saving","Back to route closes the editor. Changes only take effect when you apply them.")
+            ],reduceMotion,this);
+            return;
+        }
+        if (_sample)
+        {
+            guide.Start([
+                new(()=>FilterStrip,"Try a sample flip","This example uses three fixed offers. Start with 3 Divine Orbs and pass through Masterwork Runes."),
+                new(()=>Rankings,"Follow the trade","At the example rates, 3 Divines buy 1,140 Exalted Orbs. Those buy 6 runes that return 4 Divines. Your gain is 1 Divine before gold."),
+                new(()=>IncludeGold,"Compare gold costs","Choose Per 100k gold to compare efficiency, or enter your gold value per Divine to adjust ROI."),
+                new(()=>Example,"Return to your search","Back to market restores your previous filters and rates. Sample offers never change your market data.")
+            ],reduceMotion,this);
+            return;
+        }
         guide.Start([
-            new(()=>FilterStrip,"Start with what you have","Choose your currency and the most you’ll spend. A flip returns to that currency in up to four trades. Use Pass through to look for one item, such as Masterwork Rune."),
-            new(()=>Options,"Filter uncertain prices","5× volume requires at least five times your order in each hour. The second filter checks each pair’s historical average against poe.ninja. Your own rates override both."),
-            new(()=>Rankings,"Check the risk first","Ranked routes still show profit at the least favorable rates recorded over two hours or at your own rates. Amber routes need a price check. Their profit depends on getting better offers or filling gaps in the history."),
-            new(()=>ValidateGame,"Check every trade in PoE2","Validate in game shows which pairs to check. Select a pair in PoE2, hover Market Ratio and press the indicated key once. You can also use Enter rate on a step for a manual price."),
-            new(()=>IncludeGold,"Account for gold","Gold is shown separately. Turn this on to value gold per starting unit or rank profit per 100,000 gold. Routes with unknown fees are skipped."),
-            new(()=>Example,"Try the three-Divine example","Try example shows the trade through Exalted Orbs and Masterwork Runes. Back to market restores your filters. Edit rates keeps your own lots until you switch profiles or leagues, or restart.")
+            new(()=>FilterStrip,"Start with what you have","Choose your budget and currency. A flip returns to that currency in up to four trades. Pass through limits the search to one intermediate item."),
+            new(()=>Refresh,"Refresh the market","Refresh checks for new hourly data and keeps your edits. You can review routes without opening PoE2 or capturing a screenshot."),
+            new(()=>Options,"Filter uncertain prices","5× volume requires five times your order in each hour. The 20% filter compares the lower hourly rate with poe.ninja. Your own rates bypass both."),
+            new(()=>Rankings,"Read the results","",Hint:()=>Routes.HasItems
+                ? "Verified means stock covered every step when scanned. Ranked uses conservative prices. Check prices means the gain depends on offers you still need to confirm."
+                : "Profitable routes appear here. If the list stays empty, try a different budget, enter your own rates or choose Try example."),
+            new(()=>Rates,"Enter your own offer","Use Edit rates to add a pair, or Enter rate on a step to check the whole lot against your budget. For a two-trade flip, supply both directions."),
+            new(()=>ValidateGame,"Optional in-game check","Select the pair in PoE2 and hover Market Ratio. One keypress reads the price and first stock row for all routes using that direction."),
+            new(()=>IncludeGold,"Account for gold","Fees are shown separately by default. Rank by profit per 100,000 gold or set a gold value for adjusted ROI. Both exclude unknown fees."),
+            new(()=>Example,"Try the three-Divine example","Follow a sample trade through Exalted Orbs and Masterwork Runes. Back to market restores your search.")
         ],reduceMotion,this);
     }
     private static Visibility Show(bool condition)=>condition ? Visibility.Visible : Visibility.Collapsed;
@@ -114,6 +157,8 @@ public partial class MarketFlipView : UserControl
         _scope=null;
         _binding=true;
         _before=null;
+        _selectedRoute=null;
+        _refreshPaused=false;
         _checked=default;
         _sample=false;
         _online=false;
@@ -141,8 +186,13 @@ public partial class MarketFlipView : UserControl
     private void Activate()
     {
         _timer.Start();
-        if (!_sample && _checks.Expire(DateTimeOffset.UtcNow)) RebuildRates();
-        if (_online && !_sample && _download==null && NeedsRefresh) Reload();
+        if (!_sample && _checks.Expire(DateTimeOffset.UtcNow))
+        {
+            RebuildRates();
+            if (Editor.IsVisible) { ListEdits(); RateHint(); }
+        }
+        Status();
+        if (_online && !_sample && !_refreshPaused && _download==null && NeedsRefresh) Reload();
         else Changed();
     }
 
@@ -190,12 +240,14 @@ public partial class MarketFlipView : UserControl
         {
             var start=DateTimeOffset.FromUnixTimeSeconds(_market.PriorTrades==null ? hour : hour-3600);
             var end=DateTimeOffset.FromUnixTimeSeconds(hour+3600);
-            ggg=$"GGG  {start:dd MMM HH:mm}–{end:HH:mm} UTC   ·   {_market.Trades.Length:N0} pairs";
+            var until=start.Date==end.Date ? end.ToString("HH:mm") : end.ToString("dd MMM HH:mm");
+            ggg=$"GGG  {start:dd MMM HH:mm}–{until} UTC   ·   {_market.Trades.Length:N0} pairs";
         }
         var ninja=_market.ReferenceAt is {} at ? $"poe.ninja checked {at:HH:mm} UTC   ·   {_market.Prices.Length} prices" : "poe.ninja unavailable";
         Source.Text=_download!=null ? "Checking two hours of GGG trades and poe.ninja prices…" :
             $"{ggg}     |     {ninja}"+(_manual.Count>0 ? $"     |     {_manual.Count} session rate"+(_manual.Count==1?"":"s"):"");
-        Warning.Text=(_download==null && _market.Notice!="" ? _market.Notice+" " : "")+
+        Warning.Text=(_refreshPaused ? "Refresh canceled. Select Refresh to resume. " : "")+
+            (_download==null && _market.Notice!="" ? _market.Notice+" " : "")+
             (_checks.Count>0 ? $"{_checks.Count} scanned   ·   Valid for {_checks.Minutes} min. ":"")+
             "GGG rates are historical. Recheck stock before trading.";
     }
@@ -208,29 +260,37 @@ public partial class MarketFlipView : UserControl
         var scope=_scope;
         Refresh.Content="Cancel";
         Status();
-        Changed();
+        // Keep the last completed search usable until the refreshed quotes arrive.
+        if (_results==null) Changed();
+        FlipMarket? market=null;
         try
         {
-            var market=await Task.Run(()=>FlipFeed.Load(scope.League,cts.Token),cts.Token);
-            if (cts.IsCancellationRequested || _download!=cts) return;
-            LoadMarket(market);
+            market=await Task.Run(()=>_load(scope.League,cts.Token),cts.Token).ConfigureAwait(false);
         }
         catch(OperationCanceledException) when(cts.IsCancellationRequested) {}
-        catch(Exception ex) when (ex is System.IO.IOException or ArgumentException or InvalidOperationException or FormatException)
+        catch(Exception ex) when (ex is System.IO.IOException or ArgumentException or InvalidOperationException or FormatException or OverflowException)
         {
-            if (_download==cts) LoadMarket(FlipMarket.Empty with {Notice="Could not read the exchange. Try Refresh."});
+            market=FlipMarket.Empty with {Notice="Could not read the exchange. Try Refresh."};
         }
-        finally
+        // The view can move between the desktop and overlay during a download.
+        // Recheck the request on its dispatcher before touching any WPF state.
+        if (Dispatcher.HasShutdownStarted) return;
+        try
         {
-            if (_download==cts)
+            await Dispatcher.InvokeAsync(()=>
             {
-                _binding=false;
+                if (_download!=cts) return;
                 _download=null;
                 Refresh.Content="Refresh";
-                Status();
-                Changed();
-            }
+                if (!cts.IsCancellationRequested && market!=null) LoadMarket(market);
+                else
+                {
+                    Status();
+                    if (_results==null) Changed();
+                }
+            });
         }
+        catch (TaskCanceledException) when (Dispatcher.HasShutdownStarted) {}
     }
 
     internal void LoadMarket(FlipMarket market)
@@ -292,7 +352,9 @@ public partial class MarketFlipView : UserControl
             if (query==null) return;
             if (delay) await Task.Delay(250,token);
             if (rates.Length==0 && _download!=null) return;
-            var results=rates.Length<20 ? MarketFlip.Search(rates,query,token) :
+            // Even a single cycle can have many valid lot sizes with custom rates.
+            var results=rates.Length==0 || _sample
+                ? MarketFlip.Search(rates,query,token) :
                 await Task.Run(()=>MarketFlip.Search(rates,query,token),token);
             if (token.IsCancellationRequested) return;
             if (Dispatcher.CheckAccess()) Present(query,results);
@@ -313,7 +375,12 @@ public partial class MarketFlipView : UserControl
         if (Scanning) RenderScan();
         if (Routes.Items.Count!=0)
         {
-            Routes.SelectedIndex=0;
+            // Price, lot size and rank can all change without changing the route.
+            var previous=_selectedRoute;
+            var match=previous==null ? null : Routes.Items.OfType<Row>().FirstOrDefault(row=>
+                row.Route.Legs.Select(l=>l.Rate.From).SequenceEqual(previous.Legs.Select(l=>l.Rate.From)));
+            if (match!=null) Routes.SelectedItem=match;
+            else Routes.SelectedIndex=0;
             Routes.ScrollIntoView(Routes.SelectedItem);
             return;
         }
@@ -322,7 +389,7 @@ public partial class MarketFlipView : UserControl
         bool incomplete=!_sample && (_market.Hour==null || _market.PriorTrades==null);
         Blank(_rates.Length==0 ? "No exchange rates yet":incomplete ? "Waiting for two hours of prices":"No qualifying profit estimate");
         Breakdown.Text=_rates.Length==0 ? "Enter the lots you see in PoE2 or try the example." :
-            query.Trades==2 ? "A two-trade flip needs separate manual offers for both directions." :
+            query.Trades==2 ? "Enter or scan both directions to check a two-trade flip." :
             incomplete ? "Refresh later or enter the offers you see in PoE2 under Edit rates." :
             query.CrossCheck && _market.Prices.Length==0 && !_sample ? "Turn off the 20% filter to use GGG without poe.ninja." :
             "Try a different budget or currency. Isolated trades and extreme price differences are always excluded.";
@@ -352,6 +419,7 @@ public partial class MarketFlipView : UserControl
     {
         if (Routes.SelectedItem is not Row row || Query(out _) is not {} query) return;
         var route=row.Route;
+        _selectedRoute=route;
         string title=route.Verified ? "✓ Verified" : _sample ? "Example" : route.Legs.All(l=>l.Rate.Lot) ? "Your rates" : "Two-hour range";
         string payout=$"+{Amount(route.Profit,query.Start)}    ·    {P(route.Roi)} ROI";
         Blank(route.NeedsCheck ? "Check prices in PoE2" : $"{title}    ·    {payout}");
@@ -362,8 +430,9 @@ public partial class MarketFlipView : UserControl
         if (route.NeedsCheck) Breakdown.Text=$"If all orders fill    ·    {payout}    ·    {Gold(route.Gold)}"+extra;
         int n=0;
         foreach(var leg in route.Legs) Step(++n,leg,route.NeedsCheck,query.Turnover);
-        Tip.Text=(route.Verified?"Stock was sufficient when scanned. Offers can change. ":"")+
-            "Gold uses scanned, entered or PoE2DB fees. Spare items don’t count toward profit.";
+        Tip.Text=(route.Verified?"Stock covered each trade when scanned. Offers can change. ":
+            route.NeedsCheck?"Confirm all offers before the first trade. ":"")+
+            "Gold is estimated per item received. Spare items don’t count toward profit.";
     }
 
     private void Step(int index,FlipLeg leg,bool check,int turnover)
@@ -377,6 +446,7 @@ public partial class MarketFlipView : UserControl
         {
             var edit=new Button{Content=rate.Lot?"Edit":"Enter rate",Padding=new Thickness(9,4,9,4),Margin=new Thickness(6,0,0,0),
                 ToolTip="Replace this trade with the amounts shown in PoE2",VerticalAlignment=VerticalAlignment.Center};
+            System.Windows.Automation.AutomationProperties.SetName(edit,$"{edit.Content} for {rate.From} to {rate.To}");
             edit.Click+=(_,_)=>Edit(leg);
             DockPanel.SetDock(edit,Dock.Right);
             line.Children.Add(edit);

@@ -4,12 +4,14 @@ Open **Trading** in the sidebar or the overlay. To use the wheel, assign Trading
 
 ## Market Flip
 
-Open **Trading → Market Flip** or use **F6 → Exchange → Market Flip** in PoE2. The feature reads public exchange data. You place each order yourself.
+Open **Trading → Market Flip** or use **F6 → Exchange → Market Flip** in PoE2. **Refresh** checks for the latest available hourly data. You can rank and edit routes without a screenshot. The in-game scanner is optional. You place each order yourself.
 
 1. Pick your starting currency and the maximum whole amount you can spend. Choose two to four trades. Leave **Pass through** on **Any currency** to check every intermediate item with a usable rate.
 2. Select a result. Check all the offers in PoE2 before placing the first order. **Give** and **Get** show the planned trades. On amber **Check prices** rows, compare **Spend up to** and **Need** with the amount you can get in the game.
 3. Choose **Enter rate** beside a step. Copy **I want** and **I have** from Currency Exchange for one whole lot, then **Apply rate**. Waymark recalculates immediately. **Edit** changes an entered offer. **Edit rates** also adds a missing pair. A change applies to one direction, in multiples of the entered lot. To check a two-trade round trip, enter a real offer for each direction.
-4. **Refresh** keeps your edits. Remove one under **Edit rates** to restore the feed. Switching league, profile or restarting clears the session rates.
+4. Press **Enter** in an amount or fee field to apply the rate. **Refresh** keeps your edits and stays on your selected route if it still qualifies. If you cancel a refresh, select **Refresh** to resume. Switching league, profile or restarting clears session rates.
+
+Open **Replay tour** on Market Flip, in **Edit rates**, or in the example for help with that view. In **Edit rates**, a scan takes priority over an older manual rate. Removing the scan restores the manual rate. **Replace scan** saves a manual lot and clears the stock check. Remove both entries to restore the historical rate.
 
 **Try example** temporarily uses just three sample offers. Spend 3 Divine Orbs for 1,140 Exalted Orbs, exchange those for 6 Masterwork Runes, then sell the runes for 4 Divine Orbs. Profit is 1 Divine Orb and ROI is 1 ÷ 3 or 33.33%. The illustrated trades cost an estimated 136,800 + 9,000 + 3,200 = 149,000 gold. Choose **Back to market** to restore your search.
 
