@@ -17,7 +17,7 @@
     "Boots.json": "ab9024a3761aa1e806c9df24d408e619f91221fe00f6e434acc8a03602542549",
     "Mechanics.json": "fe36c1ee34208ce19feeafe9fad21e34f0aa26397ea03ad60509174ba2b52d80"
   },
-  "coverage": "crafting-milestone-5.md",
+  "coverage": "crafting-mechanics.md",
   "fixtures": "boot-actions.md",
   "actionEvidence": {
     "currencies": "https://poe2db.tw/us/Currency",

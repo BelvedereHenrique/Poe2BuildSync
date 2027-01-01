@@ -15,7 +15,7 @@ internal sealed record CraftMethod(string Currency, string From, string To, stri
     public string[] Materials => Omen == null ? [Currency] : [Currency, Omen];
 }
 
-// Reviewed actions for standard boots. See docs/crafting-milestone-3.md for source evidence.
+// Standard boot mechanics and sources are documented in docs/crafting-mechanics.md.
 internal static partial class BootActions
 {
     internal const string Version = "1.0.0.5.3";

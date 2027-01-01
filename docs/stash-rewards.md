@@ -34,8 +34,4 @@ The tools share a local cache of the most recently completed GGG Currency Exchan
 
 Capture and English text recognition run locally. Files under **%LOCALAPPDATA%\Poe2BuildSync\Loot** contain the price cache, preferences, confirmed layout fingerprints, saved text corrections and a bounded activity log. No game images are written or uploaded by the app. A new scan replaces the prior result. For a recognition issue, the log records frame dimensions and read counts without the item text.
 
-## Local verification
-
-Run the Crafting.Tests project with the LootTests and WelcomeTourAndWorkbenchOnWpfThread filters. The optional WAYMARK_STASH_FILE and WAYMARK_REWARD_FILE variables point to the reference 2560×1440 Currency and six-row English screenshots. WAYMARK_LOOT_REVIEW enables local diagnostics and an optional exchange.json replay. WAYMARK_GUIDE_RENDER writes opt-in UI test snapshots and can include a preview of the supplied stash. Keep these local fixtures outside source control.
-
-Loot/BuildSlots.mjs rebuilds the layout pack from pinned inputs. See [third-party notices](../THIRD-PARTY-NOTICES.md) for attribution. Recheck the input hashes and bump the alignment revision when changing coordinates.
+See [third-party notices](../THIRD-PARTY-NOTICES.md) for the sources of the stash layouts and recognition data.

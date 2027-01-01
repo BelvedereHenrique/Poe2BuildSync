@@ -13,7 +13,7 @@ Open **Trading → Market Flip** or use **F6 → Exchange → Market Flip** in P
 
 Open **Replay tour** on Market Flip, in **Edit rates**, or in the example for help with that view. In **Edit rates**, a scan takes priority over an older manual rate. Removing the scan restores the manual rate. **Replace scan** saves a manual lot and clears the stock check. Remove both entries to restore the historical rate.
 
-**Try example** temporarily uses just three sample offers. Spend 3 Divine Orbs for 1,140 Exalted Orbs, exchange those for 6 Masterwork Runes, then sell the runes for 4 Divine Orbs. Profit is 1 Divine Orb and ROI is 1 ÷ 3 or 33.33%. The illustrated trades cost an estimated 136,800 + 9,000 + 3,200 = 149,000 gold. Choose **Back to market** to restore your search.
+**Try example** loads a three-trade route with sample prices. Follow **Give** and **Get** through each step, then compare the final amount with your starting stake. Choose **Back to market** to restore your search.
 
 ### Validate in game
 
@@ -22,9 +22,9 @@ Open **Replay tour** on Market Flip, in **Edit rates**, or in the example for he
 3. Waymark reads one frame locally. A scan updates all routes using that direction, including their costs, whole lots and profit. No game orders are placed. A different pair requires confirmation. You can skip a pair, scan another one, or use **×** to remove a reading.
 4. Repeat for the next pair. Waymark prioritizes pairs shared by several displayed routes. If a route stops working it drops out and any remaining checks unique to it disappear. **View routes** brings you back to the results.
 
-**Verified** means every step had sufficient visible stock at the captured rate. The scanner reads the first price level only. For example, if 2 Divine Orbs are available at 17 Tul’s Catalysts each, that price can cover at most 2 Divine Orbs. Other price levels may be more expensive. A matching market ratio without visible stock updates the price only. Scan with the tooltip to verify stock.
+**Verified** means every step had enough visible stock at the captured rate. Waymark counts only the first price level. If that level has three units and you need five, the remaining two may cost more. Keep the stock tooltip open when scanning to check availability.
 
-The scanner reads the **Market Ratio** at the top separately from the order you typed. If your order offers 97 catalysts for 5 Divines while the market asks 18 catalysts per Divine, the scanner uses 18. When the tooltip hides the gold fee, Waymark uses the fee table if available. A scan expires after three minutes by default. Change **Keep scans for** to shorten or extend this. Removing a scan or letting it expire restores your previous manual price or the historical estimate. Scans are local to the current session, character and league. No screenshots are stored.
+Waymark reads the **Market Ratio** at the top of the exchange. The amounts in your order fields can imply a different rate. If the stock tooltip covers the fee, Waymark uses the gold fee table when available. Scans expire after three minutes by default. Change **Keep scans for** to adjust the duration. Removing a scan or letting it expire restores your previous manual price or the historical estimate. Scans apply to the current session, character and league. Waymark saves no screenshots.
 
 Use the English mouse and keyboard exchange screen. If a name or price can’t be read, close the picker and try again. **Enter rate** remains available for manual prices. Scans happen at different times and stock can change. Recheck all offers before buying.
 
@@ -38,7 +38,7 @@ Historical estimates require the same pair in the two most recent completed hour
 - **Ranked** routes still earn a profit when Waymark recalculates the entire route at the least favorable of the two averages and the four recorded price limits for every historical step. Your own rates and scans with stock stay fixed. These historical prices can include isolated trades. Check the current offers in game.
 - **Check prices** means the route lost its estimated profit at less favorable prices, a price range was missing, or a scan lacked stock information. **If filled** shows the potential return only if you get the required offers. Each warning tests one step assuming you received the planned amount from the preceding trade.
 
-For example, after receiving 972 Exalted Orbs, you need 91 Essences of the Abyss for the next trade. At 15 Exalted Orbs each, they cost 1,365. You can buy only 64. Choose **Enter rate** on that step. Set **I want** to 1 Essence of the Abyss and **I have** to 15 Exalted Orbs. The editor shows **393 Ex short** before you apply the rate. Entering 91 and 1,365 gives the same shortfall here, but limits future trades to multiples of 91 essences.
+If a step costs more than the previous trade returns, choose **Enter rate** to check the shortfall. For example, with 50 Ex you can buy six items at 8 Ex each. A seventh would cost another 6 Ex beyond your budget. Enter the smallest whole lot you can trade so Waymark can adjust the quantity.
 
 ### Filters and costs
 
@@ -75,7 +75,7 @@ Once configured, **F6** reads one image of the visible PoE2 client. Waymark save
 
 - Hover an item you already listed. **Hold F7 for half a second and release** to start tracking. Waymark copies the item once. It uses its English text and price note. If the price is missing, enter it manually. Identical items can have separate histories.
 - Open **F6 → Selling** beside your own merchant tab. From the list, hold the pointer still over the in-game item and **tap F7**. Waymark reads the price note, opens the PoE2 price editor with a right-click and shows lower prices. Check that the editor is open for the expected item and currency.
-- **Set 4 Chaos** on a 5 Chaos listing replaces the amount and sends Enter immediately. Choose it only if you intend to change the listing. Tracked items show **Submitted** in history. This records the request, since Waymark cannot verify acceptance by the server. Check the actual price in PoE2.
+- **Set** changes the amount in the current currency and sends Enter immediately. Choose it only when you intend to change the listing. **Submitted** in history records the request. Check the actual price in PoE2 to confirm the server accepted it.
 - **Fill** enters the number for a different currency. For example, on a Divine Orb listing, **Fill 180 Ex** enters 180. Keep the amount field selected and the currency dropdown closed. Click **Switch to Exalted Orb** in Waymark to move the highlight with Tab and the arrow keys.
 - **Switch** checks one image of the PoE2 window in memory. It uses the highlight, icon column and label widths in the English menu to check the requested row and a neighbouring row. If the check succeeds, Waymark sends one Enter to accept the orb. The image is discarded. If the check fails, choose the orb manually.
 - **Verify both the amount and the orb in PoE2.** The highlight alone does not change the currency. Check the closed dropdown before you click **List Item**. Waymark cannot verify the final selection. If anything looks wrong, cancel the edit.

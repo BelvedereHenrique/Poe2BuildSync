@@ -18,3 +18,22 @@ releases/
 # Local Impeccable consent and detector state
 /.impeccable/config.local.json
 /.impeccable/hook.cache.json
+
+# Publish only reviewed guides, reference data and release notes.
+/docs/*
+!/docs/inspect-samples/
+/docs/inspect-samples/*
+!/docs/boot-actions.md
+!/docs/campaign.md
+!/docs/craft-for-profit.md
+!/docs/crafting-mechanics.md
+!/docs/crafting-solver.md
+!/docs/crafting-sources.json
+!/docs/inspect-samples/helmet.txt
+!/docs/inspect-samples/quill-rain.txt
+!/docs/inspect.md
+!/docs/release-2.0.0.md
+!/docs/stash-rewards.md
+!/docs/tablet-analysis.md
+!/docs/trading.md
+!/docs/trials.md

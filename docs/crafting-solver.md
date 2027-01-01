@@ -108,4 +108,4 @@ A typical one to three target goal finishes in well under a second. Six targets 
 
 New equipment classes need a model that implements `ICraftModel` with exact transition rules and a canonical state key. The solver core needs no changes. Supply `Branch.Chance` and `Move.Cost` only from verified sources. Test the new model's state merge with the same successor-equivalence check before trusting its verdicts.
 
-Run `dotnet test Tests/Crafting.Tests.csproj`. The [correctness audit](audits/crafting-solver-audit.md) includes an independent small-graph check.
+Run `dotnet test Tests/Crafting.Tests.csproj` to check the solver, including the [solver regression tests](../Tests/SolverAuditTests.cs).
