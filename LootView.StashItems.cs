@@ -15,6 +15,7 @@ public partial class LootView
     private readonly List<StashQuote> _checks=[];
     internal bool IsGems=>!_rewards && _grid.Tab=="Gems";
     internal IReadOnlyList<StashQuote> Checks=>_checks;
+    internal GemHit[] VisibleGems { get; private set; }=[];
     internal bool LookingUp=>_checking!=null;
 
     private void SelectLayout()
@@ -40,7 +41,11 @@ public partial class LootView
     {
         _checking?.Cancel();
         _checking=null;
-        if(!cancelOnly) _checks.Clear();
+        if(!cancelOnly)
+        {
+            _checks.Clear();
+            VisibleGems=[];
+        }
         Message("");
     }
 
@@ -66,8 +71,6 @@ public partial class LootView
                 return;
             }
             if(point!=null && (_frame==null || !StashQuote.InStash(point.Value,_frame.Height))) return;
-            if(point is {} at)
-                _checks.RemoveAll(q=>q.Anchor is {} old && StashQuote.SameSpot(old,at,_frame!.Height));
             MarketCheck? trade=null;
             if(item.Filters.Length>0 && _book.Price(item.ExchangeName)==null)
             {
@@ -81,7 +84,15 @@ public partial class LootView
                     await TradeMarket.CheckItem(league,item.Filters,"available",null,token);
                 if(_checking!=request || token.IsCancellationRequested || trade.League!=_book.League) return;
             }
-            if(point==null) _checks.RemoveAll(q=>q.Anchor==null && q.Gem.Type==item.Type && q.Gem.Basis==item.Basis);
+            if(point is {} at)
+            {
+                var match=VisibleGems.FirstOrDefault(g=>Math.Abs(g.Center.X-at.X)<=_frame!.Height/45d &&
+                    Math.Abs(g.Center.Y-at.Y)<=_frame.Height/45d);
+                var anchor=match?.Center ?? at;
+                _checks.RemoveAll(q=>q.Anchor is {} old && StashQuote.SameSpot(old,anchor,_frame!.Height));
+                point=anchor;
+            }
+            else _checks.RemoveAll(q=>q.Anchor==null && q.Gem.Type==item.Type && q.Gem.Basis==item.Basis);
             _checks.Insert(0,new(item,point,trade));
             if(_checks.Count>100) _checks.RemoveAt(_checks.Count-1);
             Scroller.ScrollToHome();
@@ -110,11 +121,21 @@ public partial class LootView
         }
     }
 
+    private string GemHint()
+    {
+        if(_frame==null) return $"Open Gems in PoE2 and press {_stashKey} to price visible uncut gems by level.";
+        int priced=VisibleGems.GroupBy(g=>g.Name).Where(g=>_book.Price(g.Key)!=null).Sum(g=>g.Count());
+        string found=VisibleGems.Length==0 ? "No uncut gems marked." :
+            _prices!=null ? $"{VisibleGems.Length} uncut gems detected." : $"{priced} of {VisibleGems.Length} uncut gems priced.";
+        return _compact ? $"{found} Reopen with {_stashKey} after scrolling. Use {_priceKey} on a cut or missed gem."
+            : $"{found} Prices are per gem. Paste a cut gem to check trade.";
+    }
+
     private void RenderChecks()
     {
         GemHeader.Text=$"Uncut gems   ·   {_book.Currency} per gem";
         Summary.Text=_compact ? _checks.Count==0 ? GemHeader.Text : "Last check" : "Checked gems";
-        if(!_compact && _checks.Count==0)
+        if(!_compact && _checks.Count==0 && VisibleGems.Length==0)
         {
             Rows.Children.Add(Note("Copy a gem in PoE2 with Ctrl+Alt+C, then choose Paste gem."));
             var hint=Note("Cut skills use the lowest asking price found at the same level. Uncut gems use the exchange table.");
@@ -143,6 +164,17 @@ public partial class LootView
             row.Children.Add(info);
             Rows.Children.Add(row);
         }
+        if(!_compact && VisibleGems.Length>0)
+        {
+            Summary.Text=$"Visible gems   ·   {_book.Currency} each";
+            foreach(var group in VisibleGems.OrderBy(g=>g.Center.Y).ThenBy(g=>g.Center.X).GroupBy(g=>g.Name))
+            {
+                var price=_book.Price(group.Key);
+                var line=Line($"{group.Count()} × {group.Key}",PriceBook.Short(price),false);
+                line.ToolTip=Detail(price);
+                Rows.Children.Add(line);
+            }
+        }
         if(_compact && _checks.Count>0) Rows.Children.Add(new TextBlock{Text=GemHeader.Text,Foreground=Ink("Gold"),
             FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,2,0,6)});
         RenderGemLevels();
@@ -151,6 +183,7 @@ public partial class LootView
     private void RenderGemLevels()
     {
         var highlight=_checks.FirstOrDefault()?.Gem.ExchangeName;
+        var visible=VisibleGems.Select(g=>g.Name).ToHashSet();
         var host=_compact ? Rows : GemLevels;
         var table=new Grid { Background=Ink("Panel") };
         void Cell(int row,int column,string text,string ink,string? tip=null,bool marked=false)
@@ -167,7 +200,7 @@ public partial class LootView
         {
             if(StashGem.GemName(family,level) is not {} name) return;
             var amount=_book.Price(name);
-            bool marked=name==highlight;
+            bool marked=name==highlight || highlight==null && visible.Contains(name);
             Cell(row,column,PriceBook.Short(amount),amount==null?"Muted":!_book.Fresh?"Pending":marked?"Success":"Text",
                 name+" · "+Detail(amount),marked);
         }

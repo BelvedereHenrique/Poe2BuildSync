@@ -64,7 +64,11 @@ internal sealed record Alignment(int Width,int Height,Placement Grid,byte[] Samp
     }
 
     internal static Placement? Detect(Bitmap frame,IEnumerable<Alignment> known)
+        =>Detect(frame,known,out _);
+
+    internal static Placement? Detect(Bitmap frame,IEnumerable<Alignment> known,out GemHit[] gems)
     {
+        gems=[];
         if(frame.Height<480 || frame.Width<frame.Height) return null;
         var matches=known.Where(k=>k.Matches(frame)).Select(k=>k.Grid).Distinct().Take(2).ToArray();
         if(matches.Length>0) return matches.Length==1 ? matches[0] : null;
@@ -73,6 +77,13 @@ internal sealed record Alignment(int Width,int Height,Placement Grid,byte[] Samp
         double z=frame.Height/1440d;
         int Green(int x,int y)=>frame.GetPixel((int)Math.Round(x*z),(int)Math.Round(y*z)).G;
         if (Enumerable.Range(0,40).Count(i=>Green(304+i*7,89)>175)<23) return null;
+        var panel=new StashPanel(frame);
+        foreach(int shift in new[]{0,47})
+        {
+            if(!GemReader.IsOpen(panel,shift)) continue;
+            gems=GemReader.Read(panel,shift,z);
+            return new("Gems",Top:shift);
+        }
         foreach(int shift in new[]{0,47})
         {
             int dark=0,edge=0;
@@ -93,6 +104,6 @@ internal sealed record Alignment(int Width,int Height,Placement Grid,byte[] Samp
             }
             if(hits>=24) return grid;
         }
-        return null;
+        return panel.MatchSlots();
     }
 }

@@ -99,6 +99,45 @@ public class LootTests
             Assert.True(pending.IsCompletedSuccessfully);
             Assert.Empty(view.Checks);
             Assert.False(view.LookingUp);
+            if(Environment.GetEnvironmentVariable("WAYMARK_TAB_FIXTURES") is {} captures)
+            {
+                view.Accept(StashDetectionTests.LocalFrame(captures,"2652"));
+                pump();
+                Assert.True(view.IsGems);
+                Assert.False(view.Confirmed);
+                Assert.Equal("Gems",view.Layouts.SelectedItem);
+                Assert.Equal(73,view.VisibleGems.Length);
+                Assert.Contains("4 of 73",view.ShortcutHint.Text);
+                Assert.Empty(view.Checks);
+                Badges.Draw(canvas,view);
+                Assert.Equal(73,canvas.Children.Count);
+                string LabelAt(int left)
+                {
+                    var badge=Assert.Single(canvas.Children.OfType<Border>(),b=>
+                        Math.Abs(Canvas.GetLeft(b)-left)<4 && Math.Abs(Canvas.GetTop(b)-398)<4);
+                    var label=Assert.IsType<Border>(badge.Child);
+                    Assert.Equal(VerticalAlignment.Top,label.VerticalAlignment);
+                    return Assert.IsType<TextBlock>(Assert.IsType<Viewbox>(label.Child).Child).Text;
+                }
+                Assert.Equal("5",LabelAt(40));
+                Assert.Equal("9",LabelAt(104));
+                var skill=Assert.Single(view.VisibleGems,h=>h.Name=="Uncut Skill Gem (Level 19)");
+                Assert.InRange(skill.Center.Y,428,432);
+                Assert.Equal(72,skill.Center.X);
+                view.CheckStashItem(Uncut,skill.Center).GetAwaiter().GetResult();
+                Badges.Draw(canvas,view);
+                Assert.Equal(73,canvas.Children.Count);
+                Assert.Single(view.Checks);
+                Click(view.ClearStash);
+                Badges.Draw(canvas,view);
+                Assert.Empty(canvas.Children);
+                view.Accept(StashDetectionTests.LocalFrame(captures,"2705"));
+                pump();
+                Assert.Equal(76,view.VisibleGems.Length);
+                shot("gems-auto");
+                view.Layouts.SelectedItem="Augments";
+                Assert.Empty(view.VisibleGems);
+            }
             view.Width=double.NaN;
             view.Open("Example","F4","F5",offline:Demo());
             Click(view.RewardTab);
@@ -293,7 +332,7 @@ public class LootTests
         File.WriteAllLines(Path.Combine(folder,"prices.txt"),LootPack.Data.Tabs.Select(t=>
             $"{t.Key} {t.Value.Count(s=>book.Price(s.Name)!=null)}/{t.Value.Length}").Concat(new[]{
             "Orb of Annulment","Perfect Orb of Augmentation","Thaumaturgic Flux (Level 20)","Orb of Chance","Blazing Flux"
-        }.Select(n=>$"{n}: {book.Price(n)}")));
+        }.Concat(LootPack.Names.Where(n=>n.StartsWith("Uncut "))).Select(n=>$"{n}: {book.Price(n)}")));
         Assert.True(book.Price("Orb of Annulment")>0);
         Assert.True(book.Price("Simulacrum Splinter")>0);
     }
@@ -304,6 +343,7 @@ public class LootTests
         if (Environment.GetEnvironmentVariable("WAYMARK_STASH_FILE") is not {Length:>0} path) return;
         using var frame=new Bitmap(path);
         Assert.Equal(new Placement(),Alignment.Detect(frame,[]));
+        Assert.Equal(new Placement(),new StashPanel(frame).MatchSlots());
         using var scaled=new Bitmap(frame,1920,1080);
         Assert.Equal(new Placement(),Alignment.Detect(scaled,[]));
         using var wide=new Bitmap(3440,1440);

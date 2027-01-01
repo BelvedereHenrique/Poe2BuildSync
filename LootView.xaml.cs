@@ -215,10 +215,11 @@ public partial class LootView : UserControl
         if(!_rewards)
         {
             _frame=image;
-            var auto=Alignment.Detect(image,_prefs.Alignments);
+            var auto=Alignment.Detect(image,_prefs.Alignments,out var gems);
             _grid=auto ?? new(_prefs.Tab);
-            _confirmed=auto!=null;
-            if(!_inMemory) LootFiles.Log($"stash {image.Width}x{image.Height} match={auto?.Tab??"unconfirmed"}");
+            _confirmed=auto!=null && !IsGems;
+            VisibleGems=gems;
+            if(!_inMemory) LootFiles.Log($"stash {image.Width}x{image.Height} match={auto?.Tab??"unconfirmed"} gems={gems.Length}");
             _setting=true;
             SelectLayout();
             Filter.Clear();
@@ -298,9 +299,9 @@ public partial class LootView : UserControl
         var fixedSlots=!_rewards && !IsGems;
         ShortcutHint.Text=_rewards
             ? $"{_rewardKey} in PoE2 reads visible English rewards once. Scroll and press again for more."
-            : IsGems ? _compact ? $"Press {_priceKey} over a gem to mark its price. Clear before scrolling or sorting."
-                : $"Open your gem stash in PoE2. Press {_stashKey}, then {_priceKey} over a gem to mark its price."
-            : $"Tap {_stashKey} in PoE2 to show or hide prices. Hold for a quick look. Reopen after switching tabs.";
+            : IsGems ? GemHint()
+            : _compact && _confirmed ? $"{_grid.Tab}   ·   Hide with {_stashKey}. Reopen after switching tabs."
+            : $"Tap {_stashKey} in PoE2 to detect the open stash tab. Hold for a quick look. Reopen after switching tabs.";
         RewardTools.Visibility=Show(_rewards);
         StashTools.Visibility=Show(!_rewards);
         FindSlot.Visibility=Show(fixedSlots);
@@ -309,9 +310,8 @@ public partial class LootView : UserControl
         PreviewWidth.Width=new GridLength(_compact||_rewards?0:IsGems?1.35:1,GridUnitType.Star);
         PasteStash.Visibility=ClearStash.Visibility=Show(IsGems);
         PasteStash.IsEnabled=_checking==null;
-        ClearStash.IsEnabled=_checks.Count!=0 || _checking!=null;
+        ClearStash.IsEnabled=_checks.Count!=0 || VisibleGems.Length>0 || _checking!=null;
         ClearStash.Content=_checking==null?"Clear":"Cancel";
-        LoadImage.Visibility=Show(!IsGems);
         AugmentTools.Visibility=Show(fixedSlots && Layouts.SelectedItem as string=="Augments");
         Adjust.Visibility=Show(fixedSlots && _frame!=null);
         Confirm.Visibility=Show(fixedSlots && _frame!=null && !_confirmed);
@@ -319,7 +319,7 @@ public partial class LootView : UserControl
         PositionHint.Visibility=Show(!IsGems);
         PositionHint.Text=
             _frame==null ? "Unit prices · quantities unknown. Empty slots also show prices." :
-            !_confirmed ? "Unit prices · quantities unknown. Match the tab and check the outlines before confirming." :
+            !_confirmed ? "Choose the tab and check the outlines before confirming." :
             "Unit prices · quantities unknown. Choose Align if the labels are off.";
         LeagueName.Text=string.IsNullOrEmpty(_book.League)?"Active league":_book.League;
         Stamp.Text=_prices==null?_book.Source:"Loading the latest exchange hour…";

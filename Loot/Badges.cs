@@ -13,7 +13,8 @@ internal static class Badges
     private static readonly SolidColorBrush Gold=new(Color.FromRgb(255,215,145));
     private static readonly SolidColorBrush Green=new(Color.FromRgb(145,247,172));
 
-    internal static Border StashCell(double width,decimal? value,bool show,bool diagram,bool fresh)
+    internal static Border StashCell(double width,decimal? value,bool show,bool diagram,bool fresh,
+        VerticalAlignment position=VerticalAlignment.Bottom)
     {
         var box=new Border {Width=width,Height=width,Background=diagram?Back:Brushes.Transparent,
             BorderBrush=show?Brushes.DimGray:Gold,BorderThickness=new Thickness(!show?2:diagram?1:0)};
@@ -21,7 +22,7 @@ internal static class Badges
         var text=new TextBlock {Text=PriceBook.Short(value),Foreground=value==null?Brushes.LightGray:fresh?Gold:Brushes.Salmon,
             FontWeight=FontWeights.SemiBold,FontSize=18};
         box.Child=new Border {Background=Back,Padding=new Thickness(2,1,2,1),
-            VerticalAlignment=diagram?VerticalAlignment.Center:VerticalAlignment.Bottom,
+            VerticalAlignment=diagram?VerticalAlignment.Center:position,
             HorizontalAlignment=diagram?HorizontalAlignment.Center:HorizontalAlignment.Left,
             Child=new Viewbox {Width=width*(diagram?.9:.73),Height=width*(diagram?.5:.31),Child=text}};
         return box;
@@ -32,15 +33,26 @@ internal static class Badges
         var book=view.Book;
         if(view.IsGems)
         {
-            double size=canvas.Height*.048;
+            double size=canvas.Height*64/1440;
+            void Mark(System.Drawing.Point center,decimal? value,bool fresh)
+            {
+                var badge=StashCell(size,value,true,false,fresh,VerticalAlignment.Top);
+                Canvas.SetLeft(badge,Math.Max(0,center.X-size*.47));
+                Canvas.SetTop(badge,center.Y-size*.47);
+                canvas.Children.Add(badge);
+            }
+            foreach(var group in view.VisibleGems.GroupBy(g=>g.Name))
+            {
+                var price=book.Price(group.Key);
+                foreach(var hit in group)
+                    if(!view.Checks.Any(q=>q.Anchor==hit.Center))
+                        Mark(hit.Center,price,book.Fresh);
+            }
             foreach(var quote in view.Checks.Reverse())
             {
                 if(quote.Anchor is not {} p) continue;
                 var price=quote.Value(book).Price;
-                var badge=StashCell(size,price,true,false,quote.Trade!=null || book.Fresh);
-                Canvas.SetLeft(badge,Math.Max(0,p.X-size*.38));
-                Canvas.SetTop(badge,p.Y-size*.55);
-                canvas.Children.Add(badge);
+                Mark(p,price,quote.Trade!=null || book.Fresh);
             }
             return;
         }
