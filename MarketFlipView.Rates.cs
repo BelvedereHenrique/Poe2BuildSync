@@ -70,8 +70,10 @@ public partial class MarketFlipView
     {
         if (From.SelectedItem is not string a || To.SelectedItem is not string b) return;
         var rate=_market.Quotes([]).FirstOrDefault(r=>r.From==a && r.To==b);
+        Reference.Foreground=Ink(rate?.Excluded!=null ? "Pending":"Muted");
         Reference.Text=rate==null ? "No recorded pair." :
-            (rate.Source==FlipSource.Ggg ? "GGG average":"poe.ninja")+
+            rate.Excluded is string reason ? $"Excluded · {reason}. Enter the offer shown in PoE2." :
+            "Lower GGG rate over two hours"+
             (rate.Give<=rate.Get ? $"   ·   1 {UnitName(a)} ≈ {(decimal)rate.Get/rate.Give:0.####} {UnitName(b)}"
             : $"   ·   {(decimal)rate.Give/rate.Get:0.####} {UnitName(a)} ≈ 1 {UnitName(b)}");
     }

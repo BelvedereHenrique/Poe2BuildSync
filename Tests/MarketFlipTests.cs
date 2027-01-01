@@ -62,7 +62,7 @@ public sealed class MarketFlipTests
     public void SameStakeCanEarnMorePerGoldByKeepingIntermediateUnits()
     {
         FlipRate[] graph=[new("A","B",5,15,FlipSource.Ggg,2),Lot("B","C",1,13,3),
-            Lot("C","D",5,10,6),new("D","A",12,10,FlipSource.Ggg,9)];
+            Lot("C","D",5,10,6),new("D","A",24,20,FlipSource.Ggg,9)];
         var q=new FlipQuery("A",1);
         Assert.Equal(10,MarketFlip.Search(graph,q).Routes.Single().Return);
         foreach (var adjusted in new[]{q with {PerGold=true},q with {GoldValue=26}})
@@ -81,7 +81,7 @@ public sealed class MarketFlipTests
             new("X","Y",500,1000,FlipSource.Ggg,Reference:2),new("Y","A",1000,500,FlipSource.Ggg,Reference:0.5m)];
         var q=new FlipQuery("A",15,Turnover:5,CrossCheck:true);
         Assert.Equal(1,Assert.Single(MarketFlip.Search(rates,q).Routes).Cost);
-        Assert.Equal(9,Assert.Single(MarketFlip.Search(rates,q with {Turnover=1}).Routes).Cost);
+        Assert.Equal(4,Assert.Single(MarketFlip.Search(rates,q with {Turnover=1}).Routes).Cost);
         rates[0]=rates[0] with {Reference=1.5m};
         Assert.Empty(MarketFlip.Search(rates,q).Routes);
         rates[0]=Lot("A","X",1,2);
@@ -99,7 +99,8 @@ public sealed class MarketFlipTests
         {
             string[] nodes=["A","B","C","D","A"];
             var graph=Enumerable.Range(0,4).Select(k=>new FlipRate(nodes[k],nodes[k+1],rand.Next(1,15),
-                rand.Next(1,21),rand.Next(2)==0?FlipSource.Ggg:FlipSource.Manual,rand.Next(10))).ToArray();
+                rand.Next(1,21),rand.Next(2)==0?FlipSource.Ggg:FlipSource.Manual,rand.Next(10)))
+                .Select(r=>r.Lot ? r : r with {Give=r.Give*2,Get=r.Get*2}).ToArray();
             var q=new FlipQuery("A",35,GoldValue: i%3==0?100:null,PerGold:i%3==1);
             var expected=0m;
             // Enumerate all choices of how much to keep before each exchange.
@@ -113,7 +114,7 @@ public sealed class MarketFlipTests
                     return;
                 }
                 var e=graph[index];
-                long amount=e.Source==FlipSource.Ggg ? Math.Min(budget,e.Give) : budget;
+                long amount=e.Source==FlipSource.Ggg ? Math.Min(budget,e.Give/2) : budget;
                 for(long pay=1;pay<=amount;pay++)
                 {
                     if (e.Lot && pay%e.Give!=0) continue;
@@ -124,6 +125,50 @@ public sealed class MarketFlipTests
             Walk(0,35,0,0);
             Assert.Equal(expected,MarketFlip.Search(graph,q).Routes.SingleOrDefault()?.Score??0);
         }
+    }
+
+    [Fact]
+    public void GreaterJewellerVerisiumSpikeNeverRanksWithFiltersOff()
+    {
+        const string div="Divine Orb",orb="Greater Jeweller's Orb",liquid="Liquid Verisium";
+        var current=new PairVolume[]{new(orb,div,821,20),new(orb,liquid,1,930),new(liquid,div,23957,1420)};
+        var prior=new PairVolume[]{new(orb,div,1615,28),new(liquid,div,26441,1434)};
+        var prices=new NinjaPrice[]{new(div,div,1,null,0),new(orb,div,.004512m,null,0),new(liquid,div,.0535m,null,0)};
+        var snapshot=new FlipMarket(1798765200,current,prices,null,"",prior);
+        var q=new FlipQuery(div,3,Via:orb,Turnover:1,CrossCheck:false);
+        foreach (var market in new[]{snapshot,snapshot with {Prices=[]},snapshot with {PriorTrades=current,Prices=[]}})
+        {
+            var quotes=market.Quotes([]);
+            Assert.NotNull(quotes.Single(x=>x.From==orb && x.To==liquid).Excluded);
+            foreach(var mode in new[]{q,q with {GoldValue=100000},q with {PerGold=true}})
+                Assert.Empty(MarketFlip.Search(quotes,mode).Routes);
+        }
+        // Even a repeated high-volume extreme is unusable, in either direction.
+        current[1]=new(orb,liquid,100,93000);
+        var repeated=(snapshot with {PriorTrades=current}).Quotes([]);
+        Assert.All(repeated.Where(r=>r.From!=div && r.To!=div),r=>Assert.Equal("Far from poe.ninja",r.Excluded));
+        Assert.Empty(MarketFlip.Search(repeated,q).Routes);
+    }
+
+    [Fact]
+    public void RatesAndCapacityAreConservativeIndependentlyInBothDirections()
+    {
+        var market=new FlipMarket(7200,[new("A","B",200,400)],[],null,"",[new("B","A",250,100)]);
+        var rates=market.Quotes([]);
+        var ab=rates.Single(r=>r.From=="A");
+        var ba=rates.Single(r=>r.From=="B");
+        Assert.Equal(100,ab.HourlyVolume);
+        Assert.Equal(250,ba.HourlyVolume);
+        Assert.Equal(40,ab.Receive(100,5));
+        Assert.Equal(20,ba.Receive(100,5));
+        Assert.Null(ab.Excluded);
+        Assert.Null(ba.Excluded);
+        var volatilePair=market with {PriorTrades=[new("A","B",200,900)]};
+        Assert.All(volatilePair.Quotes([]),r=>Assert.NotNull(r.Excluded));
+        Assert.All((market with {PriorTrades=null}).Quotes([]),r=>Assert.NotNull(r.Excluded));
+        var manual=volatilePair.Quotes([Lot("A","B",1,3)]);
+        Assert.Null(manual.Single(r=>r.From=="A").Excluded);
+        Assert.NotNull(manual.Single(r=>r.From=="B").Excluded);
     }
 
     [Fact]
@@ -142,7 +187,7 @@ public sealed class MarketFlipTests
     }
 
     [Fact]
-    public void NinjaUsesTradedPairsOnlyAndGGGWins()
+    public void NinjaOnlyPricesAreReferenceOnlyAndGGGWins()
     {
         var prices=NinjaPrice.Read(Encoding.UTF8.GetBytes("""
             {"core":{"items":[{"id":"d","name":"Divine Orb"}],"primary":"d"},
@@ -153,27 +198,36 @@ public sealed class MarketFlipTests
         var market=FlipMarket.Empty with {Prices=prices};
         var pair=market.Quotes([]);
         Assert.Equal(2,pair.Length);
+        Assert.All(pair,r=>Assert.NotNull(r.Excluded));
         Assert.Equal(10,pair.Single(r=>r.From=="Divine Orb").Receive(2,1));
         var actual=(market with {Trades=[new("Divine Orb","Rune",2,16)]}).Quotes([]);
         Assert.All(actual,r=>{Assert.Equal(FlipSource.Ggg,r.Source);Assert.True(r.Outlier);});
         Assert.Empty(MarketFlip.Search(actual,new("Divine Orb",4)).Routes);
     }
 
-    [Fact]
-    public void OptionalRecordedExchangeSample()
+    internal static FlipMarket? Recorded(string? folder)
     {
-        var folder=Environment.GetEnvironmentVariable("WAYMARK_GUIDE_RENDER");
-        if (!File.Exists(Path.Combine(folder??"","ggg.json"))) return;
+        if (folder==null || !File.Exists(Path.Combine(folder,"ggg-1.json"))) return null;
         var data=File.ReadAllBytes(Path.Combine(folder!,"ggg.json"));
         using var root=JsonDocument.Parse(data);
         var hour=root.RootElement.GetProperty("next_change_id").GetInt64()-3600;
         var history=ExchangeHour.Parse(data,hour,ExchangeItems.Names,true);
-        var pairs=history.Markets.Values.MaxBy(p=>p.Count)!;
+        var league=history.Markets.MaxBy(p=>p.Value.Count).Key;
+        var previous=ExchangeHour.Parse(File.ReadAllBytes(Path.Combine(folder,"ggg-1.json")),hour-3600,ExchangeItems.Names,true);
         var ninja=Directory.GetFiles(folder!,"poe-*.json").Append(Path.Combine(folder!,"ninja.json"))
             .SelectMany(file=>NinjaPrice.Read(File.ReadAllBytes(file))).ToArray();
-        var quotes=new FlipMarket(hour,[..pairs],ninja,null,"").Quotes([]);
-        var report=new List<string>{$"{pairs.Count} pairs, {ninja.Length} reference prices, {quotes.Count(r=>r.GoldPerUnit==null)} missing fees"};
+        return new(hour,[..history.Markets[league]],ninja,DateTimeOffset.UtcNow,"",[..previous.Markets[league]]);
+    }
+
+    [Fact]
+    public void OptionalRecordedExchangeSample()
+    {
+        var folder=Environment.GetEnvironmentVariable("WAYMARK_GUIDE_RENDER");
+        if (Recorded(folder) is not {} market) return;
+        var quotes=market.Quotes([]);
+        var report=new List<string>{$"{market.Trades.Length} pairs, {market.Prices.Length} reference prices, {quotes.Count(r=>r.GoldPerUnit==null)} missing fees"};
         foreach(var q in new FlipQuery[]{new("Divine Orb",3),new("Divine Orb",3,Turnover:5,CrossCheck:true),
+            new("Divine Orb",3,GoldValue:100000),new("Divine Orb",3,PerGold:true),
             new("Divine Orb",3,Turnover:5,CrossCheck:true,PerGold:true),new("Exalted Orb",2000)})
         {
             var clock=System.Diagnostics.Stopwatch.StartNew();
@@ -181,7 +235,8 @@ public sealed class MarketFlipTests
             report.Add($"{q} {clock.ElapsedMilliseconds}ms · {result.Checked} cycles · {result.Profitable} winners");
             report.AddRange(result.Routes.Take(3).Select(r=>string.Join(" ",r.Legs.Select(l=>$"{l.Give} {l.Rate.From}"))+" → "+r.Return));
             Assert.True(result.Checked>0);
-            Assert.All(result.Routes,r=>Assert.True(r.Legs.All(l=>l.Give>0 && l.Get>0)));
+            Assert.All(result.Routes,r=>Assert.True(r.Legs.All(l=>l.Give>0 && l.Get>0 && l.Rate.Excluded==null &&
+                l.Rate.HourlyVolume>=2*l.Give && l.Rate.Source==FlipSource.Ggg)));
         }
         File.WriteAllLines(Path.Combine(folder!,"report.txt"),report);
     }

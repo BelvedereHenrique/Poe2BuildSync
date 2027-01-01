@@ -52,7 +52,8 @@ internal sealed record NinjaPrice(string Name, string Primary,decimal Value,stri
     }
 }
 
-internal sealed record FlipMarket(long? Hour,PairVolume[] Trades,NinjaPrice[] Prices,DateTimeOffset? ReferenceAt,string Notice)
+internal sealed record FlipMarket(long? Hour,PairVolume[] Trades,NinjaPrice[] Prices,DateTimeOffset? ReferenceAt,
+    string Notice,PairVolume[]? PriorTrades=null)
 {
     internal static readonly FlipMarket Empty=new(null,[],[],null,"");
     internal static readonly FlipRate[] Sample=[
@@ -65,13 +66,32 @@ internal sealed record FlipMarket(long? Hour,PairVolume[] Trades,NinjaPrice[] Pr
     {
         Dictionary<(string,string),FlipRate> map=[];
         var prices=Prices.DistinctBy(p=>p.Name).ToDictionary(p=>p.Name);
-        foreach (var p in Trades.Where(p=>p.UnitsA>0 && p.UnitsB>0))
+        var previous=Directions(PriorTrades??[]);
+        foreach (var (pair,current) in Directions(Trades))
         {
-            map[(p.A,p.B)]=new(p.A,p.B,p.UnitsA,p.UnitsB,FlipSource.Ggg);
-            map[(p.B,p.A)]=new(p.B,p.A,p.UnitsB,p.UnitsA,FlipSource.Ggg);
+            if (!previous.TryGetValue(pair,out var prior))
+            {
+                map[pair]=current with {Rejection="Only one hour of trades"};
+                continue;
+            }
+
+            var now=(decimal)current.Get/current.Give;
+            var before=(decimal)prior.Get/prior.Give;
+            string? reason=current.Rejection ?? prior.Rejection;
+            if (Math.Min(Math.Min(prior.Give,prior.Get),Math.Min(current.Give,current.Get))<2)
+                reason="Only one unit traded";
+            else if (FlipRate.Disagree(now,before)) reason="Unstable across hours";
+            else if (Reference(current) is decimal reference &&
+                (FlipRate.Disagree(now,reference) || FlipRate.Disagree(before,reference)))
+                reason="Far from poe.ninja";
+
+            // Choose the lower output separately in each direction. Simply
+            // inverting the more conservative forward rate inflates the reverse.
+            var lower=now<=before ? current : prior;
+            map[pair]=lower with {Volume=Math.Min(current.Give,prior.Give),Rejection=reason};
         }
-        // Only use a real highest-volume pair as a fallback. Dividing two item
-        // valuations does not establish that the pair has ever traded.
+        // A poe.ninja-only price is useful in the editor, but has no hour-by-hour
+        // pair volumes to substantiate an automatic recommendation.
         foreach (var p in prices.Values)
         {
             if (p.Pair is not string pair || pair==p.Name || p.Units is <0.000000001m or >1000000000m ||
@@ -84,8 +104,30 @@ internal sealed record FlipMarket(long? Hour,PairVolume[] Trades,NinjaPrice[] Pr
         foreach(var r in changes) map[(r.From,r.To)]=r;
         return map.Values.Select(r=>r with {
             GoldPerUnit=r.GoldPerUnit ?? ExchangeItems.Fee(r.To),
-            Reference=prices.TryGetValue(r.From,out var a) && prices.TryGetValue(r.To,out var b) &&
-                a.Primary==b.Primary ? a.Value/b.Value : null
+            Reference=Reference(r)
         }).ToArray();
+
+        decimal? Reference(FlipRate r) =>
+            prices.TryGetValue(r.From,out var a) && prices.TryGetValue(r.To,out var b) &&
+            a.Primary==b.Primary ? a.Value/b.Value : null;
+    }
+
+    private static Dictionary<(string,string),FlipRate> Directions(IEnumerable<PairVolume> pairs)
+    {
+        var rates=new Dictionary<(string,string),FlipRate>();
+        foreach (var p in pairs)
+        {
+            if(p.UnitsA<=0 || p.UnitsB<=0 || p.A==p.B) continue;
+            Add(p.A,p.B,p.UnitsA,p.UnitsB);
+            Add(p.B,p.A,p.UnitsB,p.UnitsA);
+        }
+        return rates;
+
+        void Add(string from,string to,long give,long get)
+        {
+            var key=(from,to);
+            if (!rates.TryAdd(key,new(from,to,give,get,FlipSource.Ggg)))
+                rates[key]=rates[key] with {Rejection="Ambiguous currency pair"};
+        }
     }
 }

@@ -15,7 +15,7 @@ internal static class FlipFeed
     private sealed record Cached(DateTimeOffset Until,DateTimeOffset At,string? Tag,NinjaPrice[] Prices);
     private static readonly Dictionary<(string League,string Category),Cached> Cache=[];
     private static readonly SemaphoreSlim Gate=new(1);
-    private static ExchangeHour? _hour;
+    private static readonly Dictionary<long,ExchangeHour> Hours=[];
     private static DateTimeOffset _gggRetry,_ninjaRetry;
 
     internal static async Task<FlipMarket> Load(string league,CancellationToken token)
@@ -25,20 +25,25 @@ internal static class FlipFeed
         {
             var hour=ExchangeHour.LastHour;
             List<string> alerts=[];
-            if (_hour?.Hour!=hour && DateTimeOffset.UtcNow>=_gggRetry)
+            // Use only adjacent, confirmed hourly buckets for the same league.
+            // The newer bucket becomes the comparison hour on the next refresh.
+            foreach(var stale in Hours.Keys.Where(h=>h!=hour && h!=hour-3600).ToArray()) Hours.Remove(stale);
+            foreach(var h in new[]{hour,hour-3600})
             {
+                if (DateTimeOffset.UtcNow<_gggRetry) break;
+                if (Hours.ContainsKey(h)) continue;
                 try
                 {
-                    var bytes=await ExchangeHour.DownloadHour(hour,token);
-                    _hour=ExchangeHour.Parse(bytes,hour,ExchangeItems.Names,allPairs:true);
+                    var bytes=await ExchangeHour.DownloadHour(h,token);
+                    Hours[h]=ExchangeHour.Parse(bytes,h,ExchangeItems.Names,allPairs:true);
                 }
-                catch(ExchangeDelay e) { _gggRetry=e.Retry; }
-                catch(Exception e) when (Unavailable(e,token)) { _gggRetry=DateTimeOffset.UtcNow.AddMinutes(1); }
+                catch(ExchangeDelay e) { _gggRetry=e.Retry; break; }
+                catch(Exception e) when (Unavailable(e,token)) { _gggRetry=DateTimeOffset.UtcNow.AddMinutes(1); break; }
             }
-            var history=_hour?.Hour>=hour-3600 ? _hour : null;
-            var pairs=history?.Markets.GetValueOrDefault(league);
+            var pairs=Hours.GetValueOrDefault(hour)?.Markets.GetValueOrDefault(league);
+            var previous=Hours.GetValueOrDefault(hour-3600)?.Markets.GetValueOrDefault(league);
             if (pairs==null) alerts.Add("No GGG history for this league and hour.");
-            else if (!history!.Current) alerts.Add("GGG delayed. Using the previous hour.");
+            else if (previous==null) alerts.Add("Previous GGG hour unavailable.");
             List<NinjaPrice> prices=[];
             DateTimeOffset? at=null;
             int missing=0;
@@ -65,7 +70,7 @@ internal static class FlipFeed
             if (missing>0) alerts.Add(missing==Categories.Length ? "poe.ninja unavailable." : $"poe.ninja missing {missing} categories.");
             if (_gggRetry>DateTimeOffset.UtcNow || _ninjaRetry>DateTimeOffset.UtcNow)
                 alerts.Add($"Retry after {(_gggRetry>_ninjaRetry ? _gggRetry:_ninjaRetry):HH:mm:ss} UTC.");
-            return new(pairs==null ? null : history!.Hour,pairs?.ToArray()??[],[..prices],at,string.Join(" ",alerts));
+            return new(pairs==null ? null : hour,pairs?.ToArray()??[],[..prices],at,string.Join(" ",alerts),previous?.ToArray());
         }
         finally { Gate.Release(); }
     }

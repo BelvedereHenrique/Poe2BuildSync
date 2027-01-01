@@ -72,20 +72,19 @@ public class TradingTests : IDisposable
         Click(desk.FlipTab);
         Assert.Empty(flip.Routes.Items);
         Assert.Equal("Edit rates",flip.Rates.Content);
-        if (Environment.GetEnvironmentVariable("WAYMARK_GUIDE_RENDER") is {} renders &&
-            File.Exists(Path.Combine(renders,"ggg.json")))
+        if (MarketFlipTests.Recorded(Environment.GetEnvironmentVariable("WAYMARK_GUIDE_RENDER")) is {} capture)
         {
-            var raw=File.ReadAllBytes(Path.Combine(renders,"ggg.json"));
-            using var json=System.Text.Json.JsonDocument.Parse(raw);
-            long hour=json.RootElement.GetProperty("next_change_id").GetInt64()-3600;
-            var pairs=ExchangeHour.Parse(raw,hour,ExchangeItems.Names,true).Markets.Values.MaxBy(p=>p.Count)!;
-            var prices=Directory.GetFiles(renders,"poe-*.json").Append(Path.Combine(renders,"ninja.json"))
-                .SelectMany(file=>NinjaPrice.Read(File.ReadAllBytes(file))).ToArray();
-            flip.LoadMarket(new(hour,[..pairs],prices,DateTimeOffset.UtcNow,""));
+            flip.LoadMarket(capture);
             var watch=System.Diagnostics.Stopwatch.StartNew();
             while(flip.Summary.Text.StartsWith("Ranking") && watch.ElapsedMilliseconds<8000){Thread.Sleep(10);pump();}
             pump();
             shot("flip-captured");
+            Click(flip.Rates);
+            flip.From.SelectedItem="Greater Jeweller's Orb";
+            flip.To.SelectedItem="Liquid Verisium";
+            pump();
+            if (capture.Hour==1798765200) Assert.Contains("Excluded",flip.Reference.Text);
+            shot("flip-suspect");
         }
         desk.Open(id,"Monk","Standard");
         desk.LoadItem(InspectDataTests.Quill+"\nNote: ~price 2 divine");

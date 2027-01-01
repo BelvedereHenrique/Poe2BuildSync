@@ -2,14 +2,23 @@ namespace Poe2BuildSync.Trading;
 
 internal enum FlipSource { Ggg, Ninja, Manual, Example }
 
-// GGG gives totals for the whole hour. A manual quote is an executable lot,
-// not an hourly volume and not a decimal price.
+// Give/Get specify the exchange ratio. Volume is in input units and can come
+// from a different hour than the more conservative of the two ratios.
 internal sealed record FlipRate(string From, string To, long Give, long Get, FlipSource Source,
-    long? GoldPerUnit=null, decimal? Reference=null)
+    long? GoldPerUnit=null, decimal? Reference=null,long? Volume=null,string? Rejection=null)
 {
     internal bool Lot => Source is FlipSource.Manual or FlipSource.Example;
     internal bool Outlier => Reference is >0 && Math.Abs((decimal)Get/Give-Reference.Value)>Reference.Value*0.2m;
-    internal long Limit(int turnover) => Source==FlipSource.Ggg ? Give/turnover : long.MaxValue;
+    internal long HourlyVolume => Volume??Give;
+    internal long Limit(int turnover) => Source==FlipSource.Ggg ? HourlyVolume/Math.Max(2,turnover) : long.MaxValue;
+
+    // The optional filters can tighten the evidence requirements, never remove them.
+    internal string? Excluded => Lot ? null : Source==FlipSource.Ninja ? "No GGG trading history" :
+        Rejection ?? (Math.Min(Give,Get)<2 || HourlyVolume<2 ? "Only one unit traded" :
+        Reference is >0 && Disagree((decimal)Get/Give,Reference.Value) ? "Far from poe.ninja" : null);
+
+    // Symmetric in both exchange directions (one rate exceeds 1.5 times the other).
+    internal static bool Disagree(decimal x,decimal y) => Math.Max(x,y)>1.5m*Math.Min(x,y);
 
     internal long Receive(long available,int turnover)
     {
@@ -54,7 +63,7 @@ internal static class MarketFlip
         if (query.Trades is <2 or >4 || query.Budget is <1 or >1000000 ||
             query.Turnover<=0 || query.GoldValue is <=0) throw new ArgumentOutOfRangeException(nameof(query));
         var all=rates.Where(r=>r.From!=r.To && r.Get>0 && r.Give>0 && r.GoldPerUnit is not <0 &&
-            r.Limit(query.Turnover)>0 && (query.Turnover==1 || r.Source!=FlipSource.Ninja) &&
+            r.Excluded==null && r.Limit(query.Turnover)>0 &&
             (!query.CrossCheck || r.Lot || r.Reference!=null && !r.Outlier)).ToArray();
         var next=all.Where(r=>r.To!=query.Start).ToLookup(r=>r.From);
         var closing=all.Where(r=>r.To==query.Start).ToDictionary(r=>r.From);

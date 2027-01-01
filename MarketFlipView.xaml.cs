@@ -62,8 +62,7 @@ public partial class MarketFlipView : UserControl
             else if (_scope!=null) Activate();
         };
         _timer.Tick+=(_,_)=>{
-            if (_online && !_sample && _market.Hour!=ExchangeHour.LastHour &&
-                DateTimeOffset.UtcNow-_checked>=TimeSpan.FromMinutes(5) && _download==null) Reload();
+            if (_online && !_sample && NeedsRefresh && _download==null) Reload();
         };
     }
 
@@ -73,7 +72,7 @@ public partial class MarketFlipView : UserControl
     {
         guide.Start([
             new(()=>FilterStrip,"Start with what you have","Choose your currency and the most you’ll spend. A flip returns to that currency in up to four trades. Use Pass through to look for one item, such as Masterwork Rune."),
-            new(()=>Options,"Filter uncertain prices","5× volume asks for five times the order size in hourly trades. The second check keeps rates within 20% of poe.ninja. Both filters trust rates you enter yourself."),
+            new(()=>Options,"Filter uncertain prices","Waymark uses the worse rate from two consecutive hours. 5× volume raises the minimum from two to five times your order in each hour. The second filter tightens the price check. Your own rates override both."),
             new(()=>Rankings,"Compare the return","Select a route. ROI is the profit divided by the amount actually spent. A smaller lot can earn more per Divine. Spare items don’t count."),
             new(()=>Editor.IsVisible ? Editor:Detail,"Follow each trade","Give and Get are whole amounts. Verify each offer in the game. If the rate changed, edit the step to rank the routes again. Waymark never places orders."),
             new(()=>IncludeGold,"Account for gold","Gold is shown separately. Turn this on to value gold per starting unit or rank profit per 100,000 gold. Routes with unknown fees are skipped."),
@@ -123,11 +122,13 @@ public partial class MarketFlipView : UserControl
         if (IsVisible) Activate();
     }
 
+    private bool NeedsRefresh => _checked==default || ((_market.Hour!=ExchangeHour.LastHour ||
+        _market.PriorTrades==null || _market.Prices.Length==0) && DateTimeOffset.UtcNow-_checked>=TimeSpan.FromMinutes(5));
+
     private void Activate()
     {
         _timer.Start();
-        if (_online && !_sample && _download==null && (_checked==default ||
-            _market.Hour!=ExchangeHour.LastHour && DateTimeOffset.UtcNow-_checked>=TimeSpan.FromMinutes(5))) Reload();
+        if (_online && !_sample && _download==null && NeedsRefresh) Reload();
         else Changed();
     }
 
@@ -137,7 +138,7 @@ public partial class MarketFlipView : UserControl
         Budget.Text=query.Budget.ToString();
         Depth.SelectedItem=query.Trades;
         Screen.IsChecked=query.CrossCheck;
-        Liquid.IsChecked=query.Turnover>1;
+        Liquid.IsChecked=query.Turnover>=5;
         IncludeGold.IsChecked=query.GoldValue!=null || query.PerGold;
         GoldMode.SelectedIndex=query.PerGold ? 1:0;
         Value.Text=query.GoldValue?.ToString()??"";
@@ -171,14 +172,18 @@ public partial class MarketFlipView : UserControl
             Warning.Text="These are your sample lots. Back to market restores your search.";
             return;
         }
-        var ggg=_market.Hour is long hour
-            ? $"GGG  {DateTimeOffset.FromUnixTimeSeconds(hour):dd MMM HH:mm} UTC   ·   {_market.Trades.Length:N0} pairs"
-            : "GGG unavailable";
+        string ggg="GGG unavailable";
+        if (_market.Hour is long hour)
+        {
+            var start=DateTimeOffset.FromUnixTimeSeconds(_market.PriorTrades==null ? hour : hour-3600);
+            var end=DateTimeOffset.FromUnixTimeSeconds(hour+3600);
+            ggg=$"GGG  {start:dd MMM HH:mm}–{end:HH:mm} UTC   ·   {_market.Trades.Length:N0} pairs";
+        }
         var ninja=_market.ReferenceAt is {} at ? $"poe.ninja checked {at:HH:mm} UTC   ·   {_market.Prices.Length} prices" : "poe.ninja unavailable";
-        Source.Text=_download!=null ? "Checking GGG hourly trades and poe.ninja prices…" :
+        Source.Text=_download!=null ? "Checking two hours of GGG trades and poe.ninja prices…" :
             $"{ggg}     |     {ninja}"+(_manual.Count>0 ? $"     |     {_manual.Count} session rates":"");
         Warning.Text=(_download==null && _market.Notice!="" ? _market.Notice+" " : "")+
-            (_manual.Count>0 ? "Using your saved session rates. ":"")+"Hourly estimates. Check each order in game before trading.";
+            (_manual.Count>0 ? "Using your saved session rates. ":"")+"Past trades only. Check each offer in game.";
     }
 
     private async void Reload()
@@ -240,7 +245,7 @@ public partial class MarketFlipView : UserControl
             else value=v;
         }
         if (problem!="") return null;
-        return new(unit,max,(int)Depth.SelectedItem,via==Any ? null:via,Liquid.IsChecked==true ? 5:1,
+        return new(unit,max,(int)Depth.SelectedItem,via==Any ? null:via,Liquid.IsChecked==true ? 5:2,
             value,Screen.IsChecked==true,perGold);
     }
 
@@ -287,7 +292,7 @@ public partial class MarketFlipView : UserControl
         string count=results.Profitable>results.Routes.Length ? $"Top {results.Routes.Length} of {N(results.Profitable)}":
             results.Profitable==1 ? "1 flip":$"{results.Profitable} flips";
         Summary.Text=$"{count}   ·   {order} ↓   ·   {N(results.Checked)} checked";
-        Summary.ToolTip=$"Best affordable lot for each route. {results.UnknownFees} paths lacked fees.";
+        Summary.ToolTip=$"Best affordable lot for each route. {results.UnknownFees} paths lacked fees. Automatic rates need two consecutive hours of consistent trading.";
         Routes.ItemsSource=results.Routes.Select(r=>ToRow(r,query)).ToArray();
         if (results.Routes.Length!=0)
         {
@@ -297,12 +302,13 @@ public partial class MarketFlipView : UserControl
         }
 
         Empty.Text=_rates.Length==0 ? "Refresh or add your own rates." : "No qualifying flips";
-        Blank(_rates.Length==0 ? "No exchange rates yet":"No profit at these settings");
+        bool incomplete=!_sample && (_market.Hour==null || _market.PriorTrades==null);
+        Blank(_rates.Length==0 ? "No exchange rates yet":incomplete ? "Waiting for two hours of prices":"No qualifying profit estimate");
         Breakdown.Text=_rates.Length==0 ? "Enter the lots you see in PoE2 or try the example." :
             query.Trades==2 ? "A two-trade flip needs separate manual offers for both directions." :
-            query.Turnover>1 && _market.Hour==null && !_sample ? "No GGG volume available. Turn off 5× volume to check pairs from poe.ninja." :
+            incomplete ? "Refresh later or enter the offers you see in PoE2 under Edit rates." :
             query.CrossCheck && _market.Prices.Length==0 && !_sample ? "Turn off the 20% filter to use GGG without poe.ninja." :
-            "Try a larger budget, a different currency or fewer filters.";
+            "Try a different budget or currency. Isolated trades and extreme price differences are always excluded.";
         Tip.Text=results.UnknownFees>0 ? $"{results.UnknownFees} paths skipped because a gold fee was missing." : "";
     }
 
@@ -310,7 +316,7 @@ public partial class MarketFlipView : UserControl
     {
         string rank=query.PerGold ? route.Score.ToString("0.####")+" / 100k":"+"+P(route.Score);
         var parts=route.Legs.Skip(1).Select(l=>UnitName(l.Rate.From));
-        bool flagged=route.Legs.Any(l=>!l.Rate.Lot && (l.Rate.Outlier || l.Rate.Reference==null || l.Rate.Limit(5)<l.Give || l.Rate.Source==FlipSource.Ninja));
+        bool flagged=route.Legs.Any(l=>l.Rate.Outlier || !l.Rate.Lot && (l.Rate.Reference==null || l.Rate.Limit(5)<l.Give));
         string suffix=(route.Legs.Any(l=>l.Rate.Source==FlipSource.Manual)?"   ·   Edited":"")+(flagged?"   ·   Verify":"");
         return new(route,$"{N(route.Cost)} → {Amount(route.Return,query.Start)}",rank,string.Join("  →  ",parts),
             $"{route.Legs.Length} trades   ·   {Gold(route.Gold)}"+suffix,Ink(flagged?"Pending":"Muted"));
@@ -327,7 +333,7 @@ public partial class MarketFlipView : UserControl
     {
         if (Routes.SelectedItem is not Row row || Query(out _) is not {} query) return;
         var route=row.Route;
-        Blank("+"+Amount(route.Profit,query.Start)+"    ·    "+P(route.Roi)+" ROI");
+        Blank((_sample ? "" : "Est. ")+"+"+Amount(route.Profit,query.Start)+"    ·    "+P(route.Roi)+" ROI");
         Detail.ScrollToTop();
         string extra=query.GoldValue!=null ? $"    ·    {P(route.Score)} after gold" :
             query.PerGold ? $"    ·    {route.Score:0.####} per 100k gold":"";
@@ -361,7 +367,7 @@ public partial class MarketFlipView : UserControl
         line.Children.Add(text);
         box.Children.Add(line);
         string source=rate.Source switch {
-            FlipSource.Ggg=>$"GGG   ·   {rate.Give/(decimal)leg.Give:0.#}× volume",
+            FlipSource.Ggg=>$"GGG   ·   {rate.HourlyVolume/(decimal)leg.Give:0.#}× min volume",
             FlipSource.Manual=>"Your rate", FlipSource.Example=>"Example",_=>"poe.ninja   ·   Volume unknown"};
         var note=Label(source+"   ·   "+Gold(leg.Gold),"Muted",12);
         if (rate.Reference is decimal reference)

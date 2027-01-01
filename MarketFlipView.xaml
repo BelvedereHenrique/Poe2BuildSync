@@ -76,9 +76,9 @@
     </Grid>
     <WrapPanel x:Name="Options" DockPanel.Dock="Top" Margin="0,10,0,9">
       <CheckBox x:Name="Liquid" IsChecked="True" Content="5× volume" Margin="0,0,15,0" VerticalAlignment="Center"
-          ToolTip="Require GGG hourly volume of at least five times each order. Your own rates are exempt."/>
+          ToolTip="Require 5× the order size in each of two hours. Turning this off still requires 2×. Manual rates are exempt."/>
       <CheckBox x:Name="Screen" IsChecked="True" Content="Within 20% of poe.ninja" Margin="0,0,16,0" VerticalAlignment="Center"
-          ToolTip="Keep rates within 20% of the poe.ninja reference. Skip missing references. Your own rates are exempt."/>
+          ToolTip="Require a reference within 20% of the estimated rate. Even when off, Waymark excludes rates more than 1.5× apart. Manual rates are exempt."/>
       <CheckBox x:Name="IncludeGold" Content="Include gold" Margin="0,0,9,0" VerticalAlignment="Center"
           ToolTip="Use estimated fees per item received. Exclude routes with unknown fees."/>
       <WrapPanel x:Name="GoldSettings" Visibility="Collapsed">
