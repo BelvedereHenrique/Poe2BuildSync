@@ -51,9 +51,17 @@
     <StackPanel x:Name="StashTools" DockPanel.Dock="Top">
       <WrapPanel x:Name="LayoutBar">
         <ComboBox x:Name="Layouts" Width="155" AutomationProperties.Name="Stash tab"/>
+        <Button x:Name="PasteStash" Style="{StaticResource Tool}" Content="Paste gem" Margin="6,0" Visibility="Collapsed"
+                ToolTip="Check a copied gem at its level against the exchange or trade listings"/>
+        <Button x:Name="ClearStash" Style="{StaticResource Tool}" Content="Clear" Visibility="Collapsed"
+                ToolTip="Clear the checked gems or cancel a pending lookup"/>
         <Button x:Name="Adjust" Style="{StaticResource Tool}" Content="Align" Margin="6,0" Visibility="Collapsed"/>
         <Button x:Name="Confirm" Style="{StaticResource PrimaryButton}" Content="Confirm layout" Padding="9,5" Visibility="Collapsed"/>
       </WrapPanel>
+      <StackPanel x:Name="AugmentTools" Orientation="Horizontal" Visibility="Collapsed" Margin="0,6,0,0">
+        <TextBlock Text="Page" VerticalAlignment="Center" Style="{StaticResource Hint}" Margin="0,0,8,0"/>
+        <ComboBox x:Name="AugmentPage" Width="155" AutomationProperties.Name="Augments page"/>
+      </StackPanel>
       <WrapPanel x:Name="Adjustments" Visibility="Collapsed" Margin="0,6,0,0">
         <Button Style="{StaticResource Tool}" Content="←" Tag="left" Click="Nudge" ToolTip="Move left"/>
         <Button Style="{StaticResource Tool}" Content="↑" Tag="up" Click="Nudge" ToolTip="Move up"/>
@@ -83,6 +91,12 @@
           <Viewbox Stretch="Uniform"><Canvas x:Name="Map"/></Viewbox>
         </DockPanel>
       </Border>
+      <DockPanel x:Name="GemPane" Margin="0,0,20,0" Visibility="Collapsed">
+        <TextBlock x:Name="GemHeader" DockPanel.Dock="Top" Margin="0,6,0,8" Foreground="{StaticResource GoldBrush}" FontWeight="SemiBold"/>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel x:Name="GemLevels"/>
+        </ScrollViewer>
+      </DockPanel>
       <DockPanel Grid.Column="1" x:Name="Results">
         <DockPanel x:Name="FindSlot" DockPanel.Dock="Top">
           <TextBlock Text="Find a slot" VerticalAlignment="Center" Margin="0,0,10,0" Style="{StaticResource Hint}"/>

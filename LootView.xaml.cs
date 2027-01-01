@@ -48,7 +48,11 @@ public partial class LootView : UserControl
         };
         Units.ItemsSource=new[]{"Ex","Chaos","Div"};
         InputMode.ItemsSource=new[]{"Keyboard","Controller"};
-        Layouts.ItemsSource=LootPack.Data.Tabs.Keys;
+        Layouts.ItemsSource=StashTabs.Names;
+        AugmentPage.ItemsSource=StashTabs.Augments;
+        AugmentPage.SelectedIndex=0;
+        PasteStash.Click+=(_,_)=>PasteStashItem();
+        ClearStash.Click+=(_,_)=>{ClearChecks(cancelOnly:LookingUp);Render();};
         ClosePanel.Click+=(_,_)=>CloseRequested?.Invoke();
         Replay.Click+=(_,_)=>ReplayRequested?.Invoke();
         Refresh.Click+=(_,_)=>Fetch();
@@ -70,14 +74,8 @@ public partial class LootView : UserControl
             Render();
             Message($"Layout changed. Press {_rewardKey} in PoE2 to read the visible choices again.");
         };
-        Layouts.SelectionChanged+=(_,_)=>{
-            if(_setting || Layouts.SelectedItem is not string tab) return;
-            _grid=new(tab);
-            _confirmed=false;
-            Filter.Clear();
-            if (_frame==null) { _prefs.Tab=tab; Save(); }
-            Render();
-        };
+        Layouts.SelectionChanged+=(_,_)=>ChangeLayout();
+        AugmentPage.SelectionChanged+=(_,_)=>ChangeLayout();
         Adjust.Click+=(_,_)=>{
             Adjustments.Visibility=Show(!Adjustments.IsVisible);
             if(Adjustments.IsVisible) _confirmed=false;
@@ -101,16 +99,18 @@ public partial class LootView : UserControl
         SaveRow.Click+=(_,_)=>Apply();
     }
 
-    internal void Open(string league,string stashKey,string rewardKey,bool compact=false,bool rewards=false,PriceBook? offline=null)
+    internal void Open(string league,string stashKey,string rewardKey,bool compact=false,bool rewards=false,PriceBook? offline=null,
+        string priceKey="Ctrl+D")
     {
         ClearInput();
         (_league,_stashKey,_rewardKey,_compact,_inMemory)=(league,stashKey,rewardKey,compact,offline!=null);
+        _priceKey=priceKey;
         _book=offline ?? new(null,league,_prefs.Unit);
         _setting=true;
         Units.SelectedItem=_book.Currency;
         InputMode.SelectedIndex=_prefs.Controller?1:0;
         _grid=new(_prefs.Tab);
-        Layouts.SelectedItem=_grid.Tab;
+        SelectLayout();
         Modes.Visibility=Show(!compact);
         ClosePanel.Visibility=Show(compact);
         PageTitle.FontSize=compact?22:24;
@@ -135,6 +135,7 @@ public partial class LootView : UserControl
     }
     private void ClearInput()
     {
+        ClearChecks();
         _read?.Cancel();
         _read=null;
         _busy=false;
@@ -219,7 +220,7 @@ public partial class LootView : UserControl
             _confirmed=auto!=null;
             if(!_inMemory) LootFiles.Log($"stash {image.Width}x{image.Height} match={auto?.Tab??"unconfirmed"}");
             _setting=true;
-            Layouts.SelectedItem=_grid.Tab;
+            SelectLayout();
             Filter.Clear();
             _setting=false;
             Render();
@@ -294,17 +295,30 @@ public partial class LootView : UserControl
         PageTitle.Text=!_compact?"Stash & rewards":_rewards?"Runic Remnants":"Stash prices";
         StashTab.BorderBrush=Ink(_rewards?"Line":"Gold");
         RewardTab.BorderBrush=Ink(_rewards?"Gold":"Line");
+        var fixedSlots=!_rewards && !IsGems;
         ShortcutHint.Text=_rewards
             ? $"{_rewardKey} in PoE2 reads visible English rewards once. Scroll and press again for more."
+            : IsGems ? _compact ? $"Press {_priceKey} over a gem to mark its price. Clear before scrolling or sorting."
+                : $"Open your gem stash in PoE2. Press {_stashKey}, then {_priceKey} over a gem to mark its price."
             : $"Tap {_stashKey} in PoE2 to show or hide prices. Hold for a quick look. Reopen after switching tabs.";
         RewardTools.Visibility=Show(_rewards);
-        StashTools.Visibility=FindSlot.Visibility=Show(!_rewards);
-        MapPane.Visibility=Show(!_rewards && !_compact);
-        PreviewWidth.Width=new GridLength(_compact||_rewards?0:1,GridUnitType.Star);
-        Adjust.Visibility=Show(_frame!=null);
-        Confirm.Visibility=Show(_frame!=null && !_confirmed);
-        Confirm.IsEnabled=_frame!=null && _grid.Fits(_frame.Size);
-        PositionHint.Text=_frame==null ? "Unit prices · quantities unknown. Empty slots also show prices." :
+        StashTools.Visibility=Show(!_rewards);
+        FindSlot.Visibility=Show(fixedSlots);
+        MapPane.Visibility=Show(fixedSlots && !_compact);
+        GemPane.Visibility=Show(IsGems && !_compact);
+        PreviewWidth.Width=new GridLength(_compact||_rewards?0:IsGems?1.35:1,GridUnitType.Star);
+        PasteStash.Visibility=ClearStash.Visibility=Show(IsGems);
+        PasteStash.IsEnabled=_checking==null;
+        ClearStash.IsEnabled=_checks.Count!=0 || _checking!=null;
+        ClearStash.Content=_checking==null?"Clear":"Cancel";
+        LoadImage.Visibility=Show(!IsGems);
+        AugmentTools.Visibility=Show(fixedSlots && Layouts.SelectedItem as string=="Augments");
+        Adjust.Visibility=Show(fixedSlots && _frame!=null);
+        Confirm.Visibility=Show(fixedSlots && _frame!=null && !_confirmed);
+        Confirm.IsEnabled=fixedSlots && _frame!=null && _grid.Fits(_frame.Size);
+        PositionHint.Visibility=Show(!IsGems);
+        PositionHint.Text=
+            _frame==null ? "Unit prices · quantities unknown. Empty slots also show prices." :
             !_confirmed ? "Unit prices · quantities unknown. Match the tab and check the outlines before confirming." :
             "Unit prices · quantities unknown. Choose Align if the labels are off.";
         LeagueName.Text=string.IsNullOrEmpty(_book.League)?"Active league":_book.League;
@@ -312,7 +326,7 @@ public partial class LootView : UserControl
         Stamp.Foreground=Ink(_book.Fresh?"Muted":"Pending");
         FeedIssue.Text=_book.Issue;
         FeedIssue.Visibility=Show(_book.Issue!="");
-        if(!_rewards && !_compact) DrawDiagram();
+        if(fixedSlots && !_compact) DrawDiagram();
         RenderList();
         if(Correction.IsVisible) PreviewChange();
         Changed?.Invoke();
@@ -321,8 +335,10 @@ public partial class LootView : UserControl
     private void RenderList()
     {
         Rows.Children.Clear();
+        GemLevels.Children.Clear();
         _firstEdit=null;
         if(_rewards) { RenderStacks(); return; }
+        if(IsGems) { RenderChecks(); return; }
         var entries=_grid.Slots.Where(s=>s.Name.Contains(Filter.Text.Trim(),StringComparison.OrdinalIgnoreCase)).ToArray();
         Summary.Text=$"{entries.Count(s=>_book.Price(s.Name)!=null)} of {entries.Length} priced   ·   {_book.Currency} per item";
         foreach(var slot in entries)

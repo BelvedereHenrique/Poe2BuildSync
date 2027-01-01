@@ -16,7 +16,7 @@ internal sealed class LootPreferences
         {
             var value=LootFiles.Read<LootPreferences>("preferences");
             if (value is {Tab:not null, Rules:not null, Alignments:not null} &&
-                LootPack.Data.Tabs.ContainsKey(value.Tab) && Crafting.ExchangeHour.Units.Contains(value.Unit))
+                (LootPack.Data.Tabs.ContainsKey(value.Tab) || value.Tab=="Gems") && Crafting.ExchangeHour.Units.Contains(value.Unit))
             {
                 value.Alignments.RemoveAll(a=>a?.Grid?.Tab==null || a.Sample==null);
                 value.Rules.RemoveAll(r=>r?.Input==null || r.Replacement==null || r.Version!=1 ||

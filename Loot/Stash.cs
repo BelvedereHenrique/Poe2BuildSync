@@ -5,7 +5,7 @@ namespace Poe2BuildSync.Loot;
 // Bounds of a cell in physical client pixels, with an optional offset for tab folders.
 internal sealed record Placement(string Tab="Currency",int Left=0,int Top=0,int Scale=100)
 {
-    internal Slot[] Slots=>LootPack.Data.Tabs[Tab];
+    internal Slot[] Slots=>LootPack.Data.Tabs.GetValueOrDefault(Tab,[]);
     internal Rectangle Cell(Slot slot,int height)
     {
         double f=height/1440d;

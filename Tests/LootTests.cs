@@ -47,6 +47,60 @@ public class LootTests
                 Badges.Draw(layer,view);
                 Assert.All(layer.Children.OfType<Border>(),c=>Assert.Null(c.Child));
             }
+            view.Layouts.SelectedItem="Augments";
+            pump();
+            Assert.True(view.AugmentTools.IsVisible);
+            foreach(var page in StashTabs.Augments)
+            {
+                view.AugmentPage.SelectedItem=page;
+                Assert.Equal(page,view.GridLayout.Tab);
+                Assert.NotEmpty(view.GridLayout.Slots);
+            }
+            view.Layouts.SelectedItem="Essence";
+            Assert.Equal("Essences",view.GridLayout.Tab);
+            view.Layouts.SelectedItem="Gems";
+            pump();
+            Assert.True(view.IsGems);
+            Assert.False(view.Confirm.IsVisible);
+            Assert.True(view.PasteStash.IsVisible);
+            view.StartTour(tour,true);
+            pump();
+            Assert.Equal("Compare gem levels",tour.Title.Text);
+            tour.Stop();
+            view.CheckStashItem(Cut,null,(l,f,t)=>Task.FromResult(Trade())).GetAwaiter().GetResult();
+            Assert.Equal(6m,Assert.Single(view.Checks).Value(view.Book).Price);
+            pump();
+            shot("gems-desktop");
+            view.Width=412;
+            view.Open("Example","F4","F5",true,false,Demo(),"Shift+D");
+            view.Accept(new Bitmap(2560,1440));
+            Assert.True(view.IsGems);
+            Assert.Contains("Shift+D",view.ShortcutHint.Text);
+            var canvas=new Canvas{Width=2560,Height=1440};
+            Badges.Draw(canvas,view);
+            Assert.Empty(canvas.Children);
+            view.CheckStashItem(Uncut,new(120,375)).GetAwaiter().GetResult();
+            Assert.Equal(5m,Assert.Single(view.Checks).Value(view.Book).Price);
+            view.CheckStashItem(Uncut,new(128,380)).GetAwaiter().GetResult();
+            Assert.Single(view.Checks);
+            view.CheckStashItem(Uncut,new(197,380)).GetAwaiter().GetResult();
+            Badges.Draw(canvas,view);
+            Assert.Equal(2,canvas.Children.Count);
+            pump();
+            shot("gems-compact");
+            Click(view.ClearStash);
+            Assert.Empty(view.Checks);
+            var completion=new TaskCompletionSource<MarketCheck>();
+            var pending=view.CheckStashItem(Cut,null,(_,_,_)=>completion.Task);
+            Assert.True(view.LookingUp);
+            view.Layouts.SelectedItem="Currency";
+            completion.SetResult(Trade());
+            pump();
+            Assert.True(pending.IsCompletedSuccessfully);
+            Assert.Empty(view.Checks);
+            Assert.False(view.LookingUp);
+            view.Width=double.NaN;
+            view.Open("Example","F4","F5",offline:Demo());
             Click(view.RewardTab);
             Click(view.TypeRows);
             view.Lines.Text="3x Orb of Annulment\n1x Chaos Orb\n2x Orb of Chance";
@@ -121,9 +175,51 @@ public class LootTests
         Assert.Null(review.Rows[1].Count);
     }
 
+    private const string Uncut="Item Class: Uncut Skill Gems\nRarity: Currency\nUncut Skill Gem (Level 19)\n--------\nStack Size: 3/20";
+    private const string Cut="Item Class: Skill Gems\nRarity: Gem\nSpark\n--------\nLevel: 19\nQuality: +20%\nSupport Gem Sockets: 4";
+    private static MarketCheck Trade()=>new("Example","", "",3,[
+        new(1,"exalted",default,"","Spark",0){Quantity=null},
+        new(2,"exalted",default,"","Unrelated",0),
+        new(6,"exalted",default,"","Spark",0)],DateTimeOffset.UtcNow);
+
+    [Fact]
+    public void GemPricesMatchTheFamilyAndLevel()
+    {
+        var book=Demo();
+        var names=new[]{"Skill","Spirit","Support"}.SelectMany(f=>Enumerable.Range(1,20)
+            .Select(i=>StashGem.GemName(f,i))).OfType<string>().ToArray();
+        Assert.Equal(42,names.Distinct().Count());
+        foreach(var name in names)
+            Assert.Equal(name,StashGem.Parse($"Item Class: Stackable Currency\nRarity: Currency\n{name}")!.ExchangeName);
+        Assert.Null(StashGem.GemName("Support",6));
+        Assert.Null(StashGem.GemName("Spirit",3));
+        Assert.Equal(5m,book.Price(StashGem.Parse(Uncut)!.ExchangeName));
+        Assert.Equal(9m,book.Price(StashGem.Parse(Uncut.Replace("Skill","Spirit"))!.ExchangeName));
+        Assert.Null(StashGem.Parse(Uncut.Replace("19","30")));
+        Assert.Null(StashGem.Parse(Uncut+"\nLevel: 18"));
+        Assert.Null(StashGem.Parse("Item Class: Skill Gems\nRarity: Gem\nSpark\nRequires: Level 78"));
+        Assert.Null(StashGem.Parse("Item Class: Rings\nRarity: Rare\nDragon Claw\nGold Ring"));
+        Assert.Equal("Uncut Support Gem (Level 4)",StashGem.Parse(
+            "Item Class: Uncut Support Gems\nRarity: Currency\nUncut Support Gem\nLevel: 4")!.ExchangeName);
+        var gem=StashGem.Parse(Cut)!;
+        var filters=gem.Filters.ToDictionary(f=>f.Field,f=>f.Value);
+        Assert.Equal("Spark",filters["type"]);
+        Assert.Equal(new PriceRange(19,19),filters["gem_level"]);
+        Assert.Equal(new PriceRange(4,4),filters["gem_sockets"]);
+        Assert.Equal(new PriceRange(20),filters["quality"]);
+        var q=new StashQuote(gem,null,Trade());
+        Assert.Equal(6m,q.Value(book).Price);
+        Assert.Equal(.3m,q.Value(book with {Unit="Chaos Orb"}).Price);
+        Assert.Null(q.Value(book with {League="Different"}).Price);
+        Assert.True(StashQuote.InStash(new(370,352),1440));
+        Assert.False(StashQuote.InStash(new(2010,352),1440));
+    }
+
     internal static PriceBook Demo()=>new(new ExchangeHour(ExchangeHour.LastHour,new()
     {
-        ["Example"]=[new("Orb of Annulment","Exalted Orb",20,140),
+        ["Example"]=[new("Uncut Skill Gem (Level 19)","Exalted Orb",10,50),
+            new("Uncut Spirit Gem (Level 19)","Exalted Orb",10,90),
+            new("Orb of Annulment","Exalted Orb",20,140),
             new("Perfect Orb of Augmentation","Exalted Orb",4,12),
             new("Chaos Orb","Exalted Orb",4,80),new("Orb of Chance","Exalted Orb",8,8)]
     }),"Example","Exalted Orb");

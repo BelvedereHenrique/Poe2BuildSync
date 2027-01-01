@@ -30,6 +30,20 @@ internal static class Badges
     {
         canvas.Children.Clear();
         var book=view.Book;
+        if(view.IsGems)
+        {
+            double size=canvas.Height*.048;
+            foreach(var quote in view.Checks.Reverse())
+            {
+                if(quote.Anchor is not {} p) continue;
+                var price=quote.Value(book).Price;
+                var badge=StashCell(size,price,true,false,quote.Trade!=null || book.Fresh);
+                Canvas.SetLeft(badge,Math.Max(0,p.X-size*.38));
+                Canvas.SetTop(badge,p.Y-size*.55);
+                canvas.Children.Add(badge);
+            }
+            return;
+        }
         if(!view.IsRewards)
         {
             foreach(var slot in view.GridLayout.Slots)

@@ -120,7 +120,8 @@ public partial class MainWindow
         DesktopInspect.Visibility = sender == NavInspect ? Visibility.Visible : Visibility.Collapsed;
         if (DesktopLoot.Visibility==Visibility.Visible && sender!=NavLoot) DesktopLoot.End();
         DesktopLoot.Visibility=sender==NavLoot ? Visibility.Visible : Visibility.Collapsed;
-        if (sender==NavLoot) DesktopLoot.Open(_settings.EffectiveLeague,Shortcut(OverlayAction.Stash),Shortcut(OverlayAction.Rewards));
+        if (sender==NavLoot) DesktopLoot.Open(_settings.EffectiveLeague,Shortcut(OverlayAction.Stash),Shortcut(OverlayAction.Rewards),
+            priceKey:Shortcut(OverlayAction.PriceCheck));
         if (DesktopTrials.Visibility==Visibility.Visible && sender!=NavTrials) DesktopTrials.End();
         DesktopTrials.Visibility=sender==NavTrials ? Visibility.Visible : Visibility.Collapsed;
         if (sender==NavTrials) OpenDesktopTrials();

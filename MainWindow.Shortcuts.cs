@@ -103,6 +103,7 @@ public partial class MainWindow
             else CloseLoot();
             return;
         }
+        if (action==OverlayAction.PriceCheck && TryStashPrice(foreground)) return;
         CloseLoot();
         if (action == OverlayAction.TradePanel)
             OpenTradeShortcut(foreground,false,false);

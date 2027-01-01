@@ -19,6 +19,7 @@ Open **Trading → Market Flip** to compare routes that return to your starting 
 
 - Open the tool wheel with **F9**. Arrange shortcuts, record replacement keys and choose whether toolbar icons show labels in Settings.
 - Follow a campaign guide, plan a Sekhemas route, check fixed stash slots or compare Runic Remnant rewards. Review recognition results before relying on them.
+- In **Stash prices**, choose **Gems** for uncut prices by level. Press **Ctrl+D** over a gem in the stash to mark its price. **Augments** groups the Rune, Soul Core and Idol pages.
 - Choose **Replay tour** for help on the current screen. You can skip automatic tours and replay them later.
 
 Shortcuts listed here are defaults. Waymark continues to use the existing PoE2 Build Sync data folder.

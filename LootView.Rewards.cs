@@ -200,10 +200,17 @@ public partial class LootView
             }
             steps.Add(new(()=>Rules,"Manage corrections","Disable or delete a saved correction here. Undo last correction restores the previous comparison.",Enter:CloseEditor));
         }
+        else if(IsGems)
+        {
+            steps.Add(new(()=>_compact ? Summary : GemHeader,"Compare gem levels","Read the price of one uncut gem at its exact level. Support levels run across the top. Skill and Spirit levels run down the table. A dash means no exchange price."));
+            steps.Add(new(()=>ShortcutHint,"Mark a gem in PoE2",$"Open the Gems stash, press {_stashKey} and choose Gems. Hover a gem and press {_priceKey}. A label stays at that spot. Clear the labels before you scroll or sort."));
+            steps.Add(new(()=>PasteStash,"Check a copied gem","Copy a gem in English with Ctrl+Alt+C, then paste it here. Cut skills use the lowest comparable asking price at that level. Paste adds no label to the game."));
+            steps.Add(new(()=>LayoutBar,"Clear or switch","Clear removes the checked gems. Changing tabs or closing the panel also clears them. Close the stash overlay to use the full Price Check anywhere."));
+        }
         else
         {
             steps.Add(new(()=>ShortcutHint,"Check a stash tab",$"Open the Currency stash in PoE2. Tap {_stashKey} to toggle prices or hold it for a quick look. Reopen after changing tabs."));
-            steps.Add(new(()=>LayoutBar,"Match the slot layout","Currency can be recognized automatically. For other tabs, pick the layout, align the outlines with the slots and confirm once. Waymark remembers this window size."));
+            steps.Add(new(()=>LayoutBar,"Match the slot layout","Currency can match automatically. For Augments, pick the page too. Check the outlines and confirm the layout. Choose Gems for prices by level without alignment."));
             steps.Add(new(()=>Summary,"Read a single unit","Each label is the price of one item, even on empty slots. The search box filters this list. A dash means no verified price."));
         }
         steps.Add(new(()=>QuoteBar,"Check the exchange hour","Choose Ex, Chaos or Div. Refresh checks the latest completed exchange hour for your league. All prices are estimates."));
