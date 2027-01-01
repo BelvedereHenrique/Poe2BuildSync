@@ -13,7 +13,7 @@ public sealed class MarketFlipTests
         new(a,b,give,get,FlipSource.Manual,gold);
 
     [Fact]
-    public void DivineMasterworkLoopUsesWholeLotsAndFeesOnReceipts()
+    public void ExampleLoopUsesWholeLotsAndFeesOnReceipts()
     {
         var rates=FlipMarket.Empty.Quotes(FlipMarket.Sample);
         Assert.Empty(MarketFlip.Search(rates,new("Divine Orb",2)).Routes);
@@ -23,15 +23,15 @@ public sealed class MarketFlipTests
         Assert.Equal(4,route.Return);
         Assert.Equal(1,route.Profit);
         Assert.Equal(1m/3,route.Score);
-        Assert.Equal(149000m,route.Gold);
-        Assert.Equal(new long[]{1140,6,4},route.Legs.Select(l=>l.Get));
+        Assert.Equal(116960m,route.Gold);
+        Assert.Equal(new long[]{900,36,4},route.Legs.Select(l=>l.Get));
         Assert.Empty(MarketFlip.Search(rates,new("Divine Orb",3,GoldValue:100000)).Routes);
     }
 
     [Fact]
     public void NoFractionalPayoffsOrRepeatedIntermediateTrips()
     {
-        FlipRate[] graph=[new("A","B",100,91,FlipSource.Ggg),Lot("B","A",1,2),Lot("B","C",1,2),Lot("C","B",1,3)];
+        FlipRate[] graph=[new("A","B",100,85,FlipSource.Ggg),Lot("B","A",1,2),Lot("B","C",1,2),Lot("C","B",1,3)];
         Assert.Empty(MarketFlip.Search(graph,new("A",1)).Routes);
         Assert.Empty(MarketFlip.Search(graph,new("A",2)).Routes);
         Assert.Empty(MarketFlip.Search([Lot("A","B",1,1),..graph[1..]],new("A",1,Via:"C")).Routes);
@@ -164,9 +164,9 @@ public sealed class MarketFlipTests
         Assert.True(Assert.Single(fees.Watch).NeedsCheck);
     }
 
-    internal static FlipMarket AbyssMarket()
+    internal static FlipMarket VariableMarket()
     {
-        const string div="Divine Orb",ex="Exalted Orb",ess="Essence of the Abyss";
+        const string div="Divine Orb",ex="Exalted Orb",annul="Orb of Annulment";
         long hour=ExchangeHour.LastHour;
         PairVolume[] Parse(long time,string rows)
         {
@@ -174,29 +174,29 @@ public sealed class MarketFlipTests
                 {"next_change_id":{{time+3600}},"markets":[{{rows}}]}
                 """;
             return [..ExchangeHour.Parse(Encoding.UTF8.GetBytes(json),time,
-                new(){{"e",ess},{"x",ex},{"d",div}},true).Markets["Test"]];
+                new(){{"e",annul},{"x",ex},{"d",div}},true).Markets["Test"]];
         }
         var now=Parse(hour,"""
-            {"league":"Test","market_id":"e|x","market_pair":["e","x"],"volume_traded":{"x":10176,"e":1008},"lowest_ratio":{"e":1,"x":13},"highest_ratio":{"x":9,"e":1}},
-            {"league":"Test","market_id":"e|d","market_pair":["e","d"],"volume_traded":{"e":1213,"d":54},"lowest_ratio":{"e":22,"d":1},"highest_ratio":{"d":1,"e":25}}
+            {"league":"Test","market_id":"e|x","market_pair":["e","x"],"volume_traded":{"x":12000,"e":1000},"lowest_ratio":{"e":1,"x":14},"highest_ratio":{"x":11,"e":1}},
+            {"league":"Test","market_id":"e|d","market_pair":["e","d"],"volume_traded":{"e":1050,"d":60},"lowest_ratio":{"e":16,"d":1},"highest_ratio":{"d":1,"e":19}}
             """);
         var before=Parse(hour-3600,"""
-            {"league":"Test","market_id":"x|e","market_pair":["x","e"],"volume_traded":{"e":1065,"x":11122},"lowest_ratio":{"x":10,"e":1},"highest_ratio":{"e":1,"x":15}},
-            {"league":"Test","market_id":"e|d","market_pair":["e","d"],"volume_traded":{"d":58,"e":1315},"lowest_ratio":{"e":22,"d":1},"highest_ratio":{"e":24,"d":1}}
+            {"league":"Test","market_id":"x|e","market_pair":["x","e"],"volume_traded":{"e":960,"x":12000},"lowest_ratio":{"x":10,"e":1},"highest_ratio":{"e":1,"x":16}},
+            {"league":"Test","market_id":"e|d","market_pair":["e","d"],"volume_traded":{"d":60,"e":1080},"lowest_ratio":{"e":16,"d":1},"highest_ratio":{"e":20,"d":1}}
             """);
-        return new(hour,now,[new(div,div,1,null,0),new(ex,div,.003008m,null,0),
-            new(ess,div,.03715m,null,0)],DateTimeOffset.UtcNow,"",before);
+        return new(hour,now,[new(div,div,1,null,0),new(ex,div,.0032m,null,0),
+            new(annul,div,.047m,null,0)],DateTimeOffset.UtcNow,"",before);
     }
 
     [Fact]
-    public void AbyssEssenceProfitDependsOnUnconfirmedOffers()
+    public void ProfitAtTheAverageRateRequiresCheckingTheOffer()
     {
-        const string div="Divine Orb",ex="Exalted Orb",ess="Essence of the Abyss";
-        var market=AbyssMarket();
-        var sale=Lot(div,ex,3,972);
+        const string div="Divine Orb",ex="Exalted Orb",annul="Orb of Annulment";
+        var market=VariableMarket();
+        var sale=Lot(div,ex,3,925);
         var rates=market.Quotes([sale]);
         var q=new FlipQuery(div,3,Turnover:5,CrossCheck:true);
-        Assert.Equal(new PairRatio(1,9),rates.Single(r=>r.From==ess && r.To==ex).Worst);
+        Assert.Equal(new PairRatio(1,10),rates.Single(r=>r.From==annul && r.To==ex).Worst);
         foreach (var mode in new[]{q,q with {PerGold=true},q with {GoldValue=300000},q with {CrossCheck=false,Turnover=2}})
         {
             var result=MarketFlip.Search(rates,mode);
@@ -205,14 +205,14 @@ public sealed class MarketFlipTests
             var idea=Assert.Single(result.Watch);
             Assert.True(idea.NeedsCheck);
             var buy=idea.Legs[1];
-            Assert.Equal(951,buy.Give);
-            Assert.Equal(972,buy.Available);
-            Assert.Equal(91,buy.Get);
-            Assert.Equal(91000m,buy.Gold);
-            Assert.Equal(1365,buy.Rate.Needed(91,true));
-            Assert.Equal(64,buy.Rate.Receive(972,5,true));
-            Assert.Equal(100,idea.Legs[2].Rate.Needed(4,true));
-            var entered=MarketFlip.Search(market.Quotes([sale,Lot(ex,ess,15,1)]),mode);
+            Assert.Equal(900,buy.Give);
+            Assert.Equal(925,buy.Available);
+            Assert.Equal(72,buy.Get);
+            Assert.Equal(72000m,buy.Gold);
+            Assert.Equal(1152,buy.Rate.Needed(72,true));
+            Assert.Equal(57,buy.Rate.Receive(925,5,true));
+            Assert.Equal(80,idea.Legs[2].Rate.Needed(4,true));
+            var entered=MarketFlip.Search(market.Quotes([sale,Lot(ex,annul,16,1)]),mode);
             Assert.Empty(entered.Routes);
             Assert.Empty(entered.Watch);
         }
@@ -236,23 +236,23 @@ public sealed class MarketFlipTests
     }
 
     [Fact]
-    public void GreaterJewellerVerisiumSpikeNeverRanksWithFiltersOff()
+    public void SingleUnitAndExtremeQuotesNeverRankWithFiltersOff()
     {
-        const string div="Divine Orb",orb="Greater Jeweller's Orb",liquid="Liquid Verisium";
-        var current=new PairVolume[]{new(orb,div,821,20),new(orb,liquid,1,930),new(liquid,div,23957,1420)};
-        var prior=new PairVolume[]{new(orb,div,1615,28),new(liquid,div,26441,1434)};
-        var prices=new NinjaPrice[]{new(div,div,1,null,0),new(orb,div,.004512m,null,0),new(liquid,div,.0535m,null,0)};
-        var snapshot=new FlipMarket(1798765200,current,prices,null,"",prior);
+        const string div="Divine Orb",orb="Vaal Orb",other="Regal Orb";
+        var current=new PairVolume[]{new(orb,div,1000,20),new(orb,other,1,500),new(other,div,2000,20)};
+        var prior=new PairVolume[]{new(orb,div,1100,22),new(other,div,2100,21)};
+        var prices=new NinjaPrice[]{new(div,div,1,null,0),new(orb,div,.02m,null,0),new(other,div,.01m,null,0)};
+        var snapshot=new FlipMarket(7200,current,prices,null,"",prior);
         var q=new FlipQuery(div,3,Via:orb,Turnover:1,CrossCheck:false);
         foreach (var market in new[]{snapshot,snapshot with {Prices=[]},snapshot with {PriorTrades=current,Prices=[]}})
         {
             var quotes=market.Quotes([]);
-            Assert.NotNull(quotes.Single(x=>x.From==orb && x.To==liquid).Excluded);
+            Assert.NotNull(quotes.Single(x=>x.From==orb && x.To==other).Excluded);
             foreach(var mode in new[]{q,q with {GoldValue=100000},q with {PerGold=true}})
                 Assert.Empty(MarketFlip.Search(quotes,mode).Routes);
         }
         // Even a repeated high-volume extreme is unusable, in either direction.
-        current[1]=new(orb,liquid,100,93000);
+        current[1]=new(orb,other,100,50000);
         var repeated=(snapshot with {PriorTrades=current}).Quotes([]);
         Assert.All(repeated.Where(r=>r.From!=div && r.To!=div),r=>Assert.Equal("Far from poe.ninja",r.Excluded));
         Assert.Empty(MarketFlip.Search(repeated,q).Routes);

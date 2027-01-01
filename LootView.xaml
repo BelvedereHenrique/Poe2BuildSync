@@ -116,7 +116,7 @@
           <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel>
               <StackPanel x:Name="Manual">
-                <TextBlock Style="{StaticResource Hint}" Text="One stack per line, for example 3x Orb of Annulment."/>
+                <TextBlock Style="{StaticResource Hint}" Text="One stack per line, for example 4x Orb of Chance."/>
                 <TextBox x:Name="Lines" AcceptsReturn="True" Height="128" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" Margin="0,8" AutomationProperties.Name="Reward stacks"/>
                 <Button x:Name="Calculate" Content="Compare stacks" HorizontalAlignment="Left" Style="{StaticResource PrimaryButton}"/>
               </StackPanel>

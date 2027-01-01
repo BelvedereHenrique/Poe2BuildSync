@@ -26,33 +26,36 @@ public sealed class FlipScannerTests
         var flip=Assert.Single(result.Verified);
         Assert.True(flip.Verified);
         Assert.Equal(4,flip.Return);
-        Assert.Equal(149000m,flip.Gold);
+        Assert.Equal(116960m,flip.Gold);
         Assert.Empty(result.Routes);
         Assert.Empty(result.Watch);
         Assert.Empty(FlipChecks.Plan(result.Display));
-        book.Record(new("Masterwork Rune","Divine Orb",3,2,3,750),Stamp);
+        book.Record(new("Chaos Orb","Divine Orb",9,1,3,750),Stamp);
         Assert.Empty(Search(book).Display);
-        book.Record(new("Masterwork Rune","Divine Orb",3,2,null,750),Stamp);
+        book.Record(new("Chaos Orb","Divine Orb",9,1,null,750),Stamp);
         var partial=Search(book);
         Assert.Empty(partial.Verified);
-        Assert.Equal(148800m,Assert.Single(partial.Watch).Gold);
-        Assert.Equal("Masterwork Rune",Assert.Single(FlipChecks.Plan(partial.Display)).Step.Rate.From);
-        book.Record(new("Masterwork Rune","Divine Orb",3,2,4,750),Stamp);
-        Assert.Equal(148800m,Assert.Single(Search(book).Verified).Gold);
+        Assert.Equal(116760m,Assert.Single(partial.Watch).Gold);
+        Assert.Equal("Chaos Orb",Assert.Single(FlipChecks.Plan(partial.Display)).Step.Rate.From);
+        book.Record(new("Chaos Orb","Divine Orb",9,1,4,750),Stamp);
+        Assert.Equal(116760m,Assert.Single(Search(book).Verified).Gold);
     }
 
     [Fact]
-    public void TwoAtSeventeenCannotFillFiveAtThatPrice()
+    public void BestOfferStockLimitsFillsUntilTheNextScan()
     {
         var book=new FlipChecks();
-        book.Record(new("Tul's Catalyst","Divine Orb",17,1,2,null),Stamp);
+        book.Record(new("Regal Orb","Divine Orb",24,1,3,null),Stamp);
         var rate=Assert.Single(book.Rates);
-        Assert.Equal(2,rate.Receive(97,5));
-        Assert.Equal(1,rate.Receive(33,5));
-        Assert.Equal(0,rate.Receive(16,5));
-        book.Record(new("Tul's Catalyst","Divine Orb",18,1,null,800,97,5),Stamp.AddMinutes(1));
+        Assert.Equal(3,rate.Receive(130,5));
+        Assert.Equal(1,rate.Receive(47,5));
+        Assert.Equal(0,rate.Receive(23,5));
+        var order=new ExchangeOffer("Regal Orb","Divine Orb",25,1,null,800,130,5);
+        Assert.True(order.DifferentOrder);
+        Assert.False((order with {OrderGive=125}).DifferentOrder);
+        book.Record(order,Stamp.AddMinutes(1));
         Assert.Null(Assert.Single(book.Rates).Stock);
-        Assert.Equal(5,Assert.Single(book.Rates).Receive(97,5));
+        Assert.Equal(5,Assert.Single(book.Rates).Receive(130,5));
         Assert.False(book.Expire(Stamp.AddMinutes(3)));
         Assert.True(book.Expire(Stamp.AddMinutes(4)));
         Assert.Empty(book.Rates);
@@ -77,13 +80,13 @@ public sealed class FlipScannerTests
     [Fact]
     public void LiveBuyOverridesAverageAndExpiresBackToManualPrice()
     {
-        const string ex="Exalted Orb",ess="Essence of the Abyss";
-        var market=MarketFlipTests.AbyssMarket();
-        FlipRate[] manual=[new("Divine Orb",ex,3,972,FlipSource.Manual),new(ex,ess,10,1,FlipSource.Manual)];
+        const string ex="Exalted Orb",annul="Orb of Annulment";
+        var market=MarketFlipTests.VariableMarket();
+        FlipRate[] manual=[new("Divine Orb",ex,3,925,FlipSource.Manual),new(ex,annul,10,1,FlipSource.Manual)];
         var book=new FlipChecks();
         FlipResults Current()=>MarketFlip.Search(market.Quotes(manual.Concat(book.Rates)),Query);
         Assert.NotEmpty(Current().Display);
-        book.Record(new(ex,ess,15,1,null,1000,1365,91),Stamp);
+        book.Record(new(ex,annul,16,1,null,1000,1152,72),Stamp);
         Assert.Empty(Current().Display);
         book.Expire(Stamp.AddMinutes(3));
         Assert.NotEmpty(Current().Display);
@@ -130,9 +133,9 @@ public sealed class FlipScannerTests
     [Fact]
     public void RatiosConvertToWholeLotsWithoutInventingFractionalCurrency()
     {
-        Assert.Equal((75L,4L),ExchangeReader.Ratio("1 : 18.75"));
-        Assert.Equal((4L,75L),ExchangeReader.Ratio("18.75 : 1"));
-        foreach(var s in new[]{"","0:1","1:0","1:2:3","1:?","18.75","5:97","1:1,5"})
+        Assert.Equal((49L,4L),ExchangeReader.Ratio("1 : 12.25"));
+        Assert.Equal((4L,49L),ExchangeReader.Ratio("12.25 : 1"));
+        foreach(var s in new[]{"","0:1","1:0","1:2:3","1:?","12.25","5:130","1:1,5"})
             Assert.Null(ExchangeReader.Ratio(s));
         using var blank=new Bitmap(1280,720);
         Assert.Null(ExchangeReader.Locate(blank,default));
@@ -142,17 +145,14 @@ public sealed class FlipScannerTests
     [Fact]
     public void ReadLocalCurrencyExchangeScreens()
     {
-        var dir=Environment.GetEnvironmentVariable("WAYMARK_GUIDE_RENDER");
-        if (dir==null || !File.Exists(Path.Combine(dir,"stock.jpg"))) return;
-        ExchangeOffer Read(string file)
+        if(Environment.GetEnvironmentVariable("WAYMARK_EXCHANGE_FIXTURES") is not {} dir) return;
+        var cases=System.Text.Json.JsonSerializer.Deserialize<Dictionary<string,ExchangeOffer>>(
+            File.ReadAllText(Path.Combine(dir,"exchange.expected.json")))!;
+        Assert.NotEmpty(cases);
+        foreach(var (file,expected) in cases)
         {
             using var frame=new Bitmap(Path.Combine(dir,file));
-            return ExchangeReader.Read(frame,ExchangeItems.Fees.Keys.ToArray(),default);
+            Assert.Equal(expected,ExchangeReader.Read(frame,ExchangeItems.Fees.Keys.ToArray(),default));
         }
-        Assert.Equal(new ExchangeOffer("Exalted Orb","Essence of the Abyss",15,1,null,1000,1365,91),Read("exchange.png"));
-        Assert.Equal(new ExchangeOffer("Tul's Catalyst","Divine Orb",17,1,2,null),Read("stock.jpg"));
-        var order=Read("order.jpg");
-        Assert.Equal(new ExchangeOffer("Tul's Catalyst","Divine Orb",18,1,null,800,97,5),order);
-        Assert.True(order.DifferentOrder);
     }
 }

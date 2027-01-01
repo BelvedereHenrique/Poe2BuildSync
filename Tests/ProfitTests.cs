@@ -10,33 +10,26 @@ namespace Poe2BuildSync.Tests;
 
 public class ProfitTests
 {
-    internal const string PandemoniumSpur="""
+    internal const string CraftedBoots="""
         Item Class: Boots
         Rarity: Rare
-        Pandemonium Spur
-        Quickslip Shoes
+        Frost Track
+        Hunting Shoes
         --------
-        Evasion Rating: 134
-        Energy Shield: 41
+        Item Level: 82
         --------
-        Requires: Level 75, 56 Dex, 56 Int
-        --------
-        Sockets: S
-        --------
-        Item Level: 80
-        --------
-        { Prefix Modifier "Cheetah's" (Tier: 2) — Speed }
+        { Prefix Modifier "Swift" (Tier: 2) — Speed }
         30% increased Movement Speed
-        { Crafted Prefix Modifier "Opalescent" (Tier: 3) — Mana }
-        +86(80-89) to maximum Mana
-        { Suffix Modifier "of the Lightning" (Tier: 2) — Elemental, Lightning, Resistance }
-        +39(36-40)% to Lightning Resistance
+        { Crafted Prefix Modifier "Deep" (Tier: 3) — Mana }
+        +82(80-89) to maximum Mana
+        { Suffix Modifier "of Sparks" (Tier: 2) — Elemental, Lightning, Resistance }
+        +37(36-40)% to Lightning Resistance
         """;
 
-    // Keep the copied-item regression runnable without a network or local catalog.
+    // Minimal catalog for the crafted prefix and its remaining eligible groups.
     private const string ShoeCatalog="""
         {
-          "bitems":{"seq":[{"id_base":"44","name_bitem":"Quickslip Shoes","is_legacy":"0","drop_level":"75"}]},
+          "bitems":{"seq":[{"id_base":"44","name_bitem":"Hunting Shoes","is_legacy":"0","drop_level":"20"}]},
           "bases":{"seq":[{"id_base":"44","name_base":"Boots (DEX/INT)","id_bgroup":"4"}]},
           "bgroups":{"seq":[{"id_bgroup":"4","is_rare":"1","is_craftable":"1","max_affix":"6"}]},
           "modifiers":{"seq":[
@@ -57,7 +50,7 @@ public class ProfitTests
     [Fact]
     public void CraftedBootsOpenTheSandboxAndBlockTheOccupiedManaGroup()
     {
-        var item=ItemSnapshot.Parse(PandemoniumSpur)!;
+        var item=ItemSnapshot.Parse(CraftedBoots)!;
         var sale=ProfitCatalog.Read(item,ShoeCatalog);
         Assert.True(sale.Sandbox!=null,sale.Note);
         Assert.Equal(2,sale.Pool!.Prefixes);
@@ -80,7 +73,7 @@ public class ProfitTests
     [InlineData("Crafted Fractured",true)]
     public void CraftedSuffixKeepsOnlyActualLocks(string header,bool locked)
     {
-        var copy=PandemoniumSpur.Replace("Crafted Prefix","Prefix").Replace("Suffix Modifier",header+" Suffix Modifier");
+        var copy=CraftedBoots.Replace("Crafted Prefix","Prefix").Replace("Suffix Modifier",header+" Suffix Modifier");
         var sale=ProfitCatalog.Read(ItemSnapshot.Parse(copy)!,ShoeCatalog);
         Assert.True(sale.Sandbox!=null,sale.Note);
         var rules=sale.Sandbox;
@@ -93,18 +86,18 @@ public class ProfitTests
     [Fact]
     public void UnmatchedCraftedStatsExplainTheBlockWithoutRequestingAnotherAdvancedCopy()
     {
-        var invalid=PandemoniumSpur.Replace("maximum Mana","maximum Spirit");
+        var invalid=CraftedBoots.Replace("maximum Mana","maximum Spirit");
         var sale=ProfitCatalog.Read(ItemSnapshot.Parse(invalid)!,ShoeCatalog);
         Assert.Null(sale.Sandbox);
         Assert.Contains("crafted prefix",sale.Note);
-        Assert.Contains("+86 to maximum Spirit",sale.Note);
+        Assert.Contains("+82 to maximum Spirit",sale.Note);
         Assert.DoesNotContain("Ctrl+Alt+C",sale.Note);
-        var basic=PandemoniumSpur.Replace("Crafted Prefix Modifier","Crafted Modifier");
+        var basic=CraftedBoots.Replace("Crafted Prefix Modifier","Crafted Modifier");
         var incomplete=ProfitCatalog.Read(ItemSnapshot.Parse(basic)!,ShoeCatalog);
         Assert.Null(incomplete.Sandbox);
         Assert.Contains("Ctrl+Alt+C",incomplete.Note);
-        Assert.Contains("+86 to maximum Mana",incomplete.Note);
-        Assert.Null(ProfitCatalog.Read(ItemSnapshot.Parse(PandemoniumSpur.Replace("Suffix Modifier","Crafted Suffix Modifier"))!,ShoeCatalog).Sandbox);
+        Assert.Contains("+82 to maximum Mana",incomplete.Note);
+        Assert.Null(ProfitCatalog.Read(ItemSnapshot.Parse(CraftedBoots.Replace("Suffix Modifier","Crafted Suffix Modifier"))!,ShoeCatalog).Sandbox);
     }
 
     internal static void CheckControls(CraftingView craft,ProjectStore store,Action pump,Action<string> shot)
@@ -533,8 +526,7 @@ public class ProfitTests
             Assert.NotEqual(previous,view.CurrentDraft);
             Assert.Contains("Spent in game 2 Ex",view.VirtualCost.Text);
             Assert.Equal(2,made);
-            // Same advanced copy passed from F8 → Profit. Use actual catalog
-            // weights with offline trade responses to exercise both layouts.
+            // Test the Inspect handoff with catalog weights and deterministic offers.
             var requests=new List<PriceFilter[]>();
             view.Search=(league,filters,_,_)=>
             {
@@ -542,14 +534,14 @@ public class ProfitTests
                 var hits=filters.Where(f=>f.AnyUpgrade && (f.Field.Contains("maximum life") ||
                     f.Field.Contains("cold resistance"))).ToArray();
                 MarketListing Offer(int i,decimal price,TradeItemDetails details)=>new(price,"exalted",default,
-                    "Test","Quickslip Shoes",80){Seller="seller"+i,FrameType=2,Details=details};
+                    "Test","Hunting Shoes",82){Seller="seller"+i,FrameType=2,Details=details};
                 var listings=filters.Any(f=>f.AnyUpgrade)
                     ? hits.SelectMany(h=>Enumerable.Range(1,5).Select(i=>Offer(i,h.Field.Contains("life")?9:5000,Matching([h])))).ToArray()
                     : Enumerable.Range(1,5).Select(i=>Offer(i,filters[^1].Group=="stat:explicit" &&
                         filters[^1].Field.Contains("cold resistance")?5000:2,Matching(filters))).ToArray();
                 return Task.FromResult(new MarketCheck(league,"","",listings.Length,listings,DateTimeOffset.UtcNow));
             };
-            Complete(view.Import(PandemoniumSpur));
+            Complete(view.Import(CraftedBoots));
             Assert.True(view.Bench.IsVisible,view.Notice.Text);
             Assert.True(view.Routes.IsVisible,view.Status.Text);
             Assert.True(view.Orbs.IsEnabled);
@@ -559,7 +551,7 @@ public class ProfitTests
             Assert.All(requests.Skip(1),q=>Assert.InRange(q.Count(f=>f.AnyUpgrade),1,4));
             Assert.All(requests,q=>{
                 Assert.Contains(q,f=>!f.AnyUpgrade && f.RolledText=="30% increased Movement Speed");
-                Assert.Contains(q,f=>!f.AnyUpgrade && f.RolledText=="+39% to Lightning Resistance");
+                Assert.Contains(q,f=>!f.AnyUpgrade && f.RolledText=="+37% to Lightning Resistance");
             });
             Assert.Contains(requests.SelectMany(q=>q),f=>f.AnyUpgrade && f.Field.Contains("increased evasion and energy shield"));
             Assert.Contains("modifiers priced",view.Status.Text);
@@ -583,7 +575,7 @@ public class ProfitTests
             Assert.Equal(expected,requests.SelectMany(q=>q).Where(f=>f.AnyUpgrade).Select(f=>f.Label).Order());
             Assert.All(requests,q=>{
                 Assert.Contains(q,f=>!f.AnyUpgrade && f.RolledText=="30% increased Movement Speed");
-                Assert.Contains(q,f=>!f.AnyUpgrade && f.RolledText=="+39% to Lightning Resistance");
+                Assert.Contains(q,f=>!f.AnyUpgrade && f.RolledText=="+37% to Lightning Resistance");
             });
             Assert.Contains("modifiers priced",view.Status.Text);
             Assert.DoesNotContain("Partial results",view.Status.Text);
@@ -631,10 +623,10 @@ public class ProfitTests
             var boots=view.CurrentDraft;
             shot("crafted-boots");
             Click(view.NewItem);
-            Complete(view.Import(PandemoniumSpur.Replace("maximum Mana","maximum Spirit")));
+            Complete(view.Import(CraftedBoots.Replace("maximum Mana","maximum Spirit")));
             Assert.True(view.Recovery.IsVisible);
-            Assert.Contains("+86 to maximum Spirit",view.Notice.Text);
-            Assert.Equal("Resume Pandemonium Spur",view.ResumeLatest.Content);
+            Assert.Contains("+82 to maximum Spirit",view.Notice.Text);
+            Assert.Equal("Resume Frost Track",view.ResumeLatest.Content);
             shot("craft-recovery");
             Click(view.ResumeLatest);
             for (int i=0;i<1000 && !view.Routes.IsEnabled;i++) {pump();Thread.Sleep(3);}

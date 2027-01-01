@@ -82,28 +82,34 @@ public class StashDetectionTests
     internal static Bitmap LocalFrame(string folder,string file)
     {
         var frame=new Bitmap(2560,1440);
-        using var panel=new Bitmap(Path.Combine(folder,file+".bmp"));
+        using var panel=new Bitmap(Path.Combine(folder,file));
         using var g=Graphics.FromImage(frame);
         g.DrawImageUnscaled(panel,0,0);
         return frame;
     }
 
-    // Optional private captures. No game screenshots are distributed.
+    // Each entry maps a panel image filename to expected counts by full gem name.
+    internal static Dictionary<string,Dictionary<string,int>> GemCases(string folder)
+    {
+        var cases=System.Text.Json.JsonSerializer.Deserialize<Dictionary<string,Dictionary<string,int>>>(
+            File.ReadAllText(Path.Combine(folder,"gems.expected.json")))!;
+        Assert.NotEmpty(cases);
+        return cases;
+    }
+
     [Theory]
-    [InlineData("2652","K19:1 P19:3 K18:31 P18:5 K17:27 P17:6")]
-    [InlineData("2654","K17:27 P17:8 K16:11 K15:10 K14:19 P14:2")]
-    [InlineData("2656","K14:19 P14:2 K13:17 P13:2 K12:21 P12:5 K11:11 P11:1")]
-    [InlineData("2700","K10:4 P10:2 K9:8 K7:3 K6:12 P6:1 K5:5 P5:2 P4:1")]
-    [InlineData("2704","K5:5 P5:2 P4:1 K3:10 K2:10 K1:1 U1:2")]
-    [InlineData("2705","K1:1 U1:15 U2:12 U4:3 U5:45")]
-    public void LocalScrolledGems(string file,string expected)
+    [InlineData(1440)]
+    [InlineData(1080)]
+    [InlineData(960)]
+    [InlineData(900)]
+    [InlineData(768)]
+    [InlineData(720)]
+    public void LocalScrolledGems(int h)
     {
         if(Environment.GetEnvironmentVariable("WAYMARK_TAB_FIXTURES") is not {} folder) return;
-        var counts=expected.Split(' ').ToDictionary(s=>StashGem.GemName(s[0] switch
-            {'K'=>"Skill",'P'=>"Spirit",_=>"Support"},int.Parse(s[1..s.IndexOf(':')]))!,s=>int.Parse(s.Split(':')[1]));
-        using var frame=LocalFrame(folder,file);
-        foreach(int h in new[]{1440,1080,960,900,768,720})
+        foreach(var (file,counts) in GemCases(folder))
         {
+            using var frame=LocalFrame(folder,file);
             using var scaled=new Bitmap(frame,h*16/9,h);
             var grid=Alignment.Detect(scaled,[],out var hits);
             Assert.Equal("Gems",grid?.Tab);

@@ -11,13 +11,14 @@ releases/
 .env
 .env.*
 !.env.example
+
+# Local development tools and design briefs
 /.agents/
 /.codex/
-/.impeccable/surfaces/
-
-# Local Impeccable consent and detector state
-/.impeccable/config.local.json
-/.impeccable/hook.cache.json
+/.impeccable/
+/AGENTS.md
+/DESIGN.md
+/PRODUCT.md
 
 # Publish only reviewed guides, reference data and release notes.
 /docs/*

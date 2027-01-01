@@ -62,7 +62,7 @@ internal sealed class ForgeHistory(ForgeRules rules)
             var method=rules.Choices(result.Item).SingleOrDefault(step.Matches);
             if (method==null) throw Changed();
             result.Roll(method,step.Seed,step.Cost);
-            // Drafts from local.29 predate tier labels. Reconstruct their tiers
+            // Older drafts omit tier labels. Reconstruct missing tiers
             // from the item copy and seeded rolls, checking every previous field.
             if (result.Item.Rarity!=step.Item.Rarity || result.Item.Mods.Length!=step.Item.Mods.Length ||
                 result.Item.Corruption!=step.Item.Corruption || result.Item.Well!=step.Item.Well ||

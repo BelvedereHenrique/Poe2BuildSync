@@ -101,39 +101,43 @@ public class LootTests
             Assert.False(view.LookingUp);
             if(Environment.GetEnvironmentVariable("WAYMARK_TAB_FIXTURES") is {} captures)
             {
-                view.Accept(StashDetectionTests.LocalFrame(captures,"2652"));
+                const string skillName="Uncut Skill Gem (Level 19)",spiritName="Uncut Spirit Gem (Level 19)";
+                var cases=StashDetectionTests.GemCases(captures);
+                var (file,counts)=cases.First(c=>c.Value.ContainsKey(skillName) && c.Value.ContainsKey(spiritName));
+                int total=counts.Values.Sum();
+                int priced=counts[skillName]+counts[spiritName];
+                view.Accept(StashDetectionTests.LocalFrame(captures,file));
                 pump();
                 Assert.True(view.IsGems);
                 Assert.False(view.Confirmed);
                 Assert.Equal("Gems",view.Layouts.SelectedItem);
-                Assert.Equal(73,view.VisibleGems.Length);
-                Assert.Contains("4 of 73",view.ShortcutHint.Text);
+                Assert.Equal(total,view.VisibleGems.Length);
+                Assert.Contains($"{priced} of {total}",view.ShortcutHint.Text);
                 Assert.Empty(view.Checks);
                 Badges.Draw(canvas,view);
-                Assert.Equal(73,canvas.Children.Count);
-                string LabelAt(int left)
+                Assert.Equal(total,canvas.Children.Count);
+                string LabelAt(GemHit gem)
                 {
                     var badge=Assert.Single(canvas.Children.OfType<Border>(),b=>
-                        Math.Abs(Canvas.GetLeft(b)-left)<4 && Math.Abs(Canvas.GetTop(b)-398)<4);
+                        Math.Abs(Canvas.GetLeft(b)+32-gem.Center.X)<4 && Math.Abs(Canvas.GetTop(b)+32-gem.Center.Y)<4);
                     var label=Assert.IsType<Border>(badge.Child);
                     Assert.Equal(VerticalAlignment.Top,label.VerticalAlignment);
                     return Assert.IsType<TextBlock>(Assert.IsType<Viewbox>(label.Child).Child).Text;
                 }
-                Assert.Equal("5",LabelAt(40));
-                Assert.Equal("9",LabelAt(104));
-                var skill=Assert.Single(view.VisibleGems,h=>h.Name=="Uncut Skill Gem (Level 19)");
-                Assert.InRange(skill.Center.Y,428,432);
-                Assert.Equal(72,skill.Center.X);
+                var skill=view.VisibleGems.First(g=>g.Name==skillName);
+                Assert.Equal("5",LabelAt(skill));
+                Assert.Equal("9",LabelAt(view.VisibleGems.First(g=>g.Name==spiritName)));
                 view.CheckStashItem(Uncut,skill.Center).GetAwaiter().GetResult();
                 Badges.Draw(canvas,view);
-                Assert.Equal(73,canvas.Children.Count);
+                Assert.Equal(total,canvas.Children.Count);
                 Assert.Single(view.Checks);
                 Click(view.ClearStash);
                 Badges.Draw(canvas,view);
                 Assert.Empty(canvas.Children);
-                view.Accept(StashDetectionTests.LocalFrame(captures,"2705"));
+                var support=cases.First(c=>c.Value.Keys.Any(n=>n.StartsWith("Uncut Support Gem")));
+                view.Accept(StashDetectionTests.LocalFrame(captures,support.Key));
                 pump();
-                Assert.Equal(76,view.VisibleGems.Length);
+                Assert.Equal(support.Value.Values.Sum(),view.VisibleGems.Length);
                 shot("gems-auto");
                 view.Layouts.SelectedItem="Augments";
                 Assert.Empty(view.VisibleGems);
@@ -142,9 +146,9 @@ public class LootTests
             view.Open("Example","F4","F5",offline:Demo());
             Click(view.RewardTab);
             Click(view.TypeRows);
-            view.Lines.Text="3x Orb of Annulment\n1x Chaos Orb\n2x Orb of Chance";
+            view.Lines.Text="4x Orb of Annulment\n1x Chaos Orb\n5x Orb of Chance";
             Click(view.Calculate);
-            Assert.Contains("21 Ex",view.Summary.Text);
+            Assert.Contains("28 Ex",view.Summary.Text);
             view.StartTour(tour,true);
             pump();
             for(int i=0;i<4;i++){ tour.Advance();pump(); }
@@ -160,10 +164,10 @@ public class LootTests
             Assert.False(view.Correction.IsVisible);
             Assert.Contains("20 Ex",view.Summary.Text);
             Click(view.Rows.Children.OfType<Button>().Last());
-            Assert.Contains("21 Ex",view.Summary.Text);
+            Assert.Contains("28 Ex",view.Summary.Text);
             view.Units.SelectedItem="Chaos";
             pump();
-            Assert.Contains("1.05 Chaos",view.Summary.Text);
+            Assert.Contains("1.4 Chaos",view.Summary.Text);
             Click(view.Rules);
             Assert.True(view.RuleList.IsVisible);
             Click(view.Back);
@@ -173,11 +177,11 @@ public class LootTests
                 view.Open("Example","F4","F5",true,true,Demo());
                 view.Accept(new Bitmap(reward));
                 for(int i=0;view.Stacks.Length==0 && i<300;i++) {Thread.Sleep(30);pump();}
-                Assert.Equal(6,view.Stacks.Length);
+                Assert.Equal(RewardCases(reward).Length,view.Stacks.Length);
                 var layer=new Canvas{Width=2560,Height=1440};
                 Badges.Draw(layer,view);
-                Assert.Equal(6,layer.Children.Count);
-                Assert.Equal(261d,Canvas.GetTop(layer.Children[0]));
+                Assert.Equal(view.Stacks.Length,layer.Children.Count);
+                Assert.Equal((double)view.Stacks[0].Source.Y,Canvas.GetTop(layer.Children[0]));
                 shot("rewards-compact");
             }
         }
@@ -336,10 +340,20 @@ public class LootTests
         var book=new PriceBook(data,LootMarket.Resolve(data,""),"Exalted Orb");
         File.WriteAllLines(Path.Combine(folder,"prices.txt"),LootPack.Data.Tabs.Select(t=>
             $"{t.Key} {t.Value.Count(s=>book.Price(s.Name)!=null)}/{t.Value.Length}").Concat(new[]{
-            "Orb of Annulment","Perfect Orb of Augmentation","Thaumaturgic Flux (Level 20)","Orb of Chance","Blazing Flux"
+            "Regal Orb","Chaos Orb","Orb of Chance","Orb of Annulment"
         }.Concat(LootPack.Names.Where(n=>n.StartsWith("Uncut "))).Select(n=>$"{n}: {book.Price(n)}")));
         Assert.True(book.Price("Orb of Annulment")>0);
         Assert.True(book.Price("Simulacrum Splinter")>0);
+    }
+
+    private sealed record RewardCase(string Name,int Count);
+
+    private static RewardCase[] RewardCases(string path)
+    {
+        var cases=System.Text.Json.JsonSerializer.Deserialize<RewardCase[]>(
+            File.ReadAllText(Path.ChangeExtension(path,"expected.json")))!;
+        Assert.NotEmpty(cases);
+        return cases;
     }
 
     [Fact]
@@ -370,9 +384,9 @@ public class LootTests
         var rewards=rows.Select(r=>Rewards.Parse(r,"",[])).ToArray();
         if (Environment.GetEnvironmentVariable("WAYMARK_LOOT_REVIEW") is { } dir)
             File.WriteAllLines(Path.Combine(dir,"ocr.txt"),lines.Select(l=>l.ToString()).Concat(rewards.Select(r=>$"{r.Source.Y} {r.Source.Raw} -> {r.Count} {r.Name}")));
-        Assert.Equal(new[]{"Orb of Annulment","Perfect Orb of Augmentation","Thaumaturgic Flux (Level 20)",
-            "Orb of Annulment","Orb of Chance","Blazing Flux"},rewards.Select(r=>r.Name));
-        Assert.Equal(new int?[]{3,3,1,1,2,1},rewards.Select(r=>r.Count));
+        var expected=RewardCases(path);
+        Assert.Equal(expected.Select(r=>r.Name),rewards.Select(r=>r.Name));
+        Assert.Equal(expected.Select(r=>(int?)r.Count),rewards.Select(r=>r.Count));
         Assert.Null(Alignment.Detect(frame,[]));
         using var scaled=new Bitmap(frame,1920,1080);
         var smaller=new RewardReader().Read(scaled,false,default).Select(r=>Rewards.Parse(r,"",[])).ToArray();

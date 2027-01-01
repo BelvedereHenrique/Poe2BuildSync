@@ -97,7 +97,7 @@ internal sealed class GameTourShade
                 if ((GetWindowLongW(hwnd,extended)&flags)!=flags) { RemoveShade();return; }
                 _shade.Show();
             }
-            // Directly below Waymark. Never cover our controls, including Skip all.
+            // Keep the guide below the toolbar so Skip all remains accessible.
             if (!SetWindowPos(new WindowInteropHelper(_shade).Handle,new WindowInteropHelper(_host).Handle,
                 area.Left,area.Top,area.Width,area.Height,0x0010))
             { RemoveShade();return; }

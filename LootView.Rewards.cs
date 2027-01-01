@@ -25,8 +25,8 @@ public partial class LootView
             Summary.Text="Compare reward stacks";
             Rows.Children.Add(Note($"Open the Runic Remnant book, move away from the reward text and press {_rewardKey}. Only fully visible choices are compared."));
             var example=ActionButton("Try an example",()=>{
-                _review.Read([new("3x Orb of Annulment",0,0),new("3x Perfect Orb of Augmentation",0,0),
-                    new("1x Thaumaturgic Flux (Level 20)",0,0),new("2x Orb of Chance",0,0)]);
+                _review.Read([new("4x Orb of Chance",0,0),new("2x Chaos Orb",0,0),
+                    new("1x Uncut Skill Gem (Level 19)",0,0),new("5x Regal Orb",0,0)]);
                 Message("Example rewards · press "+_rewardKey+" in PoE2 to replace them.");
                 Render();
             });

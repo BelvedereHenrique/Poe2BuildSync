@@ -111,7 +111,7 @@ internal sealed partial class BootCatalog
         var data = JsonSerializer.Deserialize<Export>(stream!)!;
         Version = data.Version;
         Bases = data.Bases.Where(b => !b.UniqueOnly && !b.Id.EndsWith("Ascendancy", StringComparison.Ordinal)).OrderBy(b => b.Name).ThenBy(b => b.Drop).ToArray();
-        // Keep this frequently requested stat searchable even though it has no ordinary boot source.
+        // Keep the stat searchable even though it has no ordinary boot source.
         var spell = new Affix("query:spell_skill_gem_level_+:2", "Spell levels", [], "Special source", 0,
             [], ["spell_skill_gem_level_+"], "+2 to Level of all Spell Skills", 0);
         using var rules = typeof(BootCatalog).Assembly.GetManifestResourceStream("Poe2BuildSync.Crafting.Mechanics.json");

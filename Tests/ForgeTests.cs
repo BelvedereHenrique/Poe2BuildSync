@@ -113,24 +113,21 @@ public class ForgeTests
     }
 
     [Fact]
-    public void ActualGeminiBowCanUpgradeExploreTheWellAndReopenCorruptionBranches()
+    public void MagicBowCanUpgradeExploreTheWellAndReopenCorruptionBranches()
     {
         if (Environment.GetEnvironmentVariable("WAYMARK_PROFIT_CATALOG") is not {} path) return;
         const string raw="""
             Item Class: Bows
             Rarity: Magic
-            Emperor's Gemini Bow of the Phantom
+            Tempered Recurve Bow of Agility
             --------
-            Item Level: 81
+            Item Level: 82
             --------
-            { Implicit Modifier }
-            Bow Attacks have +50% Surpassing chance to fire an additional Projectile
-            --------
-            { Prefix Modifier "Emperor's" (Tier: 2) }
-            71% increased Physical Damage
-            +165 to Accuracy Rating
-            { Suffix Modifier "of the Phantom" (Tier: 1) }
-            +31 to Dexterity
+            { Prefix Modifier "Tempered" (Tier: 2) }
+            74% increased Physical Damage
+            +172 to Accuracy Rating
+            { Suffix Modifier "of Agility" (Tier: 1) }
+            +33 to Dexterity
             """;
         var basis=ProfitCatalog.Read(ItemSnapshot.Parse(raw)!,File.ReadAllText(path));
         Assert.True(basis.Sandbox!=null,basis.Note);

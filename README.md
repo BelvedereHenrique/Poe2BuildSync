@@ -54,7 +54,7 @@ Choose **Use last price check** on the Compare page or click **Compare** on an i
 
 ## Trading
 
-Open **Trading → Market Flip** to rank whole-unit exchange routes of up to four trades. **Refresh** checks hourly data. You can use the ranking and enter rates without capturing the game screen. Choose **Try example** for the three-Divine Masterwork Rune flip. [How to check a flip, edit rates and value gold](docs/trading.md#market-flip).
+Open **Trading → Market Flip** to rank whole-unit exchange routes of up to four trades. **Refresh** checks hourly data. You can use the ranking and enter rates without capturing the game screen. Choose **Try example** to practice with three sample offers. [How to check a flip, edit rates and value gold](docs/trading.md#market-flip).
 
 For a practice run, press **F6 → Replay tour** beside **Trade log** in the Merchant sidebar, or choose **Trading → Replay tour** on desktop. Follow a sample sale, purchase and exchange through to Balance without changing your listings or records.
 

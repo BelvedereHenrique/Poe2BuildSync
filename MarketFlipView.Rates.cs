@@ -23,7 +23,8 @@ public partial class MarketFlipView
                 PerGold:GoldMode.SelectedIndex==1),Budget.Text,Value.Text,IncludeGold.IsChecked==true,_selectedRoute);
             _sample=true;
             _selectedRoute=null;
-            Configure(new("Divine Orb",3,Via:"Masterwork Rune"));
+            var first=FlipMarket.Sample[0];
+            Configure(new(first.From,first.Give,Via:FlipMarket.Sample[^1].From));
         }
         else
         {

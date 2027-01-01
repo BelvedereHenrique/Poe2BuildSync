@@ -44,7 +44,7 @@ public class TradingTests : IDisposable
         Assert.True(flip.IsVisible);
         Click(flip.Example);
         Assert.Contains("33.33%",flip.Heading.Text);
-        Assert.Contains("149,000",flip.Breakdown.Text);
+        Assert.Contains("116,960",flip.Breakdown.Text);
         Assert.Equal(3,flip.Steps.Children.Count);
         shot("flip-example");
         var guide=new Spotlight();
@@ -80,7 +80,7 @@ public class TradingTests : IDisposable
             Click(flip.Rates);
             flip.From.SelectedItem=rate.From;
             flip.To.SelectedItem=rate.To;
-            flip.Give.Text="0.91";
+            flip.Give.Text="0.85";
             flip.Get.Text=rate.Get.ToString();
             Click(flip.Save);
             Assert.Contains("whole",flip.Error.Text);
@@ -90,7 +90,7 @@ public class TradingTests : IDisposable
             {
                 shot("flip-rates");
                 CheckGuide(4,"flip-rate-guide");
-                Assert.Equal("6",flip.Give.Text);
+                Assert.Equal("36",flip.Give.Text);
                 shell.Children.Remove(guide);
             }
             Click(flip.Save);
@@ -99,7 +99,7 @@ public class TradingTests : IDisposable
         Click(flip.Rates);
         flip.From.SelectedItem="Exalted Orb";
         flip.To.SelectedItem="Divine Orb";
-        flip.Give.Text="1140";
+        flip.Give.Text="900";
         flip.Get.Text="5";
         Click(flip.Save);
         Assert.Equal(2,flip.Routes.Items.Count);
@@ -118,34 +118,34 @@ public class TradingTests : IDisposable
         Click(desk.FlipTab);
         Assert.Empty(flip.Routes.Items);
         Assert.Equal("Edit rates",flip.Rates.Content);
-        flip.LoadMarket(MarketFlipTests.AbyssMarket());
+        flip.LoadMarket(MarketFlipTests.VariableMarket());
         Click(flip.Rates);
         flip.Give.Text="3";
-        flip.Get.Text="972";
+        flip.Get.Text="925";
         Click(flip.Save);
         Assert.Contains("0 ranked",flip.Summary.Text);
         Assert.Contains("Check prices",flip.Heading.Text);
         Assert.Equal(3,flip.Steps.Children.Count);
         var step=(StackPanel)((Border)flip.Steps.Children[1]).Child;
         var warning=step.Children.OfType<TextBlock>().Last().Text;
-        Assert.Contains("1,365 Ex",warning);
-        Assert.Contains("64",warning);
-        shot("flip-abyss");
+        Assert.Contains("1,152 Ex",warning);
+        Assert.Contains("57",warning);
+        shot("flip-check-price");
         Click(((DockPanel)step.Children[0]).Children.OfType<Button>().Single());
-        Assert.Equal("Essence of the Abyss",flip.To.SelectedItem);
+        Assert.Equal("Orb of Annulment",flip.To.SelectedItem);
         Assert.Equal("Exalted Orb",flip.From.SelectedItem);
-        Assert.Equal("91",flip.Get.Text);
+        Assert.Equal("72",flip.Get.Text);
         Assert.Empty(flip.Give.Text);
-        Assert.Contains("972 Ex",flip.LotCheck.Text);
-        flip.Give.Text="1365";
-        Assert.Contains("393 Ex short",flip.LotCheck.Text);
+        Assert.Contains("925 Ex",flip.LotCheck.Text);
+        flip.Give.Text="1152";
+        Assert.Contains("227 Ex short",flip.LotCheck.Text);
         pump();
-        shot("flip-abyss-edit");
+        shot("flip-check-price-edit");
         flip.Get.Text="1";
         flip.Give.Text="10";
         Assert.Contains("Within budget",flip.LotCheck.Text);
-        flip.Give.Text="15";
-        Assert.Contains("393 Ex short",flip.LotCheck.Text);
+        flip.Give.Text="16";
+        Assert.Contains("227 Ex short",flip.LotCheck.Text);
         Click(flip.Save);
         Assert.Empty(flip.Routes.Items);
         Assert.Empty(flip.Steps.Children);
@@ -173,14 +173,14 @@ public class TradingTests : IDisposable
         Assert.Contains("Verified",flip.Heading.Text);
         shot("flip-verified");
         Click(flip.Rates);
-        Assert.Equal("1140",flip.Get.Text);
+        Assert.Equal("900",flip.Get.Text);
         Assert.Equal("3",flip.Give.Text);
         Assert.Equal("Replace scan",flip.Save.Content);
         Click(flip.Save);
         Assert.DoesNotContain("Verified",flip.Heading.Text);
         Assert.Equal("Edit rates (3)",flip.Rates.Content);
         Click(flip.ValidateGame);
-        flip.ReadOffer(new("Divine Orb","Exalted Orb",3,1140,1140,null),DateTimeOffset.UtcNow);
+        flip.ReadOffer(new("Divine Orb","Exalted Orb",3,900,900,null),DateTimeOffset.UtcNow);
         Click(flip.ShowFlips);
         Assert.Equal("Edit rates (3)",flip.Rates.Content);
         Assert.Contains("Verified",flip.Heading.Text);
@@ -194,11 +194,11 @@ public class TradingTests : IDisposable
         Click(desk.SideValidate);
         Assert.True(desk.Scanning);
         Assert.Empty(flip.Routes.Items);
-        flip.LoadMarket(MarketFlipTests.AbyssMarket());
+        flip.LoadMarket(MarketFlipTests.VariableMarket());
         WaitForFlip();
-        flip.ReadOffer(new("Divine Orb","Exalted Orb",3,972,972,null),DateTimeOffset.UtcNow);
+        flip.ReadOffer(new("Divine Orb","Exalted Orb",3,925,925,null),DateTimeOffset.UtcNow);
         WaitForFlip();
-        Assert.Contains("Essence of the Abyss",flip.Wanted.Text);
+        Assert.Contains("Orb of Annulment",flip.Wanted.Text);
         shot("flip-scanner");
         var scannerGuide=new Spotlight();
         var stage=new Grid { Width=desk.Width+desk.Margin.Left+desk.Margin.Right,Height=604,Background=shell.Background };
@@ -222,16 +222,16 @@ public class TradingTests : IDisposable
         shell.Children.Remove(stage);
         shell.Children.Insert(0,desk);
         pump();
-        flip.ReadOffer(new("Tul's Catalyst","Divine Orb",17,1,2,null),DateTimeOffset.UtcNow);
+        flip.ReadOffer(new("Regal Orb","Divine Orb",24,1,3,null),DateTimeOffset.UtcNow);
         pump();
         Assert.True(flip.UseOther.IsVisible);
         Assert.Single(flip.Routes.Items);
         Click(flip.UseOther);
         Assert.False(flip.UseOther.IsVisible);
-        flip.ReadOffer(new("Exalted Orb","Essence of the Abyss",15,1,null,1000,1365,91),DateTimeOffset.UtcNow);
+        flip.ReadOffer(new("Exalted Orb","Orb of Annulment",16,1,null,1000,1152,72),DateTimeOffset.UtcNow);
         WaitForFlip();
         Assert.Empty(flip.Routes.Items);
-        Assert.Contains("Only 64 of 91",flip.ScanFeedback.Text);
+        Assert.Contains("Only 57 of 72",flip.ScanFeedback.Text);
         shot("flip-scanner-short");
         Click(flip.ShowFlips);
         desk.Width=double.NaN;
@@ -244,11 +244,15 @@ public class TradingTests : IDisposable
             WaitForFlip();
             shot("flip-captured");
             Click(flip.Rates);
-            flip.From.SelectedItem="Greater Jeweller's Orb";
-            flip.To.SelectedItem="Liquid Verisium";
-            pump();
-            if (capture.Hour==1798765200) Assert.Contains("Excluded",flip.Reference.Text);
-            shot("flip-suspect");
+            var excluded=capture.Quotes([]).FirstOrDefault(rate=>rate.Excluded!=null);
+            if (excluded!=null)
+            {
+                flip.From.SelectedItem=excluded.From;
+                flip.To.SelectedItem=excluded.To;
+                pump();
+                Assert.Contains("Excluded",flip.Reference.Text);
+                shot("flip-excluded");
+            }
         }
         desk.Open(id,"Monk","Standard");
         desk.LoadItem(InspectDataTests.Quill+"\nNote: ~price 2 divine");

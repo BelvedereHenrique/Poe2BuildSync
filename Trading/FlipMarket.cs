@@ -57,9 +57,9 @@ internal sealed record FlipMarket(long? Hour,PairVolume[] Trades,NinjaPrice[] Pr
 {
     internal static readonly FlipMarket Empty=new(null,[],[],null,"");
     internal static readonly FlipRate[] Sample=[
-        new("Divine Orb","Exalted Orb",3,1140,FlipSource.Example),
-        new("Exalted Orb","Masterwork Rune",1140,6,FlipSource.Example),
-        new("Masterwork Rune","Divine Orb",6,4,FlipSource.Example)
+        new("Divine Orb","Exalted Orb",3,900,FlipSource.Example),
+        new("Exalted Orb","Chaos Orb",900,36,FlipSource.Example),
+        new("Chaos Orb","Divine Orb",36,4,FlipSource.Example)
     ];
 
     internal FlipRate[] Quotes(IEnumerable<FlipRate> changes)

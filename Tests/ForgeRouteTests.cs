@@ -32,14 +32,14 @@ public class ForgeRouteTests
     }
 
     [Fact]
-    public void ActualBootsCanPriceMultipleRollsAcrossAvailableMechanics()
+    public void CraftedBootsCanPriceMultipleRollsAcrossAvailableMechanics()
     {
         if (Environment.GetEnvironmentVariable("WAYMARK_PROFIT_CATALOG") is not {} path) return;
-        var basis=ProfitCatalog.Read(ItemSnapshot.Parse(ProfitTests.PandemoniumSpur)!,File.ReadAllText(path));
+        var basis=ProfitCatalog.Read(ItemSnapshot.Parse(ProfitTests.CraftedBoots)!,File.ReadAllText(path));
         var rules=basis.Sandbox!;
         var targets=basis.Pool!.Targets;
         var life=targets.Single(f=>f.Text=="+# to maximum Life");
-        var sale=new SaleScenario(life,140,2,9,0,10_000_000_000,rules.Materials().ToDictionary(x=>x,x=>1m))
+        var sale=new SaleScenario(life,140,3,12,0,10_000_000_000,rules.Materials().ToDictionary(x=>x,x=>1m))
         {
             Alternatives=targets.Where(f=>f.Text.Contains("Cold Resistance") || f.Text.Contains("Fire Resistance") ||
                 f.Text.Contains("increased Evasion and Energy Shield"))

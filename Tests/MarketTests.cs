@@ -8,7 +8,7 @@ public class MarketTests
 {
     private readonly BootCatalog _catalog = new();
 
-    // Trimmed copies of what the trade site returned on 21 December 2026, with account details removed.
+    // Minimal trade responses for filter mapping, price conversion and missing offers.
     private const string Stats = """
         {"result":[{"id":"pseudo","entries":[{"id":"pseudo.pseudo_total_life","text":"# to maximum Life","type":"pseudo"}]},
         {"id":"explicit","entries":[
@@ -23,11 +23,11 @@ public class MarketTests
     private const string Search = """{"id":"H4sIAAAA","complexity":11,"result":["a1","b2","c3","d4"],"total":1231}""";
     private const string Fetch = """
         {"result":[
-        {"id":"a1","listing":{"indexed":"2026-12-20T17:51:42Z","account":{"online":{"league":"League"}},"price":{"type":"~price","amount":1,"currency":"exalted"}},
-         "item":{"name":"Miracle Goad","typeLine":"Quickslip Shoes","ilvl":81}},
-        {"id":"b2","listing":{"indexed":"2026-12-17T04:41:45Z","account":{},"price":{"type":"~price","amount":0.5,"currency":"divine"}},
-         "item":{"name":"Brood Stride","typeLine":"Quickslip Shoes","ilvl":80}},
-        {"id":"c3","listing":{"indexed":"2026-12-19T19:35:37Z","account":{},"price":null},"item":{"name":"No Price","typeLine":"Cinched Boots","ilvl":65}},
+        {"id":"a1","listing":{"indexed":"2025-01-04T12:00:00Z","account":{"online":{"league":"League"}},"price":{"type":"~price","amount":1,"currency":"exalted"}},
+         "item":{"name":"Test Boots A","typeLine":"Hunting Shoes","ilvl":81}},
+        {"id":"b2","listing":{"indexed":"2025-01-01T12:00:00Z","account":{},"price":{"type":"~price","amount":0.5,"currency":"divine"}},
+         "item":{"name":"Test Boots B","typeLine":"Hunting Shoes","ilvl":80}},
+        {"id":"c3","listing":{"indexed":"2025-01-03T12:00:00Z","account":{},"price":null},"item":{"name":"No Price","typeLine":"Cinched Boots","ilvl":65}},
         null]}
         """;
 
@@ -68,12 +68,12 @@ public class MarketTests
         Assert.Equal(new[] { "a1", "b2", "c3" }, hashes);
         var listings = TradeMarket.ParseListings(Fetch);
         Assert.Equal(2, listings.Length);
-        Assert.Equal(("Miracle Goad", "Quickslip Shoes", 81, "Exalted Orb"),
+        Assert.Equal(("Test Boots A", "Hunting Shoes", 81, "Exalted Orb"),
             (listings[0].Name, listings[0].Base, listings[0].Level, listings[0].CurrencyName));
         var check = new MarketCheck("League", "x", "https://www.pathofexile.com/trade2/search/poe2/League/H4sIAAAA", total, listings, DateTimeOffset.UtcNow);
         var prices = new ExchangeHour(ExchangeHour.LastHour, new() { ["League"] = [new("Divine Orb", "Exalted Orb", 10, 2000)] });
         var cheapest = check.Cheapest(prices, "Exalted Orb")!.Value;
-        Assert.Equal((1m, "Miracle Goad"), (cheapest.Price, cheapest.Listing.Name));
+        Assert.Equal((1m, "Test Boots A"), (cheapest.Price, cheapest.Listing.Name));
         // In Divine Orbs the first listing is 0.005 and the second 0.5.
         Assert.Equal(0.005m, check.Cheapest(prices, "Divine Orb")!.Value.Price);
         Assert.Null(check.Cheapest(null, "Chaos Orb"));

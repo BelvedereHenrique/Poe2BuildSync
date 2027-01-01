@@ -55,7 +55,7 @@ public partial class TradingView
     private IReadOnlyList<GuideStep> TradingSteps(bool narrow)
     {
         var now=DateTimeOffset.UtcNow;
-        var wand=new MerchantItem("Grim Call","Attuned Wand","demo-wand",new(10,"Chaos"));
+        var wand=new MerchantItem("Ember Echo","Ashen Wand","demo-wand",new(10,"Chaos"));
         var start=Create(wand,EntryKind.Start) with {At=now.AddHours(-2)};
         var initial=new Listing([start]);
         var change=initial.Next(new(180,"Ex"),now.AddMinutes(-15));
@@ -112,7 +112,7 @@ public partial class TradingView
         void HistoryView()
         {
             _history=[start,change];
-            Desk("My listings   ·   Grim Call");
+            Desk($"My listings   ·   {wand.Name}");
             SelectListing(repriced);
         }
         void Buy()
@@ -157,7 +157,7 @@ public partial class TradingView
                 "On desktop, use My listings → Track listing. Paste the item there. If its price is missing, enter the whole lot’s price. This wand costs 10 Chaos.",Enter:StartListing),
             new(()=>StartTracking,"Start the listing clock",
                 "Start tracking saves a local record. Enter the original listing time if you know it. Otherwise the clock starts when you save.",Enter:StartListing),
-            new(()=>SideRows,"Find Grim Call",
+            new(()=>SideRows,$"Find {wand.Name}",
                 $"Click the name to fill merchant search in PoE2. The price opens a preview. For live repricing, hover the actual wand in your shop and tap {ItemKey}.",Enter:Selling),
             new(()=>QuickCut,"Set a discount and a floor",
                 "A 10% cut takes 10 Chaos to 9. A floor of 8 Chaos keeps lower prices out of the suggestions. Check the actual discount after rounding.",Enter:Prices),
@@ -177,7 +177,7 @@ public partial class TradingView
             new(()=>History,"Review price history",
                 "Sold records income. Stop tracking only closes the listing. In My listings, turn on Include inactive to find both kinds of closed listings.",Enter:HistoryView),
             new(()=>CardActions,"Record the sale",
-                "Grim Call sold for 180 Ex. Check the actual proceeds before confirming. This closes the listing and adds 180 Ex to Balance.",
+                $"{wand.Name} sold for 180 Ex. Check the actual proceeds before confirming. This closes the listing and adds 180 Ex to Balance.",
                 Enter:()=>{_history=[start,change];OpenSide(TradePanel.Sell);SaleCard(repriced);}),
             new(()=>BuyMode,"Log a purchase",
                 $"Choose Buying and tap {ItemKey} over an offer. This reads the offer for your records. You still buy the item in PoE2.",Enter:Buy),

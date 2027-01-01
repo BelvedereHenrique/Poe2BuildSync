@@ -111,8 +111,8 @@ public partial class MarketFlipView : UserControl
         if (_sample)
         {
             guide.Start([
-                new(()=>FilterStrip,"Try a sample flip","This example uses three fixed offers. Start with 3 Divine Orbs and pass through Masterwork Runes."),
-                new(()=>Rankings,"Follow the trade","At the example rates, 3 Divines buy 1,140 Exalted Orbs. Those buy 6 runes that return 4 Divines. Your gain is 1 Divine before gold."),
+                new(()=>FilterStrip,"Try a sample flip","Start with 3 Divine Orbs. The example uses fixed rates for all three trades."),
+                new(()=>Rankings,"Follow the trade","Trade 900 Exalted Orbs for 36 Chaos Orbs, then exchange those for 4 Divine Orbs. You gain 1 Divine Orb before gold."),
                 new(()=>IncludeGold,"Compare gold costs","Choose Per 100k gold to compare efficiency, or enter your gold value per Divine to adjust ROI."),
                 new(()=>Example,"Return to your search","Back to market restores your previous filters and rates. Sample offers never change your market data.")
             ],reduceMotion,this);
@@ -128,7 +128,7 @@ public partial class MarketFlipView : UserControl
             new(()=>Rates,"Enter your own offer","Use Edit rates to add a pair, or Enter rate on a step to check the whole lot against your budget. For a two-trade flip, supply both directions."),
             new(()=>ValidateGame,"Optional in-game check","Select the pair in PoE2 and hover Market Ratio. One keypress reads the price and first stock row for all routes using that direction."),
             new(()=>IncludeGold,"Account for gold","Fees are shown separately by default. Rank by profit per 100,000 gold or set a gold value for adjusted ROI. Both exclude unknown fees."),
-            new(()=>Example,"Try the three-Divine example","Follow a sample trade through Exalted Orbs and Masterwork Runes. Back to market restores your search.")
+            new(()=>Example,"Try the three-Divine example","Follow a sample trade through Exalted Orbs and Chaos Orbs. Back to market restores your search.")
         ],reduceMotion,this);
     }
     private static Visibility Show(bool condition)=>condition ? Visibility.Visible : Visibility.Collapsed;
@@ -217,7 +217,7 @@ public partial class MarketFlipView : UserControl
     private void UpdateRates(string start,string? via)
     {
         RebuildRates();
-        var preferred=ExchangeHour.Units.Concat(["Masterwork Rune"]);
+        var preferred=ExchangeHour.Units;
         var names=preferred.Concat(ExchangeItems.Fees.Keys.Concat(_rates.SelectMany(r=>new[]{r.From,r.To}))
             .Order(StringComparer.OrdinalIgnoreCase)).Distinct().ToArray();
         Unit.ItemsSource=names;
@@ -231,7 +231,9 @@ public partial class MarketFlipView : UserControl
     {
         if (_sample)
         {
-            Source.Text="Example only    ·    3 Divine Orb → 1,140 Exalted Orb → 6 Masterwork Rune → 4 Divine Orb";
+            var first=FlipMarket.Sample[0];
+            Source.Text=$"Example only    ·    {first.Give} {first.From} → " +
+                string.Join(" → ",FlipMarket.Sample.Select(r=>$"{r.Get:N0} {r.To}"));
             Warning.Text="These are your sample lots. Back to market restores your search.";
             return;
         }
