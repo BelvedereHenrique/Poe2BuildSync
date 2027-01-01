@@ -1,6 +1,6 @@
 # Waymark 2.0 · PoE2 companion
 
-**PoE2 Build Sync is now Waymark.** Inspect a drop, compare it with your build, explore crafting options and check prices in one Windows app. Your existing builds and profiles stay in place. [Read the 2.0 release notes](docs/release-2.0.0.md).
+**PoE2 Build Sync is now Waymark.** Inspect a drop, compare it with your build, explore crafting options and check prices in one Windows app. Your existing builds and profiles stay in place. [What's new in 2.0](docs/release-2.0.0.md) · [2.0.1 release notes](docs/release-2.0.1.md)
 
 Waymark is independent. Grinding Gear Games does not endorse or sponsor it.
 
@@ -121,7 +121,7 @@ dotnet run --project Poe2BuildSync.csproj
 To rehearse a Windows x64 release locally with the Velopack CLI installed, use the following command. It builds a self-contained app, installer and portable ZIP under `bin\candidates` without accessing a GitHub account or publishing a release.
 
 ```powershell
-.\release.ps1 -Version 2.0.0 -LocalOnly -ReleaseNotes docs/release-2.0.0.md
+.\release.ps1 -Version 2.0.1 -LocalOnly -ReleaseNotes docs/release-2.0.1.md
 ```
 
 Settings and build registrations are stored in `%APPDATA%\Poe2BuildSync`. The item icon catalog is cached in `%LOCALAPPDATA%\Poe2BuildSync\IconCache`.

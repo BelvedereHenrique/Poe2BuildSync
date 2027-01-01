@@ -792,6 +792,8 @@ public class PriceCheckTests
         Assert.Equal("New season", TradeMarket.DefaultLeague(["Standard", "Hardcore", "Hardcore New season", "New season"]));
         Assert.Equal("Next season", TradeMarket.DefaultLeague(["Standard", "Next season", "Hardcore"]));
         Assert.Equal("Main season", TradeMarket.DefaultLeague(["Bonus event", "Main season", "Hardcore Main season", "Standard"]));
+        Assert.Equal("Spring", TradeMarket.DefaultLeague(["Early Access", "HC Early Access", "HC Spring", "Spring"]));
+        Assert.Equal("Early Access", TradeMarket.DefaultLeague(["Standard", "HC Early Access", "Early Access"]));
         Assert.Equal("Standard", TradeMarket.DefaultLeague(["Hardcore", "Standard"]));
         Assert.Null(TradeMarket.DefaultLeague([]));
         var migrated = JsonSerializer.Deserialize<Poe2BuildSync.Models.AppSettings>("""{"PriceCheckLeague":"Standard"}""");

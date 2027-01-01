@@ -45,8 +45,7 @@ internal static class LootMarket
     internal static string Resolve(ExchangeHour hour,string requested)
     {
         if (requested!="") return requested;
-        var leagues=hour.Markets.Keys;
-        var seasonal=leagues.Where(l=>leagues.Contains("HC "+l) || leagues.Contains("Hardcore "+l)).ToArray();
+        var seasonal=TradeMarket.SeasonCandidates(hour.Markets.Keys);
         return seasonal.Length==1 ? seasonal[0] : "";
     }
     internal static async Task<PriceBook> Load(string requested,string unit,CancellationToken cancel)
@@ -82,6 +81,8 @@ internal static class LootMarket
                 }
             }
             var league=_cache==null ? requested : Resolve(_cache,requested);
+            if (_cache!=null && league=="")
+                return new(null,league,unit,"Couldn’t identify the current league. Choose one in Settings → Trade and crafting.");
             if (_cache!=null && !_cache.Markets.ContainsKey(league))
                 return new(null,league,unit,"No prices for this league. Check the league in Settings.");
             return new(_cache,league,unit,_reason);

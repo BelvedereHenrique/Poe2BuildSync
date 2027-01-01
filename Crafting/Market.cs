@@ -247,17 +247,29 @@ internal static partial class TradeMarket
         return names;
     }
 
-    internal static string? DefaultLeague(IReadOnlyCollection<string> leagues)
+    // Trade and the hourly exchange use different prefixes for hardcore leagues.
+    // Permanent leagues can have a hardcore counterpart in the same snapshot.
+    internal static string[] SeasonCandidates(IReadOnlyCollection<string> leagues)
     {
-        var seasonal = leagues.Where(name => !name.Equals("Standard", StringComparison.OrdinalIgnoreCase) &&
+        var seasonal = leagues.Where(name => !string.IsNullOrWhiteSpace(name) &&
+            !name.Equals("Standard", StringComparison.OrdinalIgnoreCase) &&
+            !name.Equals("Early Access", StringComparison.OrdinalIgnoreCase) &&
+            !name.Equals("HC", StringComparison.OrdinalIgnoreCase) &&
+            !name.StartsWith("HC ", StringComparison.OrdinalIgnoreCase) &&
             !name.StartsWith("Hardcore", StringComparison.OrdinalIgnoreCase) &&
             !name.StartsWith("SSF", StringComparison.OrdinalIgnoreCase) &&
             !name.StartsWith("Solo Self-Found", StringComparison.OrdinalIgnoreCase) &&
-            !name.StartsWith("Ruthless", StringComparison.OrdinalIgnoreCase)).ToArray();
-        return seasonal.FirstOrDefault(name => leagues.Contains($"Hardcore {name}", StringComparer.OrdinalIgnoreCase))
-            ?? seasonal.FirstOrDefault()
-            ?? leagues.FirstOrDefault(name => name.Equals("Standard", StringComparison.OrdinalIgnoreCase));
+            !name.StartsWith("Ruthless", StringComparison.OrdinalIgnoreCase) &&
+            !Regex.IsMatch(name, @"\(PL[0-9]+\)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)).ToArray();
+        var paired = seasonal.Where(name => leagues.Contains($"HC {name}", StringComparer.OrdinalIgnoreCase) ||
+            leagues.Contains($"Hardcore {name}", StringComparer.OrdinalIgnoreCase)).ToArray();
+        return paired.Length > 0 ? paired : seasonal;
     }
+
+    internal static string? DefaultLeague(IReadOnlyCollection<string> leagues) =>
+        SeasonCandidates(leagues).FirstOrDefault()
+        ?? leagues.FirstOrDefault(name => name.Equals("Early Access", StringComparison.OrdinalIgnoreCase))
+        ?? leagues.FirstOrDefault(name => name.Equals("Standard", StringComparison.OrdinalIgnoreCase));
 
     internal static Dictionary<string,TradeStat[]> ParsePriceStats(string text)
     {

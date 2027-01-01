@@ -8,7 +8,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Poe2BuildSync</RootNamespace>
     <StartupObject>Poe2BuildSync.Program</StartupObject>
-    <Version>2.0.0</Version>
+    <Version>2.0.1</Version>
     <Product>Waymark</Product>
     <AssemblyTitle>Waymark · PoE2 companion</AssemblyTitle>
     <Description>Item prices, trading, crafting and build guides for Path of Exile 2.</Description>

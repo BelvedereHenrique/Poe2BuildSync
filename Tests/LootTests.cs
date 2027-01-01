@@ -328,6 +328,49 @@ public class LootTests
         Assert.Null(Alignment.Detect(frame,[a with {Revision=0}]));
     }
 
+    [Theory]
+    [InlineData("HC ")]
+    [InlineData("Hardcore ")]
+    public void AutomaticStashPricesIgnorePermanentAndPrivateLeaguePairs(string prefix)
+    {
+        var hour=new ExchangeHour(ExchangeHour.LastHour,new()
+        {
+            ["Early Access"]=[new("Divine Orb","Exalted Orb",4,400)],
+            [prefix+"Early Access"]=[new("Divine Orb","Exalted Orb",4,200)],
+            ["Standard"]=[], [prefix+"Standard"]=[],
+            ["Club (PL12345)"]=[], [prefix+"Club (PL12345)"]=[],
+            [prefix+"Spring"]=[new("Divine Orb","Exalted Orb",4,500)],
+            ["Spring"]=[new("Divine Orb","Exalted Orb",4,800)]
+        });
+        var book=new PriceBook(hour,LootMarket.Resolve(hour,""),"Divine Orb");
+        Assert.Equal("Spring",book.League);
+        Assert.True(book.Fresh);
+        Assert.Equal(.005m,book.Price("Exalted Orb"));
+        Assert.Equal("Early Access",LootMarket.Resolve(hour,"Early Access"));
+        Assert.Equal(prefix+"Spring",LootMarket.Resolve(hour,prefix+"Spring"));
+        Assert.Equal("Club (PL12345)",LootMarket.Resolve(hour,"Club (PL12345)"));
+        Assert.Equal("Missing",LootMarket.Resolve(hour,"Missing"));
+    }
+
+    [Fact]
+    public void AutomaticStashPricesRequireOneIdentifiableSeason()
+    {
+        var hour=new ExchangeHour(ExchangeHour.LastHour,new()
+        {
+            ["Standard"]=[], ["Hardcore"]=[], ["Early Access"]=[], ["HC Early Access"]=[],
+            ["Club (PL12345)"]=[]
+        });
+        Assert.Empty(LootMarket.Resolve(hour,""));
+        hour.Markets["Spring"]=[];
+        Assert.Equal("Spring",LootMarket.Resolve(hour,""));
+        hour.Markets["Event"]=[];
+        Assert.Empty(LootMarket.Resolve(hour,""));
+        hour.Markets["HC Spring"]=[];
+        Assert.Equal("Spring",LootMarket.Resolve(hour,""));
+        hour.Markets["Hardcore Event"]=[];
+        Assert.Empty(LootMarket.Resolve(hour,""));
+    }
+
     [Fact]
     public void LocalExchange()
     {

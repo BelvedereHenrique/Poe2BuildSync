@@ -1,4 +1,4 @@
-# Local rehearsal: .\release.ps1 -Version 2.0.0 -LocalOnly -ReleaseNotes docs/release-2.0.0.md
+# Local rehearsal: .\release.ps1 -Version 2.0.1 -LocalOnly -ReleaseNotes docs/release-2.0.1.md
 # Packaging needs dotnet and vpk. Only -Publish uses an authenticated GitHub CLI.
 [CmdletBinding(DefaultParameterSetName='Local')]
 param(
