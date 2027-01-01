@@ -46,7 +46,7 @@ Choose **Use last price check** on the Compare page or click **Compare** on an i
 
 ## Trading
 
-Open **Trading → Market Flip** to rank whole-unit exchange routes of up to four trades. Choose **Try example** for the three-Divine Masterwork Rune flip. [How to check a flip, edit rates and value gold](docs/trading.md#market-flip).
+Open **Trading → Market Flip** to rank whole-unit exchange routes of up to four trades. **Refresh** checks hourly data. You can use the ranking and enter rates without capturing the game screen. Choose **Try example** for the three-Divine Masterwork Rune flip. [How to check a flip, edit rates and value gold](docs/trading.md#market-flip).
 
 For a practice run, press **F6 → Replay tour** beside **Trade log** in the Merchant sidebar, or choose **Trading → Replay tour** on desktop. Follow a sample sale, purchase and exchange through to Balance without changing your listings or records.
 
@@ -108,6 +108,12 @@ Requires Windows 10 or 11 and the .NET 10 SDK.
 
 ```powershell
 dotnet run --project Poe2BuildSync.csproj
+```
+
+To rehearse a Windows x64 release locally with the Velopack CLI installed, use the following command. It builds a self-contained app, installer and portable ZIP under `bin\candidates` without accessing a GitHub account or publishing a release.
+
+```powershell
+.\release.ps1 -Version 1.9.0-rc.1 -LocalOnly -ReleaseNotes docs/release-1.9.0.md
 ```
 
 Settings and build registrations are stored in `%APPDATA%\Poe2BuildSync`. The item icon catalog is cached in `%LOCALAPPDATA%\Poe2BuildSync\IconCache`.

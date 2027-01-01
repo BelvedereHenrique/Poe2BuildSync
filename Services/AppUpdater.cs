@@ -27,7 +27,11 @@ public static class AppUpdater
                 if (installed is not null) return installed.ToString();
             }
             catch { }
-            var v = typeof(AppUpdater).Assembly.GetName().Version;
+            var assembly = typeof(AppUpdater).Assembly;
+            var info = assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+                .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion;
+            if (!string.IsNullOrWhiteSpace(info)) return $"{info.Split('+')[0]} (dev)";
+            var v = assembly.GetName().Version;
             return v is null ? "dev" : $"{v.Major}.{v.Minor}.{v.Build} (dev)";
         }
     }
