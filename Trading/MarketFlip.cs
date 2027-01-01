@@ -2,17 +2,20 @@ using Poe2BuildSync.Crafting;
 
 namespace Poe2BuildSync.Trading;
 
-internal enum FlipSource { Ggg, Ninja, Manual, Example }
+internal enum FlipSource { Ggg, Ninja, Manual, Example, Scan }
 
 // Give/Get specify the exchange ratio. Volume is in input units and can come
 // from a different hour than the more conservative of the two ratios.
 internal sealed record FlipRate(string From, string To, long Give, long Get, FlipSource Source,
-    long? GoldPerUnit=null, decimal? Reference=null,long? Volume=null,string? Rejection=null,PairRatio? Worst=null)
+    long? GoldPerUnit=null, decimal? Reference=null,long? Volume=null,string? Rejection=null,PairRatio? Worst=null,
+    long? Stock=null,DateTimeOffset? ScannedAt=null)
 {
-    internal bool Lot => Source is FlipSource.Manual or FlipSource.Example;
+    internal bool Lot => Source is FlipSource.Manual or FlipSource.Example or FlipSource.Scan;
+    internal bool CheckedStock => Source==FlipSource.Scan && Stock>0;
     internal bool Outlier => Reference is >0 && Math.Abs((decimal)Get/Give-Reference.Value)>Reference.Value*0.2m;
     internal long HourlyVolume => Volume??Give;
-    internal long Limit(int turnover) => Source==FlipSource.Ggg ? HourlyVolume/Math.Max(2,turnover) : long.MaxValue;
+    internal long Limit(int turnover) => Source==FlipSource.Ggg ? HourlyVolume/Math.Max(2,turnover) :
+        Source==FlipSource.Scan && Stock is long units ? units/Get*Give : long.MaxValue;
 
     // The optional filters can tighten the evidence requirements, never remove them.
     internal string? Excluded => Lot ? null : Source==FlipSource.Ninja ? "No GGG trading history" :
@@ -48,6 +51,7 @@ internal sealed record FlipLeg(FlipRate Rate,long Give,long Get,long Spare)
 
 internal sealed record FlipRoute(FlipLeg[] Legs, decimal Score,bool NeedsCheck=false)
 {
+    internal bool Verified => Legs.All(l=>l.Rate.CheckedStock);
     internal long Cost => Legs[0].Give;
     internal long Return => Legs[^1].Get;
     internal long Profit => Return-Cost;
@@ -58,7 +62,10 @@ internal sealed record FlipRoute(FlipLeg[] Legs, decimal Score,bool NeedsCheck=f
 internal sealed record FlipQuery(string Start,long Budget,int Trades=4,string? Via=null,
     int Turnover=1, long? GoldValue=null,bool CrossCheck=false,bool PerGold=false);
 internal sealed record FlipResults(FlipRoute[] Routes,int Profitable,int UnknownFees,int Checked,
-    FlipRoute[] Watch,int ToCheck);
+    FlipRoute[] Watch,int ToCheck,FlipRoute[] Verified,int VerifiedCount)
+{
+    internal IEnumerable<FlipRoute> Display => Verified.Concat(Routes).Concat(Watch);
+}
 
 internal static class MarketFlip
 {
@@ -75,12 +82,13 @@ internal static class MarketFlip
             (!query.CrossCheck || r.Lot || r.Reference!=null && !r.Outlier)).ToArray();
         var next=all.Where(r=>r.To!=query.Start).ToLookup(r=>r.From);
         var closing=all.Where(r=>r.To==query.Start).ToDictionary(r=>r.From);
+        var verified=new Ranking();
         var ranked=new Ranking();
         var watch=new Ranking();
         var path=new FlipRate[4];
         int unknown=0,examined=0;
         Walk(query.Start,0,query.Budget,query.Via==null);
-        return new(ranked.Sorted(),ranked.Total,unknown,examined,watch.Sorted(),watch.Total);
+        return new(ranked.Sorted(),ranked.Total,unknown,examined,watch.Sorted(),watch.Total,verified.Sorted(),verified.Total);
 
         void Walk(string unit,int depth,long amount,bool through)
         {
@@ -113,14 +121,18 @@ internal static class MarketFlip
             // The winning lot, leftover amounts and gold can all change.
             long stressed=query.Budget;
             double stressedBound=1;
+            bool allChecked=true;
             for (int i=0;i<count;i++)
             {
                 var rate=path[i];
+                allChecked&=rate.CheckedStock;
                 if ((query.GoldValue!=null || query.PerGold) && rate.GoldPerUnit==null) { unknown++; return; }
                 var (give,get)=rate.Price(true);
                 stressedBound*=(double)get/give;
-                stressed=rate.Lot || rate.Worst!=null ? rate.Receive(stressed,query.Turnover,true) : 0;
+                bool known=rate.Source==FlipSource.Scan ? rate.CheckedStock : rate.Lot || rate.Worst!=null;
+                stressed=known ? rate.Receive(stressed,query.Turnover,true) : 0;
             }
+            if (allChecked) { Optimize(count,end,true,verified); return; }
             if (stressed>1 && stressedBound>=1-1e-12 && Optimize(count,stressed,true,ranked)) return;
             Optimize(count,end,false,watch);
         }

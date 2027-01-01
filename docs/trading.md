@@ -13,14 +13,28 @@ Open **Trading → Market Flip** or use **F6 → Exchange → Market Flip** in P
 
 **Try example** temporarily uses just three sample offers. Spend 3 Divine Orbs for 1,140 Exalted Orbs, exchange those for 6 Masterwork Runes, then sell the runes for 4 Divine Orbs. Profit is 1 Divine Orb and ROI is 1 ÷ 3 or 33.33%. The illustrated trades cost an estimated 136,800 + 9,000 + 3,200 = 149,000 gold. Choose **Back to market** to restore your search.
 
+### Validate in game
+
+1. Open Currency Exchange in PoE2. In Waymark, choose **Trading → Market Flip → Validate in game**. You can also press **F6** in PoE2, choose **Exchange**, then **Validate in game**.
+2. Select the suggested **I want** and **I have** currencies in PoE2. Hover **Market Ratio** to display the stock table. Press **F6** once while the scanner is open. To change the key, use **Settings → Merchant sidebar**. The scanner uses that same shortcut.
+3. Waymark reads one frame locally. A scan updates all routes using that direction, including their costs, whole lots and profit. No game orders are placed. A different pair requires confirmation. You can skip a pair, scan another one, or use **×** to remove a reading.
+4. Repeat for the next pair. Waymark prioritizes pairs shared by several displayed routes. If a route stops working it drops out and any remaining checks unique to it disappear. **View routes** brings you back to the results.
+
+**Verified** means every step had sufficient visible stock at the captured rate. The scanner reads the first price level only. For example, if 2 Divine Orbs are available at 17 Tul’s Catalysts each, that price can cover at most 2 Divine Orbs. Other price levels may be more expensive. A matching market ratio without visible stock updates the price only. Scan with the tooltip to verify stock.
+
+The scanner reads the **Market Ratio** at the top separately from the order you typed. If your order offers 97 catalysts for 5 Divines while the market asks 18 catalysts per Divine, the scanner uses 18. When the tooltip hides the gold fee, Waymark uses the fee table if available. A scan expires after three minutes by default. Change **Keep scans for** to shorten or extend this. Removing a scan or letting it expire restores your previous manual price or the historical estimate. Scans are local to the current session, character and league. No screenshots are stored.
+
+Use the English mouse and keyboard exchange screen. If a name or price can’t be read, close the picker and try again. **Enter rate** remains available for manual prices. Scans happen at different times and stock can change. Recheck all offers before buying.
+
 ### Reading the ranking
 
 Waymark searches routes that return to the starting currency without revisiting an intermediate item. Each result uses the best affordable lot for that route. ROI is the amount gained divided by the amount actually spent. Leftover intermediate items have no assumed resale value. Narrow the results with **Pass through** to inspect a particular item.
 
-Automatic suggestions require the same pair in the two most recent completed hours of [GGG exchange history](https://www.pathofexile.com/developer/docs/reference#currencyexchange) for your league. Waymark compares the two hourly averages in the direction you trade and uses the one that gives you fewer items. A pair that traded only one unit on either side in either hour is excluded. Waymark displays up to 150 results in each group, sorted by your chosen measure.
+Historical estimates require the same pair in the two most recent completed hours of [GGG exchange history](https://www.pathofexile.com/developer/docs/reference#currencyexchange) for your league. Waymark compares the two hourly averages in the direction you trade and uses the one that gives you fewer items. A pair that traded only one unit on either side in either hour is excluded. Waymark displays up to 150 results in each group, sorted by your chosen measure.
 
-- **Ranked** routes still earn a profit when Waymark recalculates the entire route at the least favorable of the two averages and the four recorded price limits for every automatic step. Your own rates stay fixed. These historical prices can include isolated trades. Check the current offers in game.
-- **Check prices** means the averages looked profitable, but the route lost that profit at less favorable prices or a price range was missing. **If filled** shows the potential return only if you get the required offers. Each warning tests one step assuming you received the planned amount from the preceding trade.
+- **Verified** routes use recent scans with sufficient stock on every step. These appear first.
+- **Ranked** routes still earn a profit when Waymark recalculates the entire route at the least favorable of the two averages and the four recorded price limits for every historical step. Your own rates and scans with stock stay fixed. These historical prices can include isolated trades. Check the current offers in game.
+- **Check prices** means the route lost its estimated profit at less favorable prices, a price range was missing, or a scan lacked stock information. **If filled** shows the potential return only if you get the required offers. Each warning tests one step assuming you received the planned amount from the preceding trade.
 
 For example, after receiving 972 Exalted Orbs, you need 91 Essences of the Abyss for the next trade. At 15 Exalted Orbs each, they cost 1,365. You can buy only 64. Choose **Enter rate** on that step. Set **I want** to 1 Essence of the Abyss and **I have** to 15 Exalted Orbs. The editor shows **393 Ex short** before you apply the rate. Entering 91 and 1,365 gives the same shortfall here, but limits future trades to multiples of 91 essences.
 

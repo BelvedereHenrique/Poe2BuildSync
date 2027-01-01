@@ -540,7 +540,7 @@ public partial class ItemAnalysisOverlay : Window
         _pendingLayout=null;
         var screenArea = WorkBounds(layout.WorkArea, layout.Client, Preferences.OverlayInset);
         var crafting = Crafting.Visibility == Visibility.Visible;
-        _positionKey = screen.DeviceName + (side ? Trading.PointerCard ? "/merchant-price" : "/merchant" :
+        _positionKey = screen.DeviceName + (side ? Trading.Scanning ? "/exchange-scan" : Trading.PointerCard ? "/merchant-price" : "/merchant" :
             inspect ? "/inspect" : Trading.Visibility==Visibility.Visible ? "/trading" : StartPanel.Visibility == Visibility.Visible ? "/home" :
             crafting && Crafting.Tablets.Visibility == Visibility.Visible ? "/tablets" :
             crafting ? "/crafting" : PriceCheck.Visibility == Visibility.Visible

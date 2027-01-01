@@ -14,7 +14,8 @@ public partial class TradingView
     internal event Action? Resized;
     internal event Action<TradeInput>? SendToGame;
     internal event Action? ForgetMarks;
-    internal bool Compact=>Companion.Visibility==Visibility.Visible;
+    internal bool Scanning=>FlipPage.Visibility==Visibility.Visible && FlipPage.Scanning;
+    internal bool Compact=>Companion.Visibility==Visibility.Visible || Scanning;
     internal bool PointerCard=>Compact && Card.Visibility==Visibility.Visible;
     internal TradePanel Mode {get;private set;}
     internal TradeRead NextRead {get;private set;}
@@ -72,7 +73,18 @@ public partial class TradingView
     {
         _whenReady=null;
         NextRead=TradeRead.Open;
-        if (Compact) SetPage(false);
+        if (Compact) SetPage(false,flip:Scanning);
+    }
+
+    internal event Action? ValidationRequested;
+    internal void BeginValidation()
+    {
+        if (_scope==null) return;
+        SetPage(false,flip:true);
+        Mode=TradePanel.Exchange;
+        DeskHeader.Visibility=Visibility.Collapsed;
+        FlipPage.BeginScan(PanelKey);
+        Resized?.Invoke();
     }
     internal TradeRead TakeRequest()
     {
@@ -101,6 +113,7 @@ public partial class TradingView
     internal void OpenSide(TradePanel mode,string message="")
     {
         if (_scope==null) return;
+        if (Scanning) FlipPage.EndScan();
         if (Mode!=mode) { _sort=0; _ascending=false; }
         Mode=mode;
         DeskHeader.Visibility=ListingsPage.Visibility=JournalPage.Visibility=BalancePage.Visibility=FlipPage.Visibility=Visibility.Collapsed;

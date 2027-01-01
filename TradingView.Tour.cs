@@ -185,7 +185,7 @@ public partial class TradingView
                 "The ring cost 40 Ex. Confirm purchase only after buying it. The sample balance is now 140 Ex.",
                 Enter:()=>{Buy();ShowCard(ring,[],null);}),
             new(()=>Pair,"Set up an exchange",
-                $"Pay 60 Ex to receive 3 Chaos. Type the amounts, or select a number in PoE2. Tap {ItemKey} for I pay or hold it for I receive.",Enter:()=>Order()),
+                $"Select an amount in PoE2. Tap {ItemKey} for I pay or hold for I receive.",Enter:()=>Order()),
             new(()=>RatioBox,"Scale the order",
                 "Scroll the ratio to add or remove a whole lot of 20 Ex for 1 Chaos. Click Copy to copy one amount or right-click it to paste into a selected field.",Enter:()=>Order()),
             new(()=>LogOrder,"Record a pending order",

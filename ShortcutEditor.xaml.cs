@@ -30,7 +30,7 @@ public partial class ShortcutEditor : UserControl
         Add(Items, OverlayAction.Crafting, "Crafting", "Open or close the planner");
         Add(Items, OverlayAction.CraftOfExile, "Craft of Exile 2", "Import the hovered item into Craft of Exile");
         Add(Items, OverlayAction.Launcher, "Tool launcher", "Open the wheel or list");
-        Add(Game, OverlayAction.TradePanel, "Merchant sidebar", "Open Trading or check a saved screen");
+        Add(Game, OverlayAction.TradePanel, "Merchant sidebar", "Open Trading or read one rate in Market Flip’s scanner");
         Add(Game, OverlayAction.TradeItem, "Merchant item", "Tap to reprice, hold to track, or copy an exchange amount");
         Add(Game, OverlayAction.Stash, "Stash prices", "Tap to toggle prices or hold to peek");
         Add(Game, OverlayAction.Rewards, "Runic Remnants", "Read the visible rewards");

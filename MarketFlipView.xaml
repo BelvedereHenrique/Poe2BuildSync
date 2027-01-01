@@ -49,7 +49,8 @@
       </Setter>
     </Style>
   </UserControl.Resources>
-  <DockPanel>
+  <Grid>
+  <DockPanel x:Name="Market">
     <Grid x:Name="FilterStrip" DockPanel.Dock="Top">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="82"/><ColumnDefinition Width="*"/><ColumnDefinition Width="90"/>
@@ -74,7 +75,10 @@
       <Button x:Name="Rates" Grid.Column="4" Content="Edit rates" Margin="0,0,7,0" Padding="12,5" Height="34" VerticalAlignment="Bottom"/>
       <Button x:Name="Refresh" Grid.Column="5" Content="Refresh" Style="{StaticResource PrimaryButton}" Padding="14,5" Height="34" VerticalAlignment="Bottom"/>
     </Grid>
-    <WrapPanel x:Name="Options" DockPanel.Dock="Top" Margin="0,10,0,9">
+    <DockPanel DockPanel.Dock="Top" Margin="0,9,0,9">
+    <Button x:Name="ValidateGame" DockPanel.Dock="Right" Content="Validate in game" Padding="12,5" Margin="8,0,0,0"
+        ToolTip="Open a guided Currency Exchange check in PoE2"/>
+    <WrapPanel x:Name="Options" VerticalAlignment="Center">
       <CheckBox x:Name="Liquid" IsChecked="True" Content="5× volume" Margin="0,0,15,0" VerticalAlignment="Center"
           ToolTip="Require 5× the order size in each of two hours. Turning this off still requires 2×. Manual rates are exempt."/>
       <CheckBox x:Name="Screen" IsChecked="True" Content="Within 20% of poe.ninja" Margin="0,0,16,0" VerticalAlignment="Center"
@@ -87,6 +91,7 @@
         <TextBlock x:Name="ValueLabel" Style="{StaticResource Note}" VerticalAlignment="Center" MaxWidth="170"/>
       </WrapPanel>
     </WrapPanel>
+    </DockPanel>
     <Border DockPanel.Dock="Bottom" Margin="0,9,0,0" Padding="0,8,0,0" BorderThickness="0,1,0,0" BorderBrush="{StaticResource LineBrush}">
       <DockPanel>
         <Button x:Name="Example" Content="Try example" DockPanel.Dock="Right" Padding="10,4" Margin="10,0,0,0" VerticalAlignment="Center"/>
@@ -163,4 +168,45 @@
       </Border>
     </Grid>
   </DockPanel>
+  <DockPanel x:Name="Scanner" Visibility="Collapsed">
+    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+      <Button x:Name="ShowFlips" DockPanel.Dock="Right" Content="View routes" Padding="9,5"/>
+      <Button x:Name="ScanTour" DockPanel.Dock="Right" Content="Guide" Margin="0,0,6,0" Padding="8,5"/>
+      <TextBlock Text="Market Flip" Style="{StaticResource Head}" VerticalAlignment="Center"/>
+    </DockPanel>
+    <TextBlock x:Name="ScanStatus" DockPanel.Dock="Top" Style="{StaticResource Note}" Margin="0,0,0,8"/>
+    <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" x:Name="ScanSettings">
+      <ComboBox x:Name="Lifetime" DockPanel.Dock="Right" Width="92" AutomationProperties.Name="Expire scanned rates after" ToolTip="Scans expire automatically"/>
+      <TextBlock Text="Keep scans for" VerticalAlignment="Center" Style="{StaticResource Note}"/>
+    </DockPanel>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel>
+        <Border x:Name="ScanPrompt" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource GoldBrush}"
+                BorderThickness="2,0,0,0" Padding="12,10">
+          <StackPanel>
+            <DockPanel>
+              <Button x:Name="SkipPair" Content="Skip" DockPanel.Dock="Right" Padding="9,3"/>
+              <TextBlock x:Name="PairPriority" Foreground="{StaticResource GoldBrush}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            </DockPanel>
+            <TextBlock x:Name="Wanted" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,7,0,0"/>
+            <TextBlock x:Name="Have" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,5,0,0"/>
+            <TextBlock x:Name="PairGoal" Style="{StaticResource Note}" Margin="0,6,0,0"/>
+          </StackPanel>
+        </Border>
+        <DockPanel x:Name="ScanHow" Margin="0,10,0,10">
+          <Border BorderBrush="{StaticResource GoldDimBrush}" BorderThickness="1" Padding="9,6" Margin="0,0,9,0" VerticalAlignment="Center" CornerRadius="3">
+            <TextBlock x:Name="ScanKey" Foreground="{StaticResource GoldBrush}" FontSize="16" FontWeight="SemiBold"/>
+          </Border>
+          <TextBlock x:Name="ScanHint" TextWrapping="Wrap" VerticalAlignment="Center"/>
+        </DockPanel>
+        <TextBlock x:Name="ScanFeedback" Foreground="{StaticResource PendingBrush}" TextWrapping="Wrap" Margin="0,0,0,6"
+                   AutomationProperties.LiveSetting="Polite"/>
+        <Button x:Name="UseOther" Content="Use this pair instead" Visibility="Collapsed" Padding="8,4" Margin="0,0,0,6"/>
+        <TextBlock x:Name="BestChecked" Foreground="{StaticResource SuccessBrush}" TextWrapping="Wrap"/>
+        <TextBlock Text="Scanned rates" Foreground="{StaticResource GoldBrush}" Margin="0,10,0,3" FontWeight="SemiBold"/>
+        <StackPanel x:Name="ScanLog"/>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+  </Grid>
 </UserControl>

@@ -54,7 +54,7 @@ internal sealed class RewardReader : IRewardTextReader
         return lines.ToArray();
     }
     private static readonly object ReadingLock=new();
-    private static TesseractEngine Engine()
+    internal static TesseractEngine Engine()
     {
         var folder=Path.Combine(AppContext.BaseDirectory,"Loot","ocr");
         using var data=File.OpenRead(Path.Combine(folder,"eng.traineddata"));
@@ -63,7 +63,7 @@ internal sealed class RewardReader : IRewardTextReader
         return new TesseractEngine(folder,"eng",EngineMode.LstmOnly);
     }
 
-    private static byte[] Png(Bitmap bitmap)
+    internal static byte[] Png(Bitmap bitmap)
     {
         using var buffer=new MemoryStream();
         bitmap.Save(buffer,System.Drawing.Imaging.ImageFormat.Png);

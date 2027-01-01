@@ -13,6 +13,7 @@ public partial class MainWindow
     private void SetTradingKeys(TradingView trading)
     {
         trading.PanelKey=Shortcut(OverlayAction.TradePanel);
+        trading.FlipPage.ScanKey.Text=trading.PanelKey;
         trading.ItemKey=Shortcut(OverlayAction.TradeItem);
         trading.CompanionTab.ToolTip=$"Press {trading.PanelKey} in PoE2 to open the trading sidebar.";
     }
@@ -21,6 +22,26 @@ public partial class MainWindow
         var trading=overlay.Trading;
         SetTradingKeys(trading);
         trading.Resized+=overlay.ReflowTrading;
+        trading.ValidationRequested+=async ()=>
+        {
+            if (_exiting || _changingProfile || trading.Touring || !trading.IsVisible) return;
+            var game=overlay.ResolveGameWindow();
+            if (game==IntPtr.Zero)
+            {
+                trading.PanelMessage("Bring PoE2 on screen, then choose Validate in game.");
+                return;
+            }
+            var source=new WindowInteropHelper(DesktopHost.Children.Contains(trading)?this:overlay).Handle;
+            overlay.PresentTrading(ActiveProfile.Id,ActiveProfile.Name,_settings.EffectiveLeague,game,
+                trading.BeginValidation,tour:false);
+            try
+            {
+                await ItemAnalysisHotkey.FocusGameAsync(source,game,_overlayLifetime.Token);
+                if (!_settings.ToursDisabled && trading.IsVisible && trading.Scanning && !overlay.Guide.Active)
+                    GuideTrading(overlay.Guide,trading);
+            }
+            catch(OperationCanceledException) { }
+        };
         trading.ForgetMarks+=()=>
         {
             var game=overlay.ResolveGameWindow();
@@ -71,6 +92,12 @@ public partial class MainWindow
         if (!ItemAnalysisHotkey.IsGameWindow(game)) return;
         var trading=overlay.Trading;
         if (trading.Touring) return;
+        if (trading.IsVisible && trading.InGame && trading.Scanning)
+        {
+            if (!item && !overlay.Guide.Active && !overlay.Wheel.IsVisible && overlay.DashboardAnchor==game)
+                await ReadExchange(overlay,game,foreground);
+            return;
+        }
         var profile=ActiveProfile;
         var league=_settings.EffectiveLeague;
         var request=trading.TakeRequest();
@@ -132,6 +159,62 @@ public partial class MainWindow
         }
         catch (OperationCanceledException) { }
         finally { _capturingItem=false; }
+    }
+
+    private async Task ReadExchange(ItemAnalysisOverlay overlay,IntPtr game,IntPtr source)
+    {
+        var view=overlay.Trading.FlipPage;
+        int session=view.ScanSession;
+        bool Current()=>!_exiting && !_changingProfile && overlay==_analysisOverlay && overlay.IsVisible &&
+            view.IsVisible && view.Scanning && view.ScanSession==session && overlay.DashboardAnchor==game;
+        var token=_overlayLifetime.Token;
+        _capturingItem=true;
+        bool reading=false;
+        try
+        {
+            if (source!=game && !await ItemAnalysisHotkey.FocusGameAsync(source,game,token)) return;
+            if (!Current() || !ItemAnalysisHotkey.IsForeground(game)) return;
+            var area=ItemAnalysisOverlay.ClientArea(game);
+            view.ScanMessage("Reading Currency Exchange…");
+            reading=true;
+            var names=view.ScanNames();
+            var opacity=overlay.Opacity;
+            System.Drawing.Bitmap frame;
+            try
+            {
+                overlay.Opacity=0;
+                await Task.Delay(70,token);
+                if (!Current() || !ItemAnalysisHotkey.IsForeground(game) || !ItemAnalysisHotkey.IsGameWindow(game) ||
+                    area!=ItemAnalysisOverlay.ClientArea(game)) return;
+                frame=TradePanels.Capture(area);
+            }
+            finally { overlay.Opacity=opacity; }
+            using (frame)
+            {
+                if (!Current() || !ItemAnalysisHotkey.IsForeground(game) || area!=ItemAnalysisOverlay.ClientArea(game)) return;
+                var at=DateTimeOffset.UtcNow;
+                var offer=await Task.Run(()=>ExchangeReader.Read(frame,names,token),token);
+                if (Current() && ItemAnalysisHotkey.IsForeground(game) && area==ItemAnalysisOverlay.ClientArea(game))
+                {
+                    reading=false;
+                    view.ReadOffer(offer,at);
+                }
+            }
+        }
+        catch(OperationCanceledException) { }
+        catch(InvalidOperationException ex) { reading=false; if (Current()) view.ScanMessage(ex.Message); }
+        catch(Exception ex) when (ex is IOException or UnauthorizedAccessException or ExternalException or
+            ArgumentException or Tesseract.TesseractException or DllNotFoundException or InvalidDataException)
+        {
+            reading=false;
+            if (Current()) view.ScanMessage("Can’t read the exchange. Keep PoE2 visible or enter the price under View routes.");
+        }
+        finally
+        {
+            _capturingItem=false;
+            if (Current() && reading)
+                view.ScanMessage("Screen changed. Focus Currency Exchange and scan again.");
+        }
     }
 
     private static Action CheckTradePanel(TradingView trading,IntPtr game,TradePanel mode,TradeRead request)

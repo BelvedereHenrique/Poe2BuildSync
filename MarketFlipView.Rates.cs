@@ -113,6 +113,7 @@ public partial class MarketFlipView
             if (!Whole(Fee.Text,out var g)) { Error.Text="Enter a whole gold fee or leave it blank.";return; }
             fee=g;
         }
+        _checks.Remove(a,b);
         _manual[(a,b)]=new(a,b,give,get,FlipSource.Manual,fee);
         ReloadEdits();
         CloseRates();
@@ -120,15 +121,16 @@ public partial class MarketFlipView
 
     private void ReloadEdits()
     {
-        _rates=_market.Quotes(_manual.Values);
-        Rates.Content=_manual.Count>0 ? $"Edit rates ({_manual.Count})":"Edit rates";
+        RebuildRates();
         Status();
         Changed();
+        if (Editor.IsVisible) ListEdits();
     }
 
     private void ListEdits()
     {
         Edits.Children.Clear();
+        foreach (var scan in _checks.Rates) Edits.Children.Add(ScanLine(scan));
         foreach(var (key,rate) in _manual)
         {
             var line=new DockPanel{Margin=new Thickness(0,4,0,0)};

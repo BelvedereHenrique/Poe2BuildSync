@@ -52,6 +52,10 @@ public partial class TradingView : UserControl
         Cut.ItemsSource=Enumerable.Range(1,10).Select(n=>$"{n*5}%").ToArray();
         Cut.SelectedIndex=1;
         InitializeCompanion();
+        SideValidate.Click+=(_,_)=>ValidationRequested?.Invoke();
+        FlipPage.ValidateGame.Click+=(_,_)=>ValidationRequested?.Invoke();
+        FlipPage.ShowFlips.Click+=(_,_)=>SetPage(false,flip:true);
+        FlipPage.ScanTour.Click+=(_,_)=>ReplayRequested?.Invoke();
         Period.ItemsSource=new[]{"Last 7 days","Last 30 days","Last 8 weeks","Day by hour"};
         Direction.ItemsSource=new[]{"Received","Spent"};
         Period.SelectedIndex=Direction.SelectedIndex=0;
@@ -203,6 +207,7 @@ public partial class TradingView : UserControl
     {
         Notice();
         bool compact=Compact;
+        if (Scanning) FlipPage.EndScan();
         Companion.Visibility=Visibility.Collapsed;
         DeskHeader.Visibility=Visibility.Visible;
         BalancePage.Visibility=Show(balance);
