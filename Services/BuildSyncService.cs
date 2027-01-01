@@ -12,7 +12,6 @@ public sealed class BuildSyncService(MobalyticsDownloader downloader)
             throw new InvalidOperationException("Set the BuildPlanner directory first.");
 
         Directory.CreateDirectory(buildPlannerDirectory);
-        var safeBuildName = MakeSafeName(build.Name);
 
         var tempFolder = Path.Combine(Path.GetTempPath(), "Poe2BuildSync", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tempFolder);
@@ -22,26 +21,7 @@ public sealed class BuildSyncService(MobalyticsDownloader downloader)
             var downloadFolder = Path.Combine(tempFolder, "download");
             var download = await downloader.DownloadAsync(build.Url, downloadFolder, cancellationToken);
             var buildFiles = download.Files;
-            if (buildFiles.Count == 0)
-                throw new InvalidDataException("The download completed, but no .build files were found.");
-
-            // PoE2 only reads .build files placed directly in BuildPlanner, so remove the
-            // files from the previous sync and write fresh copies there.
-            foreach (var oldRoot in build.RootFiles)
-            {
-                var oldPath = Path.Combine(buildPlannerDirectory, oldRoot);
-                if (File.Exists(oldPath)) File.Delete(oldPath);
-            }
-            build.RootFiles.Clear();
-
-            foreach (var source in buildFiles)
-            {
-                var originalName = Path.GetFileName(source.Path);
-                var rootName = $"{safeBuildName} - {Path.GetFileNameWithoutExtension(originalName)}.build";
-                var rootDestination = GetUniquePath(buildPlannerDirectory, rootName);
-                await WriteWithDisplayPrefixAsync(source.Path, rootDestination, build.Name.Trim(), cancellationToken);
-                build.RootFiles.Add(Path.GetFileName(rootDestination));
-            }
+            await ReplaceFilesAsync(build, buildPlannerDirectory, buildFiles.Select(f => f.Path), cancellationToken);
 
             build.Variants = buildFiles.Select(file => file.Variant).ToArray();
             build.DocumentId = download.DocumentId;
@@ -59,10 +39,74 @@ public sealed class BuildSyncService(MobalyticsDownloader downloader)
 
     public static void DeleteBuildFiles(BuildRegistration build, string buildPlannerDirectory)
     {
-        foreach (var file in build.RootFiles)
+        foreach (var path in ManagedFiles(build, buildPlannerDirectory))
+            File.Delete(path);
+    }
+
+    private static IEnumerable<string> ManagedFiles(BuildRegistration build, string directory)
+    {
+        if (string.IsNullOrWhiteSpace(directory)) yield break;
+        foreach (var name in build.RootFiles)
         {
-            var path = Path.Combine(buildPlannerDirectory, Path.GetFileName(file));
-            if (File.Exists(path)) File.Delete(path);
+            if (string.IsNullOrWhiteSpace(name) || Path.GetFileName(name) != name ||
+                name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+                !string.Equals(Path.GetExtension(name), ".build", StringComparison.OrdinalIgnoreCase)) continue;
+            var path = Path.Combine(directory, name);
+            if (File.Exists(path)) yield return path;
+        }
+    }
+
+    // PoE2 reads root-level .build files. Stage beside them so moves stay on one volume.
+    internal static async Task ReplaceFilesAsync(BuildRegistration build, string directory,
+        IEnumerable<string> sources, CancellationToken token)
+    {
+        var prefix = MakeSafeName(build.Name);
+        var stage = Directory.CreateDirectory(Path.Combine(directory, $".waymark-{Guid.NewGuid():N}"));
+        var pending = new List<(string Source, string Name)>();
+        var backups = new List<(string Backup, string Original)>();
+        var installed = new List<string>();
+        bool keepBackups = false;
+        try
+        {
+            foreach (var source in sources)
+            {
+                var file = Path.Combine(stage.FullName, $"new-{pending.Count}");
+                await WriteWithDisplayPrefixAsync(source, file, build.Name.Trim(), token);
+                pending.Add((file, $"{prefix} - {Path.GetFileNameWithoutExtension(source)}.build"));
+            }
+            if (pending.Count == 0)
+                throw new InvalidDataException("The download contained no .build files.");
+
+            token.ThrowIfCancellationRequested();
+            foreach (var original in ManagedFiles(build, directory))
+            {
+                var backup = Path.Combine(stage.FullName, $"old-{backups.Count}");
+                File.Move(original, backup);
+                backups.Add((backup, original));
+            }
+            foreach (var (source, name) in pending)
+            {
+                var destination = GetUniquePath(directory, name);
+                File.Move(source, destination);
+                installed.Add(destination);
+            }
+            build.RootFiles = installed.Select(path => Path.GetFileName(path)).ToList();
+        }
+        catch
+        {
+            keepBackups = true;
+            foreach (var path in installed) File.Delete(path);
+            foreach (var (backup, original) in backups) File.Move(backup, original);
+            keepBackups = false;
+            throw;
+        }
+        finally
+        {
+            if (!keepBackups)
+            {
+                try { stage.Delete(recursive: true); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            }
         }
     }
 

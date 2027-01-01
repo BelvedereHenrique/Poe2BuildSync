@@ -555,7 +555,8 @@ public class ProfitTests
             Assert.True(view.Orbs.IsEnabled);
             Assert.False(view.RollPreview.IsVisible);
             Assert.Contains("2 of 3",view.MatchHint.Text);
-            Assert.Equal(4,requests.Count);
+            Assert.True(requests.Count>=4);
+            Assert.All(requests.Skip(1),q=>Assert.InRange(q.Count(f=>f.AnyUpgrade),1,4));
             Assert.All(requests,q=>{
                 Assert.Contains(q,f=>!f.AnyUpgrade && f.RolledText=="30% increased Movement Speed");
                 Assert.Contains(q,f=>!f.AnyUpgrade && f.RolledText=="+39% to Lightning Resistance");
@@ -564,6 +565,29 @@ public class ProfitTests
             Assert.Contains("modifiers priced",view.Status.Text);
             Assert.Contains("maximum Life",view.Aim.Text);
             Assert.Contains("Cold Resistance",view.Aim.Text);
+            var successful=view.Search;
+            var expected=requests.SelectMany(q=>q).Where(f=>f.AnyUpgrade).Select(f=>f.Label).Order().ToArray();
+            requests.Clear();
+            int failures=0;
+            view.Search=(league,filters,token,wait)=>
+            {
+                if (filters.Count(f=>f.AnyUpgrade)>1)
+                {
+                    failures++;
+                    throw new TradeQueryRejected("""{"error":{"code":2,"message":"Query is too complex."}}""");
+                }
+                return successful(league,filters,token,wait);
+            };
+            Complete(view.CheckMarket());
+            Assert.InRange(failures,1,2);
+            Assert.Equal(expected,requests.SelectMany(q=>q).Where(f=>f.AnyUpgrade).Select(f=>f.Label).Order());
+            Assert.All(requests,q=>{
+                Assert.Contains(q,f=>!f.AnyUpgrade && f.RolledText=="30% increased Movement Speed");
+                Assert.Contains(q,f=>!f.AnyUpgrade && f.RolledText=="+39% to Lightning Resistance");
+            });
+            Assert.Contains("modifiers priced",view.Status.Text);
+            Assert.DoesNotContain("Partial results",view.Status.Text);
+            view.Search=successful;
             ChangeRoute(true);
             Assert.Contains("Cold Resistance",view.Aim.Text);
             Assert.Equal("5000",view.Hit.Text);
@@ -617,6 +641,16 @@ public class ProfitTests
             Assert.Equal(boots,view.CurrentDraft);
             Assert.True(view.Bench.IsVisible,view.Status.Text);
             Assert.False(view.Recovery.IsVisible);
+            int rejected=0;
+            view.Search=(_,_,_,_)=>{
+                rejected++;
+                throw new TradeQueryRejected("""{"error":{"code":2,"message":"Invalid input"}}""");
+            };
+            Complete(view.CheckMarket());
+            Assert.Equal(1,rejected);
+            Assert.Contains("item search",view.AdviceTitle.Text);
+            Assert.Contains("HTTP 400",view.Status.Text);
+            view.Search=successful;
         }
         Complete(view.ExampleCraft());
         Click(view.SwitchMode);
@@ -772,6 +806,23 @@ public class ProfitTests
     }
 
     [Fact]
+    public void LargeUpgradePoolsStaySmallWithoutDroppingAnyTopTier()
+    {
+        var item=ItemSnapshot.Parse(ItemSnapshotTests.Amulet)!;
+        var market=new ProfitMarket(item,"Azure Amulet",72,100,[],null,0);
+        var pool=Rare with {Families=Enumerable.Range(1,19)
+            .Select(i=>Life with { Id=$"roll{i}", Text=$"+# to stat {(char)('A'+i)}" }).ToArray()};
+        var sample=new SaleSample(new("Test","","",0,[],DateTimeOffset.UtcNow),[]);
+        var batches=market.Batches(pool,sample,null,[]);
+        Assert.Equal(5,batches.Length);
+        Assert.All(batches,b=>Assert.InRange(b.Length,1,4));
+        Assert.Equal(pool.Targets.Select(f=>f.Id).Order(),batches.SelectMany(b=>b).Select(m=>m.Target!.Id).Order());
+        var wider=ProfitMarket.Widen(batches,[]).ToArray();
+        Assert.Equal(2,wider.Length);
+        Assert.All(wider,b=>Assert.InRange(b.Length,1,4));
+    }
+
+    [Fact]
     public void GroupedUpgradesRequireAnyNewRollAndAllOfThePlayersFilters()
     {
         var item=ItemSnapshot.Parse(ItemSnapshotTests.Amulet)!;
@@ -792,6 +843,11 @@ public class ProfitTests
         Assert.Equal("count",groups[1].GetProperty("type").GetString());
         Assert.Equal(1,groups[1].GetProperty("value").GetProperty("min").GetInt32());
         Assert.Equal(new[]{140,10},groups[1].GetProperty("filters").EnumerateArray().Select(f=>f.GetProperty("value").GetProperty("min").GetInt32()));
+        using var single=JsonDocument.Parse(PriceItem.Query(ProfitMarket.BatchFilters([market]),stats));
+        var required=Assert.Single(single.RootElement.GetProperty("query").GetProperty("stats").EnumerateArray());
+        Assert.Equal("and",required.GetProperty("type").GetString());
+        Assert.Equal(new[]{"explicit.1","explicit.2"},required.GetProperty("filters").EnumerateArray()
+            .Select(f=>f.GetProperty("id").GetString()));
         stats.Remove("explicit:# to strength");
         var failure=Assert.Throws<NotSupportedException>(()=>PriceItem.Query(query,stats));
         Assert.Same(anchor,failure.Data[nameof(PriceFilter)]);

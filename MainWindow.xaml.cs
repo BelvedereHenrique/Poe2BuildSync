@@ -118,7 +118,7 @@ public partial class MainWindow : Window
     private void Replay_Click(object sender, RoutedEventArgs e)
     {
         Guide.Stop();
-        Tour.SetKeys(Shortcut(OverlayAction.Gear),Shortcut(OverlayAction.Analyze),Shortcut(OverlayAction.Crafting));
+        Tour.Shortcut = Shortcut;
         Shell.Visibility = Visibility.Collapsed;
         Tour.Start(_settings.InterfaceSize);
     }
@@ -209,8 +209,16 @@ public partial class MainWindow : Window
         ShortcutEditors.LoadBindings(Shortcut);
 
         VersionTextBlock.Text = $"Waymark {AppUpdater.CurrentVersion}";
-        _appUpdateTimer.Start();
-        _ = CheckAppUpdateAsync(manual: false);
+        if (AppUpdater.IsInstalled)
+        {
+            _appUpdateTimer.Start();
+            _ = CheckAppUpdateAsync(manual: false);
+        }
+        else
+        {
+            CheckAppUpdateButton.Content = "View releases";
+            AppUpdateHint.Text = "Running from a folder. Use the installer for automatic updates.";
+        }
 
         _updateTimer.Start();
         await CheckForUpdatesAsync();
@@ -430,15 +438,16 @@ public partial class MainWindow : Window
         }
         if (_checkingApp) return;
         _checkingApp = true;
-        if (manual && !AppUpdater.IsInstalled)
-        {
-            SetStatus("Self-update only works in the installed version of the app.");
-            _checkingApp = false;
-            return;
-        }
-        if (manual) { CheckAppUpdateButton.IsEnabled = false; SetStatus("Checking for a new version…"); }
+        CheckAppUpdateButton.IsEnabled = false;
         try
         {
+            if (!AppUpdater.IsInstalled)
+            {
+                if (manual) System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                    AppUpdater.ReleasesUrl) { UseShellExecute = true });
+                return;
+            }
+            if (manual) SetStatus("Checking for a new version…");
             var ready = await AppUpdater.CheckAndDownloadAsync();
             if (ready is not { } r)
             {
@@ -450,6 +459,10 @@ public partial class MainWindow : Window
             if (_restartMenuItem is not null) _restartMenuItem.Visible = true;
             ShowAppUpdateBanner();
             NotifyInBackground($"Version {r.Update.TargetFullRelease.Version} is ready. Restart the app to update.");
+        }
+        catch (Exception)
+        {
+            if (manual) SetStatus("Couldn’t reach or download the release. Check your connection and try again.");
         }
         finally
         {
@@ -860,7 +873,6 @@ public partial class MainWindow : Window
         }
         UpdateHome();
         _analysisHotkey.UpdateBindings(bindings);
-        Tour.SetKeys(Shortcut(OverlayAction.Gear),Shortcut(OverlayAction.Analyze),Shortcut(OverlayAction.Crafting));
         NavTrading.ToolTip = $"Open Merchant with {Shortcut(OverlayAction.TradePanel)}. Tap {Shortcut(OverlayAction.TradeItem)} over a listing to reprice or hold to track.";
         NavLoot.ToolTip = $"Stash prices ({Shortcut(OverlayAction.Stash)}) or Runic Remnants ({Shortcut(OverlayAction.Rewards)})";
         NavAnalysis.ToolTip = $"Compare a drop in game with {Shortcut(OverlayAction.Analyze)}";

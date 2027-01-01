@@ -11,6 +11,10 @@ internal sealed record TargetAsk(SaleFamily Family,SaleTier Tier,SaleSample Samp
 
 internal sealed partial record ProfitMarket
 {
+    // A count group of seven upgrades plus two retained rolls can exceed
+    // Trade's complexity budget. Equivalent stat IDs can expand a group further.
+    internal const int MaxUpgradesPerSearch=4;
+
     // A trade stat can represent several roll lines or both affix sides.
     // Only use a single positive integer that fits the base's roll pool.
     private static int? Number(string? line)
@@ -104,7 +108,8 @@ internal sealed partial record ProfitMarket
             .OrderByDescending(x=>x.Open).ThenByDescending(x=>x.Signal).ThenByDescending(x=>x.Seen)
             .ThenByDescending(x=>x.Weight).ThenBy(x=>x.Scope.Target!.Id,StringComparer.Ordinal)
             .Select(x=>x.Scope).ToArray();
-        int batches=Math.Max(Math.Min(3,candidates.Length),(candidates.Length+11)/12);
+        int batches=Math.Max(Math.Min(3,candidates.Length),
+            (candidates.Length+MaxUpgradesPerSearch-1)/MaxUpgradesPerSearch);
         return Enumerable.Range(0,batches).Select(i=>candidates.Where((_,n)=>n%batches==i).ToArray()).ToArray();
     }
 
@@ -119,7 +124,7 @@ internal sealed partial record ProfitMarket
         var pending=batches.SelectMany(b=>b).Where(s=>!priced.Any(a=>a.Family.Id==s.Target!.Id))
             .Select(s=>s.Target!.Tiers.Where(t=>t.Low<s.Minimum).MaxBy(t=>t.Low) is {} lower ?
                 s with {Minimum=lower.Low!.Value} : s).ToArray();
-        if (pending.Length>0) return pending.Chunk(Math.Min(12,(pending.Length+1)/2)).Take(2);
+        if (pending.Length>0) return pending.Chunk(Math.Min(MaxUpgradesPerSearch,(pending.Length+1)/2)).Take(2);
         return [];
     }
 }

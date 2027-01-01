@@ -29,7 +29,7 @@ public class CampaignTests : IDisposable
             view.StartTour(tour, true);
             pump();
             Assert.True(tour.Active && session.Touring);
-            tour.Stop();
+            GuidanceTests.FinishTour(tour, pump, 6);
             Assert.False(session.Touring);
             Click(view.Next);
             Click(view.Back);
@@ -66,6 +66,10 @@ public class CampaignTests : IDisposable
             Click(view.Repeat);
             Assert.Contains(ObjectiveKind.Loot, session.Data.Hidden);
             shot("campaign-tracking");
+            view.StartTour(tour, true);
+            pump();
+            GuidanceTests.FinishTour(tour, pump, 4);
+            Assert.False(session.Touring);
             Click(view.GuideTab);
             Assert.NotNull(session.Data.Draft);
             view.StartTour(tour, true);

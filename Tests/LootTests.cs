@@ -31,7 +31,7 @@ public class LootTests
             view.StartTour(tour,true);
             pump();
             Assert.Equal("Check a stash tab",tour.Title.Text);
-            tour.Stop();
+            GuidanceTests.FinishTour(tour,pump,4);
             if(Environment.GetEnvironmentVariable("WAYMARK_STASH_FILE") is {} path)
             {
                 view.Accept(new Bitmap(path));
@@ -66,7 +66,7 @@ public class LootTests
             view.StartTour(tour,true);
             pump();
             Assert.Equal("Compare gem levels",tour.Title.Text);
-            tour.Stop();
+            GuidanceTests.FinishTour(tour,pump,5);
             view.CheckStashItem(Cut,null,(l,f,t)=>Task.FromResult(Trade())).GetAwaiter().GetResult();
             Assert.Equal(6m,Assert.Single(view.Checks).Value(view.Book).Price);
             pump();
@@ -153,6 +153,11 @@ public class LootTests
             tour.Stop();
             view.Count.Text="1";
             Click(view.SaveRow);
+            Assert.Contains("20 Ex",view.Summary.Text);
+            view.StartTour(tour,true);
+            pump();
+            GuidanceTests.FinishTour(tour,pump,8);
+            Assert.False(view.Correction.IsVisible);
             Assert.Contains("20 Ex",view.Summary.Text);
             Click(view.Rows.Children.OfType<Button>().Last());
             Assert.Contains("21 Ex",view.Summary.Text);

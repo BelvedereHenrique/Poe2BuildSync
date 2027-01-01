@@ -1,4 +1,4 @@
-# Crafting in PoE2 Build Sync
+# Crafting in Waymark
 
 Players plan equipment upgrades and revisit the plan as each crafting attempt changes the item.
 

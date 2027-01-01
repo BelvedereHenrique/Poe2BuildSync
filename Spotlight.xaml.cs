@@ -45,6 +45,7 @@ public partial class Spotlight : Canvas
         if (steps.Count == 0) return;
         Page=page;
         _restore = Keyboard.FocusedElement;
+        _index=0;
         _steps = steps;
         if (!reducedMotion && SystemParameters.ClientAreaAnimation)
             BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)));
@@ -85,9 +86,7 @@ public partial class Spotlight : Canvas
                 Title.Text = step.Title;
                 Body.Text = step.Hint?.Invoke() ?? step.Body;
                 BodyScroll.ScrollToTop();
-                Count.Text = $"{i + 1}  /  {_steps.Count}";
-                Back.Visibility = _history.Count > 0 ? Visibility.Visible : Visibility.Hidden;
-                Next.Content = i + 1 == _steps.Count ? "Finish" : "Next  →";
+                UpdateProgress();
                 Visibility = Visibility.Visible;
                 UpdateLayout();
                 _hole = Rect.Empty;
@@ -105,6 +104,27 @@ public partial class Spotlight : Canvas
         }
     }
 
+    // A practice step can open a different panel. Count its destination
+    // without invoking Enter, which could reset the user's current example.
+    private bool Available(int index)
+    {
+        var step=_steps[index];
+        return step.Enter!=null || step.Find() is { IsVisible:true } target &&
+            Window.GetWindow(target)==Window.GetWindow(this);
+    }
+
+    private void UpdateProgress()
+    {
+        _history.RemoveAll(i=>!Available(i));
+        int current=_history.Count+1, total=current;
+        for(int i=_index+1;i<_steps.Count;i++)
+            if(Available(i)) total++;
+        bool waiting=_steps[_index].Ready!=null && !Next.IsEnabled;
+        Count.Text=waiting ? $"Step {current}" : $"{current}  /  {total}";
+        Back.Visibility=_history.Count==0 ? Visibility.Hidden : Visibility.Visible;
+        Next.Content=current==total && !waiting ? "Finish" : "Next  →";
+    }
+
     private void Refresh()
     {
         if (!Active || _moving) return;
@@ -118,6 +138,7 @@ public partial class Spotlight : Canvas
         if (target!=_target && target.ActualHeight<ActualHeight) target.BringIntoView();
         _target = target;
         Next.IsEnabled = step.Ready?.Invoke() ?? true;
+        UpdateProgress();
         var hint = step.Hint?.Invoke() ?? step.Body;
         if (Body.Text != hint) Body.Text = hint;
 
@@ -171,6 +192,7 @@ public partial class Spotlight : Canvas
     {
         if (!Active) return false;
         if (e.Key == Key.Escape) { if (!e.IsRepeat) Stop(); return true; }
+        if (_moving) return e.Key is Key.Tab or Key.Enter;
         if (e.Key == Key.Tab && Card.IsKeyboardFocusWithin && _steps[_index].Interactive && _target!=null &&
             Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
         {

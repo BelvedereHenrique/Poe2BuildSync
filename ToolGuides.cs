@@ -22,10 +22,10 @@ internal static class ToolGuides
         Tip(resync, "Choose when to resync", "Enable build checks to use this option. Automatic resync downloads changed builds for you. Restart the in-game planner to see the changes."),
         Tip(version, "Find your Waymark version", installed
             ? "This is the installed app version. Waymark checks for new releases separately from your saved builds."
-            : "You’re running a local test build. Only an installed copy of Waymark can update itself."),
-        Tip(checkApp, "Check for a release", installed
+            : "This copy runs from a folder. Download a new portable ZIP to update it, or use the installer for automatic updates."),
+        Tip(checkApp, installed ? "Check for a release" : "Find a new version", installed
             ? "Check for updates downloads a newer release when available. Choose Later in the banner to keep working, or restart when your work is saved."
-            : "In the installed app, this button checks for a release. When one is ready, you can restart or choose Later. This tour leaves your installation alone.")
+            : "View releases opens the latest Waymark download on GitHub. Finish the tour to use this button.")
     ];
 
     internal static GuideStep[] UpdateBanner(FrameworkElement message, FrameworkElement restart, FrameworkElement later) =>

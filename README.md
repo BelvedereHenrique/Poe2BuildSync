@@ -1,6 +1,12 @@
-# Waymark · PoE2 companion
+# Waymark 2.0 · PoE2 companion
 
-Waymark is the Windows companion formerly called PoE2 Build Sync. It brings item prices, equipment inspection, trading, crafting, character progression and guide sync into one desktop app and in-game overlay.
+**PoE2 Build Sync is now Waymark.** Inspect a drop, compare it with your build, explore crafting options and check prices in one Windows app. Your existing builds and profiles stay in place. [Read the 2.0 release notes](docs/release-2.0.0.md).
+
+Waymark is independent. Grinding Gear Games does not endorse or sponsor it.
+
+## Install
+
+Choose the **Setup.exe** installer or the **Portable.zip** archive from [GitHub Releases](https://github.com/BelvedereHenrique/Poe2BuildSync/releases). Both are for Windows x64. The files retain the Poe2BuildSync name for compatibility. The installed app checks for updates. For a portable copy, extract the ZIP first and run **Poe2BuildSync.exe**.
 
 ## Set up the overlay
 
@@ -10,7 +16,7 @@ Waymark is the Windows companion formerly called PoE2 Build Sync. It brings item
 4. Press **F9** or click the gold Waymark icon at the start of an in-game toolbar to open the radial menu. Click a tool or press **Esc** to cancel. On desktop choose **Tools**. Under **Settings → Guidance and launcher**, leave **Use list instead of radial menu** off for the wheel. Small windows fall back to a list when the wheel cannot fit.
 5. In **Arrange tools**, choose eight favorites clockwise from the top. Every overlay shows those icons first, followed by the remaining standard tools. Enable **Show in-game toolbar labels** to see names beside the icons. Choose **Apply display and launcher** to save. **Replay tour** works even with automatic guides off.
 
-All keys below are defaults. For a comparison with Exile UI and the remaining in-game checks, see the [workflow review](docs/waymark-ui-review.md).
+These are the default shortcuts. Use the English client for item text and screen recognition.
 
 | What to do in game | Shortcut | Guide |
 |---|---|---|
@@ -19,10 +25,12 @@ All keys below are defaults. For a comparison with Exile UI and the remaining in
 | Check stash prices or read visible Runic Remnants | F4 or F5 | [Stash & rewards](docs/stash-rewards.md) |
 | Open Merchant or work with a hovered listing | F6 or F7 | [Trading](docs/trading.md) |
 | Inspect a drop or refresh a pinned item | F8 | [Inspect](docs/inspect.md) |
-
-## Install
-
-Download the Windows installer from [GitHub Releases](https://github.com/BelvedereHenrique/Poe2BuildSync/releases). The installed app checks for application updates.
+| Open the tool wheel | F9 | [Overlay setup](#set-up-the-overlay) |
+| Plan a virtual upgrade | F10 | [Craft for profit](docs/craft-for-profit.md) |
+| Review equipment by character | F11 | [Gear](#gear-dashboard) |
+| Check comparable listings | Ctrl+D | [Price Check](#check-prices-and-open-craft-of-exile) |
+| Compare a drop with your build | Ctrl+Shift+D | [Compare](#compare-equipment) |
+| Send the item to Craft of Exile | Ctrl+Shift+E | [Craft of Exile](#check-prices-and-open-craft-of-exile) |
 
 ## Sync a guide
 
@@ -94,13 +102,13 @@ Drag the top bar to move the overlay, drag any corner to resize it, or right-cli
 
 Press **F11** while PoE2 or the overlay has focus to open the gear dashboard. You can also select **Gear** in the overlay or desktop sidebar. Use the back arrow to return to the item comparison, **Settings** to open the desktop settings, or **Space** to close the overlay.
 
-Use **New profile** to add a character, then select that character in the dashboard when you switch in PoE2. Each profile remembers its gear and active variant. Use **Use in item overlay** to make the dashboard's selected variant active for that profile. You can also set it in **Analyze**.
+Use **New profile** to add a character, then select that character in the dashboard when you switch in PoE2. Each profile remembers its gear and active variant. Use **Use in item overlay** to make the dashboard's selected variant active for that profile. You can also set it in **Compare**.
 
 In the item overlay, check the character name, choose the equipment slot and select **Save as equipped**. Save each replacement when you change equipment. **Inspector** shows one slot at a time. **All attributes** shows every recommended item for the selected weapon set.
 
 Green indicates a match, yellow a lower comparable roll, red a missing attribute and grey an unsaved slot. Hover over a row to read the original comparison. Requirements are shown for reference.
 
-Existing gear and the active variant carry over into the **Default** profile, which you can rename. Equipment is stored locally under `%LOCALAPPDATA%\Poe2BuildSync`. **Clear saved gear** in Analyze clears the selected character's gear. Item artwork loads from the game's CDN when available.
+Existing gear and the active variant carry over into the **Default** profile, which you can rename. **Clear saved gear** in Compare clears the selected character's gear. Item artwork loads from the game's CDN when available.
 
 ## Build from source
 
@@ -113,9 +121,9 @@ dotnet run --project Poe2BuildSync.csproj
 To rehearse a Windows x64 release locally with the Velopack CLI installed, use the following command. It builds a self-contained app, installer and portable ZIP under `bin\candidates` without accessing a GitHub account or publishing a release.
 
 ```powershell
-.\release.ps1 -Version 1.9.0-rc.1 -LocalOnly -ReleaseNotes docs/release-1.9.0.md
+.\release.ps1 -Version 2.0.0 -LocalOnly -ReleaseNotes docs/release-2.0.0.md
 ```
 
 Settings and build registrations are stored in `%APPDATA%\Poe2BuildSync`. The item icon catalog is cached in `%LOCALAPPDATA%\Poe2BuildSync\IconCache`.
 
-Waymark is an independent project. It is not affiliated with or endorsed by Grinding Gear Games or Mobalytics. See [Third-party notices](THIRD-PARTY-NOTICES.md) for attribution.
+Waymark is independent of Mobalytics. See [Third-party notices](THIRD-PARTY-NOTICES.md) for attribution.

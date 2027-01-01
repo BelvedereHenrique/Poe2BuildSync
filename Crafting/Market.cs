@@ -217,7 +217,11 @@ internal static partial class TradeMarket
         });
         if (limited) throw new MarketDelay(until);
         if (response.StatusCode==HttpStatusCode.BadRequest && path.Contains("/search/"))
-            throw new TradeQueryRejected(await response.Content.ReadAsStringAsync(token));
+        {
+            var rejected=new TradeQueryRejected(await response.Content.ReadAsStringAsync(token));
+            ProjectStore.Tablets.LogTablet(null,"","market-rejection",new { rejected.TradeCode,rejected.TooComplex });
+            throw rejected;
+        }
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadAsStringAsync(token);
     }

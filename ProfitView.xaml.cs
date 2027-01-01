@@ -128,11 +128,19 @@ public partial class ProfitView : UserControl
         {
             if (_work==cts)
             {
-                Status.Text=ex is OperationCanceledException ? "Request timed out. Try again." : ex.Message;
+                Status.Text=ex switch
+                {
+                    OperationCanceledException => "Request timed out. Try again.",
+                    TradeQueryRejected rejected => rejected.Explanation,
+                    _ => ex.Message
+                };
                 if (_tree!=null && _forecast==null)
                 {
-                    AdviceTitle.Text="Couldn’t finish the comparison";
-                    AdviceLabel.Text=Status.Text;
+                    AdviceTitle.Text=ex is TradeQueryRejected ?
+                        (Sell.Text.Length>0 ? "Trade rejected the upgrade search" : "Trade rejected the item search") :
+                        "Couldn’t finish the comparison";
+                    AdviceLabel.Text=ex is TradeQueryRejected { TooComplex:true } ?
+                        "Too many filters. Untick a roll on the left and choose Check market." : Status.Text;
                 }
             }
         }

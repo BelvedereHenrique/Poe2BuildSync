@@ -1,4 +1,5 @@
 using Poe2BuildSync.Models;
+using Poe2BuildSync.Services;
 using System.Windows;
 using System.Windows.Input;
 
@@ -6,23 +7,21 @@ namespace Poe2BuildSync;
 
 public partial class WelcomeTour : System.Windows.Controls.UserControl
 {
-    internal void SetKeys(string gear, string analyze, string craft)
-    {
-        Steps[0].Key = gear;
-        Steps[1].Key = analyze;
-        Steps[2].Key = craft;
-    }
-    private readonly (string Title, string Text, string Key, string Hint)[] Steps =
+    internal Func<OverlayAction,string> Shortcut { get; set; } = action=>OverlayShortcut.Defaults[action];
+    private static readonly (string Title, string Text, OverlayAction Action, string Hint)[] Steps =
     [
-        ("Welcome to Waymark",
-         "In Build Sync, give your build a name and paste its Mobalytics link. Choose Add Build to sync it, then select your active variant in Compare.",
-         "F11", "Open the gear dashboard in game. Choose a character profile to keep each character’s gear separate."),
-        ("Compare an item",
-         "Run PoE2 in Windowed or Windowed Fullscreen. Hover over an item and use the shortcut below to compare it with your active build.",
-         "Ctrl + Shift + D", "Use Save as equipped to update your dashboard. Press Space to close the overlay when you’re done."),
-        ("Plan an armour craft",
-         "Choose body armour, a helmet, gloves or boots, then add exact prefixes and suffixes. Change the item level to see which bases match. Projects save automatically.",
-         "F10", "Choose your goals, compare routes and scan after each roll. Check the rules before spending.")
+        ("Welcome to Waymark 2.0",
+         "PoE2 Build Sync is now Waymark. Your saved builds and characters stay with you. Run PoE2 in Windowed or Windowed Fullscreen to use the overlay.",
+         OverlayAction.Launcher, "Open Tools in game. Choose Replay tour on any tool for a walkthrough."),
+        ("Inspect a drop",
+         "Hover over an item in PoE2. Inspect shows its rolls, tiers and open slots. Choose Price Check for similar listings or Profit to explore upgrades.",
+         OverlayAction.Inspect, "Inspect the item under your pointer. Pin it to compare the next roll."),
+        ("Try a craft",
+         "Start with an example or paste your item. Compare Conservative and Gamble, choose a currency and simulate a roll. Your item stays unchanged.",
+         OverlayAction.Crafting, "Open Crafting. After crafting in PoE2, use Paste upgrade to check the next step."),
+        ("Compare your gear",
+         "In Build Sync, add a Mobalytics guide. Choose a variant in Compare, then hover over a drop in PoE2 to see how it fits.",
+         OverlayAction.Analyze, "Compare the item with your build. Choose Save as equipped to update your character’s Gear.")
     ];
 
     private int _step;
@@ -55,7 +54,7 @@ public partial class WelcomeTour : System.Windows.Controls.UserControl
         Progress.Text = $"QUICK START    /    {index + 1} of {Steps.Length}";
         Heading.Text = step.Title;
         Body.Text = step.Text;
-        Keycap.Text = step.Key;
+        Keycap.Text = Shortcut(step.Action);
         Hint.Text = step.Hint;
         Back.Visibility = index == 0 ? Visibility.Hidden : Visibility.Visible;
         Next.Content = index == Steps.Length - 1 ? "Finish" : "Next";
@@ -76,7 +75,10 @@ public partial class WelcomeTour : System.Windows.Controls.UserControl
         else ShowStep(_step + 1);
     }
 
-    private void Back_Click(object sender, RoutedEventArgs e) => ShowStep(_step - 1);
+    private void Back_Click(object sender, RoutedEventArgs e)
+    {
+        if (_step > 0) ShowStep(_step - 1);
+    }
 
     private void Tour_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {

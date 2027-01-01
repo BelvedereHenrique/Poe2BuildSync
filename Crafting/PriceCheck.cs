@@ -532,7 +532,8 @@ internal sealed record PriceItem(string Name, PriceFilter[] Filters, string? Bas
             else statGroups.Add(new { type="count",value=new { min=1 },filters=ids.Select(Bound).ToArray() });
         }
         if (count == 0) throw new NotSupportedException("Select at least one filter.");
-        if (upgrades.Count>0) statGroups.Add(new { type="count", value=new { min=1 }, filters=upgrades });
+        if (upgrades.Count==1) modifiers.Add(upgrades[0]);
+        else if (upgrades.Count>1) statGroups.Add(new { type="count", value=new { min=1 }, filters=upgrades });
         if (!string.IsNullOrEmpty(currency)) groups["trade_filters"] = new() { ["price"] = new { option = currency } };
         query["filters"] = groups.ToDictionary(g => g.Key, g => new { filters = g.Value });
         if (modifiers.Count>0 || statGroups.Count==0) statGroups.Insert(0,new { type="and",filters=modifiers });

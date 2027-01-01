@@ -421,8 +421,10 @@
                   DockPanel.Dock="Right" Margin="0"/>
           <StackPanel VerticalAlignment="Center">
             <TextBlock x:Name="VersionTextBlock" Text="Version"/>
-            <TextBlock Foreground="{StaticResource MutedBrush}" FontSize="13" Margin="0,2,0,0" TextWrapping="Wrap"
+            <TextBlock x:Name="AppUpdateHint" Foreground="{StaticResource MutedBrush}" FontSize="13" Margin="0,2,0,0" TextWrapping="Wrap"
                        Text="The app also checks for a new version in the background every few hours."/>
+            <TextBlock Foreground="{StaticResource MutedBrush}" FontSize="13" Margin="0,4,0,0" TextWrapping="Wrap"
+                       Text="Waymark is independent. Grinding Gear Games does not endorse or sponsor it."/>
           </StackPanel>
         </DockPanel>
       </local:ChamferBorder>

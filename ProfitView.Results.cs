@@ -124,15 +124,28 @@ public partial class ProfitView
         var asks=new List<TargetAsk>();
         int verified=0;
         var unavailable=new HashSet<string>();
+        int groupSize=ProfitMarket.MaxUpgradesPerSearch;
         async Task SearchBatch(ProfitMarket[] batch,string label)
         {
-            var pending=batch.Where(s=>!unavailable.Contains(s.Target!.Id)).ToArray();
-            while (pending.Length>0)
+            int offset=0;
+            while (offset<batch.Length)
             {
                 token.ThrowIfCancellationRequested();
+                int end=Math.Min(offset+groupSize,batch.Length);
+                var pending=batch[offset..end].Where(s=>!unavailable.Contains(s.Target!.Id)).ToArray();
+                if (pending.Length==0) { offset=end; continue; }
                 var query=automatic ? ProfitMarket.BatchFilters(pending) : pending[0].Filters(true);
                 MarketCheck check;
                 try { check=await Get(query,label); }
+                catch (TradeQueryRejected ex) when (automatic && ex.TooComplex &&
+                    pending.Length>1 && !token.IsCancellationRequested)
+                {
+                    // Retry only the unpriced part with fewer alternatives. Keep every
+                    // required roll and carry the smaller size into subsequent groups.
+                    groupSize=pending.Length/2;
+                    AdviceLabel.Text="Trade needs a smaller search. Keeping your required rolls.";
+                    continue;
+                }
                 catch (NotSupportedException ex) when (!token.IsCancellationRequested)
                 {
                     Evidence.Children.Add(Line("Unavailable   ·   "+ex.Message,"PendingBrush"));
@@ -144,7 +157,6 @@ public partial class ProfitView
                         // This fails during query construction, before a search is sent.
                         var skip=pending[index-(query.Length-pending.Length)];
                         unavailable.Add(skip.Target!.Id);
-                        pending=pending.Where(p=>p!=skip).ToArray();
                         continue;
                     }
                     return;
@@ -163,7 +175,7 @@ public partial class ProfitView
                     }
                     ShowSample(ask.Label,sample);
                 }
-                return;
+                offset=end;
             }
         }
         if (automatic)
@@ -189,7 +201,8 @@ public partial class ProfitView
             catch (Exception ex) when (!token.IsCancellationRequested && ex is HttpRequestException or MarketDelay)
             {
                 _interrupted=true;
-                Evidence.Children.Add(Line("Search stopped   ·   "+ex.Message,"PendingBrush"));
+                Evidence.Children.Add(Line("Search stopped   ·   "+
+                    (ex is TradeQueryRejected rejected ? rejected.Explanation : ex.Message),"PendingBrush"));
                 if (asks.Count==0) throw;
             }
         }

@@ -5,6 +5,15 @@ releases/
 .vs/
 .idea/
 *.user
+*.nupkg
+*.pfx
+*.p12
+.env
+.env.*
+!.env.example
+/.agents/
+/.codex/
+/.impeccable/surfaces/
 
 # Local Impeccable consent and detector state
 /.impeccable/config.local.json

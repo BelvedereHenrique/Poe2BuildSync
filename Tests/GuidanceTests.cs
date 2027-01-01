@@ -13,6 +13,19 @@ namespace Poe2BuildSync.Tests;
 
 public class GuidanceTests
 {
+    internal static void FinishTour(Spotlight tour, Action pump, int remaining)
+    {
+        for (int i = 0; i < remaining; i++)
+        {
+            Assert.True(tour.Active, $"Tour stopped after {tour.Title.Text}");
+            Assert.True(tour.Next.IsVisible && tour.Next.IsEnabled, tour.Title.Text);
+            Assert.Equal(i == remaining - 1 ? "Finish" : "Next  →", tour.Next.Content);
+            tour.Next.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            pump();
+        }
+        Assert.False(tour.Active, tour.Title.Text);
+    }
+
     [Fact]
     public void MissingProfileKeepsItsOwnerAndNeverInheritsAnotherCharactersLeague()
     {
@@ -163,7 +176,7 @@ public class GuidanceTests
         shell.Children.Insert(0, panel);
         pump();
         var local = ToolGuides.UpdateSettings(checks, sync, version, check, false);
-        Assert.Contains("local test build", local[2].Body);
+        Assert.Contains("portable", local[2].Body);
         var installed = ToolGuides.UpdateSettings(checks, sync, version, check, true);
         Assert.Contains("installed app", installed[2].Body);
         var banner = ToolGuides.UpdateBanner(message, restart, later);
@@ -183,6 +196,22 @@ public class GuidanceTests
         Assert.Equal(0, clicks);
         Assert.False(checks.IsChecked);
         Assert.False(sync.IsChecked);
+        checks.Visibility=version.Visibility=Visibility.Collapsed;
+        guide.Start(local,true);
+        pump();
+        Assert.Equal(local[1].Title,guide.Title.Text);
+        Assert.Equal("1  /  2",guide.Count.Text);
+        guide.Advance();
+        pump();
+        Assert.Equal("2  /  2",guide.Count.Text);
+        Assert.Equal("Finish",guide.Next.Content);
+        guide.Back.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        pump();
+        Assert.Equal(local[1].Title,guide.Title.Text);
+        check.Visibility=Visibility.Collapsed;
+        guide.Advance();
+        pump();
+        Assert.False(guide.Active);
         shell.Children.Remove(panel);
     }
 

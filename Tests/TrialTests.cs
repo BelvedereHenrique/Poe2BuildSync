@@ -36,7 +36,7 @@ public class TrialTests
             Click(tour.Next);
             Assert.Equal("Read the map",tour.Title.Text);
             shot("trials-tour");
-            tour.Stop();
+            GuidanceTests.FinishTour(tour,pump,4);
             Choose(view.Tools,"Try example floor");
             RoomClick(4);
             var actions=view.Side.Children.OfType<WrapPanel>().First();
@@ -51,6 +51,9 @@ public class TrialTests
             view.GuideTab.IsChecked=true;
             pump();
             shot("trials-reference");
+            view.StartTour(tour,true);
+            pump();
+            GuidanceTests.FinishTour(tour,pump,2);
             view.Search.Text="crystals";
             Assert.Equal("Escape",view.SideTitle.Text);
             view.FloorTab.IsChecked=true;
@@ -60,6 +63,9 @@ public class TrialTests
             view.ReadFrame(image);
             pump();
             shot("trials-scan");
+            view.StartTour(tour,true);
+            pump();
+            GuidanceTests.FinishTour(tour,pump,3);
             Choose(view.Tools,"Use detected map");
             Assert.Equal(6,session.Data.Map.Rooms.Length);
             view.FloorNumber.SelectedIndex=1;
@@ -78,6 +84,9 @@ public class TrialTests
             Choose(view.Side,"Place relic");
             Assert.Equal(10,Assert.Single(session.Data.Board.Totals()).Value);
             shot("trials-relics");
+            view.StartTour(tour,true);
+            pump();
+            GuidanceTests.FinishTour(tour,pump,4);
             view.Receive(Copy("Urn","+5% to Honour Resistance\nBosses take 8% increased Damage"),2);
             pump();
             Choose(view.Side,"Place relic");
@@ -128,6 +137,7 @@ public class TrialTests
             pump();
             Assert.True(overlay.Guide.Active);
             shot("trials-overlay-guide");
+            GuidanceTests.FinishTour(overlay.Guide,pump,5);
         }
         finally
         {

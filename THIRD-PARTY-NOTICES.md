@@ -40,7 +40,7 @@ SOFTWARE.
 
 Item names and image URL metadata are loaded from the [Exiled Exchange 2 item catalog](https://github.com/Kvan7/Exiled-Exchange-2/blob/a025aebee21c7cda8076186806df482bba791204/renderer/public/data/en/items.ndjson).
 The following license applies to the upstream project. The inventory artwork is © Grinding Gear Games and is loaded from its CDN.
-Poe2BuildSync is independently developed and has no affiliation with or endorsement from Grinding Gear Games.
+Waymark is independent. Grinding Gear Games does not endorse or sponsor it.
 
 ## Exiled Exchange 2
 
